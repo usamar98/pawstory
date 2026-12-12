@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminForm } from "@/components/admin/admin-form";
 import { AdminControls, AdminReports } from "@/components/admin/dashboard";
-import { isLocale } from "@/lib/core";
-import { adminReady, adminSession, loadOwnerAdSpend, loadOwnerMetrics, loadOwnerSettings, loadOwnerThemes } from "@/lib/server/admin";
+import { isLocale, type Locale } from "@/lib/core";
+import { adminPasswordState, adminReady, adminSession, loadOwnerAdSpend, loadOwnerMetrics, loadOwnerSettings, loadOwnerThemes } from "@/lib/server/admin";
+import { maxAdminPasswordInputLength, minAdminPasswordLength } from "@/lib/server/admin-password";
 import { setting } from "@/lib/server/config";
 
 export const dynamic = "force-dynamic";
@@ -11,32 +12,74 @@ const periods = [7, 30, 90] as const;
 
 type PageProps = {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ days?: string | string[] }>;
+  searchParams: Promise<{ days?: string | string[]; setup?: string | string[] }>;
 };
+
+function FounderUnavailable({ detail = "Founder access is unavailable." }: { detail?: string }) {
+  return <main className="admin-shell admin-login" lang="en">
+    <section className="admin-panel"><h1>Founder dashboard</h1><p>{detail}</p></section>
+  </main>;
+}
+
+async function FounderEntry({ locale, setupRequested }: { locale: Locale; setupRequested: boolean }) {
+  let passwordState;
+  try {
+    passwordState = await adminPasswordState();
+  } catch {
+    return <FounderUnavailable detail="Founder password setup is unavailable. Check that the founder password migration has been applied." />;
+  }
+
+  const { canSetPassword, hasPassword } = passwordState;
+  const settingUp = canSetPassword && (setupRequested || !hasPassword);
+  if (!hasPassword && !settingUp) {
+    return <FounderUnavailable detail="Set a founder setup code in your hosting settings to create your password." />;
+  }
+
+  const dashboard = `/${locale}/admin`;
+  const title = settingUp ? "Create your founder password" : "Founder sign-in";
+  return (
+    <main className="admin-shell admin-login" lang="en">
+      <section className="admin-panel" aria-labelledby="admin-signin-title">
+        <h1 id="admin-signin-title">{title}</h1>
+        {settingUp ? (
+          <>
+            <p className="admin-note">Use your founder email and setup code to choose a password for this account.</p>
+            <AdminForm action="setup" label="Create password">
+              <label>Email address<input type="email" name="email" required maxLength={254} autoComplete="username" /></label>
+              <label>Setup code<input type="password" name="setupCode" required maxLength={512} autoComplete="off" /></label>
+              <label>
+                New password
+                <input type="password" name="password" required minLength={minAdminPasswordLength} maxLength={maxAdminPasswordInputLength}
+                  autoComplete="new-password" aria-describedby="founder-password-length" />
+                <small id="founder-password-length">Use at least {minAdminPasswordLength} characters.</small>
+              </label>
+              <label>Confirm password<input type="password" name="confirmPassword" required maxLength={maxAdminPasswordInputLength}
+                autoComplete="new-password" /></label>
+            </AdminForm>
+            {hasPassword && <p className="admin-note"><Link className="admin-entry-link" href={dashboard}>Back to sign-in</Link></p>}
+          </>
+        ) : (
+          <>
+            <AdminForm action="login" label="Sign in">
+              <label>Email address<input type="email" name="email" required maxLength={254} autoComplete="username" /></label>
+              <label>Password<input type="password" name="password" required maxLength={maxAdminPasswordInputLength} autoComplete="current-password" /></label>
+            </AdminForm>
+            {canSetPassword && <p className="admin-note"><Link className="admin-entry-link" href={`${dashboard}?setup=1`}>Set up your password</Link></p>}
+          </>
+        )}
+      </section>
+    </main>
+  );
+}
 
 export default async function AdminPage({ params, searchParams }: PageProps) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
 
-  if (!adminReady()) {
-    return <main className="admin-shell admin-login" lang="en"><section className="admin-panel"><h1>Founder dashboard</h1><p>Founder access is unavailable.</p></section></main>;
-  }
-
-  if (!await adminSession()) {
-    return (
-      <main className="admin-shell admin-login" lang="en">
-        <section className="admin-panel" aria-labelledby="admin-signin-title">
-          <h1 id="admin-signin-title">Founder sign-in</h1>
-          <AdminForm action="login" label="Sign in">
-            <label>Email address<input type="email" name="email" required maxLength={254} autoComplete="username" /></label>
-            <label>Admin access token<input type="password" name="secret" required maxLength={512} autoComplete="current-password" /></label>
-          </AdminForm>
-        </section>
-      </main>
-    );
-  }
-
+  if (!adminReady()) return <FounderUnavailable />;
   const query = await searchParams;
+  if (!await adminSession()) return <FounderEntry locale={locale} setupRequested={query.setup === "1"} />;
+
   const days = periods.find((period) => String(period) === query.days) ?? 30;
   const [metrics, configuration, themes, spend] = await Promise.allSettled([
     loadOwnerMetrics(days), loadOwnerSettings(), loadOwnerThemes(), loadOwnerAdSpend(),

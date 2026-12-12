@@ -7,11 +7,16 @@ const messages: Record<string, string> = {
   invalid: "Check the form values and try again.",
   limited: "Too many requests. Wait a few minutes before trying again.",
   unavailable: "The admin service is temporarily unavailable.",
+  setupUnavailable: "Password setup is unavailable. Check your founder setup code in the hosting settings.",
+  passwordLength: "Choose a password with at least 15 characters.",
+  passwordMismatch: "Enter the same password in both fields.",
+  passwordMatchesSetupCode: "Choose a different password from your setup code.",
+  passwordAlreadySet: "This email already has a password. Sign in to continue.",
   stale: "These values changed while you were editing. Review the latest settings and try again.",
   jobNotRetryable: "This job can no longer be retried. Refresh the failure list before taking action.",
 };
 
-type AdminAction = "login" | "logout" | "limits" | "theme" | "retry" | "ad-spend";
+type AdminAction = "login" | "logout" | "setup" | "limits" | "theme" | "retry" | "ad-spend";
 
 export function AdminForm({ action, label, children, compact }: {
   action: AdminAction;
@@ -23,7 +28,7 @@ export function AdminForm({ action, label, children, compact }: {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
-  const sessionAction = action === "login" || action === "logout";
+  const sessionAction = action === "login" || action === "logout" || action === "setup";
   const endpoint = sessionAction ? "/api/admin/session" : "/api/admin/control";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -55,7 +60,8 @@ export function AdminForm({ action, label, children, compact }: {
       const reason = result?.error ?? "unavailable";
       setFailed(true);
       setMessage(reason === "unauthorized"
-        ? (action === "login" ? "The email or access token did not match." : "Sign in again to continue.")
+        ? (action === "login" ? "The email or password did not match."
+          : action === "setup" ? "The email or setup code did not match." : "Sign in again to continue.")
         : messages[reason] ?? messages.unavailable);
       if (reason === "stale" || (reason === "unauthorized" && !sessionAction)) router.refresh();
     } catch {
@@ -63,8 +69,8 @@ export function AdminForm({ action, label, children, compact }: {
       setMessage(messages.unavailable);
     } finally {
       if (action === "login") {
-        const secret = form.elements.namedItem("secret");
-        if (secret instanceof HTMLInputElement) secret.value = "";
+        const password = form.elements.namedItem("password");
+        if (password instanceof HTMLInputElement) password.value = "";
       }
       setBusy(false);
     }

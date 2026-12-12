@@ -18,6 +18,7 @@
 .admin-login h1 { font-size: clamp(2.55rem, 5vw, 3.7rem); margin-bottom: 1rem; }
 .admin-login .admin-form { gap: .85rem; }
 .admin-login .admin-form > button { justify-self: start; margin-top: .2rem; }
+.admin-entry-link { color: var(--accent-dark); text-decoration: underline; text-underline-offset: .2rem; }
 
 .admin-header { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
 .admin-header p { margin-top: .45rem; font-size: .92rem; }

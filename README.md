@@ -29,12 +29,18 @@ Use `npm run test:browser` after the build with an installed Playwright Chromium
 
 ## Connect hosted Supabase
 
-1. Create a hosted Supabase project and open its SQL Editor. Apply the two SQL files in [supabase/migrations](supabase/migrations) in timestamp order. A linked Supabase CLI deployment can also apply the migrations with `supabase db push` to a new hosted project.
+1. Create a hosted Supabase project and open its SQL Editor. Apply the SQL files in [supabase/migrations](supabase/migrations) in timestamp order. A linked Supabase CLI deployment can also apply the migrations with `supabase db push` to a new hosted project.
 2. Leave the `pawstory-private` bucket private. The SQL grants application tables and RPCs only to the service role. Leave the public Data API schema exposed to the service role so the application can reach the RPCs.
 3. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` on the hosting project. The storefront uses guest recovery. The publishable key is reserved for a future account flow.
-4. Generate separate random values for `SESSION_SECRET`, `CRON_SECRET`, and `ADMIN_TOKEN`. For each one, run `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"` and save the result in the host’s environment settings. Add at least one founder email to the comma-separated `ADMIN_EMAILS` allowlist for `/en/admin`.
+4. Generate separate random values for `SESSION_SECRET`, `CRON_SECRET`, and `ADMIN_SETUP_CODE`. For each one, run `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"` and save the result in the host’s environment settings. Add the founder email to the comma-separated `ADMIN_EMAILS` allowlist.
 
 The migrations were verified against PostgreSQL in process. Verify deployed Data API access and short-lived Storage URLs against the actual hosted project. [Supabase Data API security](https://supabase.com/docs/guides/api/securing-your-api)
+
+## Set up a founder password
+
+On an existing database, apply only the `pawstory_founder_passwords` migration in the Supabase SQL Editor before deploying the password sign-in update.
+
+Open `/en/admin` and enter the email from `ADMIN_EMAILS`, your setup code, and a new password of at least 15 characters. If `ADMIN_SETUP_CODE` is empty, you can enter the existing `ADMIN_TOKEN` during this setup. Each allowlisted email can create its password once. Later sign-ins use your chosen password. The app stores a salted password hash in Supabase.
 
 ## Connect OpenAI, fal, and Resend
 

@@ -2,9 +2,10 @@ import "server-only";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { themes, tiers, type Theme, type Tier } from "@/lib/core";
+import { hashAdminPassword, maxAdminPasswordInputLength, meetsAdminPasswordLength, normalizeAdminPassword, verifyAdminPassword } from "./admin-password";
 import { oneDay, privateServicesReady, setting, workerLimits } from "./config";
 import { db, rpc } from "./db";
-import { isId, keyedHash, randomToken, RequestError, secretEquals, tokenHash } from "./security";
+import { isId, keyedHash, randomToken, RequestError, secretEquals } from "./security";
 
 const cookieName = "pawstory_admin_session";
 const sessionLifetime = 8 * 60 * 60;
@@ -17,7 +18,16 @@ const cookieOptions = {
 
 export const reportingCurrencies = ["usd", "eur", "brl", "mxn"] as const;
 const email = z.email().max(254).transform((value) => value.toLowerCase());
-const sessionPayload = z.strictObject({ email, exp: z.number().int(), nonce: z.string().regex(/^[\w-]{43}$/) });
+const sessionPayload = z.strictObject({
+  email,
+  exp: z.number().int(),
+  nonce: z.string().regex(/^[\w-]{43}$/),
+  credential: z.string().regex(/^[a-f0-9]{64}$/),
+});
+const submittedPassword = z.string().min(1).max(maxAdminPasswordInputLength).transform(normalizeAdminPassword)
+  .refine((password) => [...password].length <= 128 && !/[\r\n]/.test(password));
+
+type AdminCredential = { email: string; password_hash: string };
 
 function allowedEmails() {
   return new Set(setting("ADMIN_EMAILS").split(",").flatMap((entry) => {
@@ -27,24 +37,71 @@ function allowedEmails() {
 }
 
 export function adminReady() {
-  return privateServicesReady() && setting("ADMIN_TOKEN").length >= 43 && allowedEmails().size > 0;
+  return privateServicesReady() && allowedEmails().size > 0;
 }
 
-export function validAdminCredentials(address: string, password: string) {
-  return adminReady() && secretEquals(password, setting("ADMIN_TOKEN")) && allowedEmails().has(address.toLowerCase());
+function adminSetupCode() {
+  // Installations with token sign-in can use their current token during password setup.
+  const code = setting("ADMIN_SETUP_CODE") || setting("ADMIN_TOKEN");
+  return code.length >= 43 ? code : "";
+}
+
+export async function adminPasswordState() {
+  const emails = [...allowedEmails()];
+  const { data, error } = await db().from("admin_credentials").select("email").in("email", emails);
+  if (error) throw error;
+  return { hasPassword: data.length > 0, canSetPassword: Boolean(adminSetupCode()) && data.length < emails.length };
+}
+
+async function readAdminCredential(address: string): Promise<AdminCredential | null> {
+  const { data, error } = await db().from("admin_credentials")
+    .select("email,password_hash").eq("email", address).maybeSingle<AdminCredential>();
+  if (error) throw error;
+  return data;
+}
+
+export async function authenticateAdmin(address: string, password: string) {
+  if (!adminReady()) return null;
+  const credential = await readAdminCredential(address);
+  const matches = await verifyAdminPassword(password, credential?.password_hash);
+  return matches && allowedEmails().has(address) ? credential : null;
+}
+
+export async function setUpAdminPassword(address: string, setupCode: string, password: string, confirmation: string) {
+  const expectedCode = adminSetupCode();
+  if (!adminReady() || !expectedCode) throw new RequestError("setupUnavailable", 503);
+  if (!secretEquals(setupCode, expectedCode) || !allowedEmails().has(address)) throw new RequestError("unauthorized", 403);
+  if (!meetsAdminPasswordLength(password)) throw new RequestError("passwordLength", 400);
+  if (!secretEquals(password, confirmation)) throw new RequestError("passwordMismatch", 400);
+  if (secretEquals(password, expectedCode)) throw new RequestError("passwordMatchesSetupCode", 400);
+
+  const password_hash = await hashAdminPassword(password);
+  const { data, error } = await db().from("admin_credentials")
+    .upsert({ email: address, password_hash }, { onConflict: "email", ignoreDuplicates: true })
+    .select("email,password_hash").maybeSingle<AdminCredential>();
+  if (error) throw error;
+  if (!data) throw new RequestError("passwordAlreadySet", 409);
+  return data;
 }
 
 function signAdminPayload(payload: string) {
-  return keyedHash("founder-session", `${payload}\u0000${tokenHash(setting("ADMIN_TOKEN"))}`);
+  return keyedHash("founder-password-session", payload);
 }
 
-export function createAdminCookie(address: string, now = Date.now()) {
-  if (!adminReady() || !allowedEmails().has(address)) throw new RequestError("unauthorized", 403);
-  const payload = Buffer.from(JSON.stringify({ email: address, exp: Math.floor(now / 1000) + sessionLifetime, nonce: randomToken() })).toString("base64url");
+function credentialProof(credential: AdminCredential) {
+  return keyedHash("founder-credential", credential.password_hash);
+}
+
+export function createAdminCookie(credential: AdminCredential, now = Date.now()) {
+  if (!adminReady() || !allowedEmails().has(credential.email)) throw new RequestError("unauthorized", 403);
+  const payload = Buffer.from(JSON.stringify({
+    email: credential.email, exp: Math.floor(now / 1000) + sessionLifetime, nonce: randomToken(),
+    credential: credentialProof(credential),
+  })).toString("base64url");
   return `${payload}.${signAdminPayload(payload)}`;
 }
 
-export function verifyAdminCookie(cookie: string | undefined, now = Date.now()) {
+export async function verifyAdminCookie(cookie: string | undefined, now = Date.now()) {
   if (!adminReady() || !cookie || cookie.length > 600) return undefined;
   const match = /^([\w-]+)\.([a-f0-9]{64})$/.exec(cookie);
   if (!match || !secretEquals(match[2], signAdminPayload(match[1]))) return undefined;
@@ -52,8 +109,10 @@ export function verifyAdminCookie(cookie: string | undefined, now = Date.now()) 
   try {
     const result = sessionPayload.safeParse(JSON.parse(Buffer.from(match[1], "base64url").toString("utf8")));
     const nowSeconds = Math.floor(now / 1000);
-    if (!result.success || result.data.exp <= nowSeconds || result.data.exp > nowSeconds + sessionLifetime) return undefined;
-    return allowedEmails().has(result.data.email) ? result.data : undefined;
+    if (!result.success || result.data.exp <= nowSeconds || result.data.exp > nowSeconds + sessionLifetime
+      || !allowedEmails().has(result.data.email)) return undefined;
+    const credential = await readAdminCredential(result.data.email);
+    return credential && secretEquals(result.data.credential, credentialProof(credential)) ? { email: credential.email } : undefined;
   } catch {
     return undefined;
   }
@@ -63,8 +122,8 @@ export async function adminSession() {
   return verifyAdminCookie((await cookies()).get(cookieName)?.value);
 }
 
-export async function setAdminSession(address: string) {
-  (await cookies()).set(cookieName, createAdminCookie(address), { ...cookieOptions, maxAge: sessionLifetime });
+export async function setAdminSession(credential: AdminCredential) {
+  (await cookies()).set(cookieName, createAdminCookie(credential), { ...cookieOptions, maxAge: sessionLifetime });
 }
 
 export async function clearAdminSession() {
@@ -72,7 +131,11 @@ export async function clearAdminSession() {
 }
 
 export const adminSessionAction = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("login"), email, secret: z.string().min(1).max(512) }),
+  z.strictObject({ action: z.literal("login"), email, password: submittedPassword }),
+  z.strictObject({
+    action: z.literal("setup"), email, setupCode: z.string().trim().min(1).max(512),
+    password: submittedPassword, confirmPassword: submittedPassword,
+  }),
   z.strictObject({ action: z.literal("logout") }),
 ]);
 

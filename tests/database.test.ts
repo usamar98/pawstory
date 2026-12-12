@@ -6,6 +6,7 @@ import { PGlite } from "@electric-sql/pglite";
 
 const migration = "supabase/migrations/20261212085423_pawstory_storefront.sql";
 const metricsMigration = "supabase/migrations/20261212091306_pawstory_owner_metrics.sql";
+const founderPasswordMigration = "supabase/migrations/20261212181027_pawstory_founder_passwords.sql";
 const owner = "a".repeat(64);
 const visitorIp = "b".repeat(64);
 const payloadHash = "c".repeat(64);
@@ -30,8 +31,30 @@ async function database() {
   `);
   await db.exec(await readFile(migration, "utf8"));
   await db.exec(await readFile(metricsMigration, "utf8"));
+  await db.exec(await readFile(founderPasswordMigration, "utf8"));
   return db;
 }
+
+test("founder password hashes are private and the service role can only insert or read", async (t) => {
+  const db = await database();
+  t.after(() => db.close());
+  const address = "founder@example.test";
+  const original = `scrypt-v1:${"a".repeat(22)}:${"b".repeat(43)}`;
+  const replacement = `scrypt-v1:${"c".repeat(22)}:${"d".repeat(43)}`;
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec(`set role ${role}`);
+    await assert.rejects(db.query("select password_hash from public.admin_credentials"), /permission denied/);
+    await assert.rejects(db.query("insert into public.admin_credentials (email, password_hash) values ($1, $2)", [address, original]), /permission denied/);
+    await db.exec("reset role");
+  }
+  await db.exec("set role service_role");
+  await db.query("insert into public.admin_credentials (email, password_hash) values ($1, $2)", [address, original]);
+  const conflict = await db.query("insert into public.admin_credentials (email, password_hash) values ($1, $2) on conflict (email) do nothing returning email", [address, replacement]);
+  assert.deepEqual(conflict.rows, []);
+  await assert.rejects(db.query("update public.admin_credentials set password_hash = $1 where email = $2", [replacement, address]), /permission denied/);
+  const stored = await db.query("select password_hash from public.admin_credentials where email = $1", [address]);
+  assert.deepEqual(stored.rows, [{ password_hash: original }]);
+});
 
 async function value<T>(db: PGlite, expression: string, parameters: unknown[] = []) {
   const result = await db.query<{ result: T }>(`select ${expression} as result`, parameters);
