@@ -1,5 +1,7 @@
-import { salesAvailability } from "@/lib/server/config";
+import { adminSession } from "@/lib/server/admin";
+import { adminComicAvailability, salesAvailability } from "@/lib/server/config";
 import { db, runtimeSettings, signPrivate } from "@/lib/server/db";
+import { getAdminTestOrderId } from "@/lib/server/orders";
 import { getOwnedPreview } from "@/lib/server/preview";
 import { assertOrigin, errorResponse, noStore, privateRedirect, rateLimit, RequestError } from "@/lib/server/security";
 import { isLocale, tiers } from "@/lib/core";
@@ -15,7 +17,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     }
     const locale = item.project.locale as string;
     if (!isLocale(locale)) throw new RequestError("notFound", 404);
-    const available = salesAvailability(locale);
+    const admin = item.status === "completed" ? await adminSession() : undefined;
+    const available = admin ? adminComicAvailability() : salesAvailability(locale);
+    const adminOrderId = admin ? await getAdminTestOrderId(id, admin.email) : undefined;
     if (item.status === "completed" && tiers.some((tier) => available[tier])) {
       const controls = await runtimeSettings();
       for (const tier of tiers) available[tier] = !controls.paused && available[tier]
@@ -24,6 +28,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     return noStore({
       status: item.status, title: item.title, intro: item.intro, style: item.project.input.style,
       theme: item.project.input.theme, petCount: item.project.input.pets.length, available,
+      ...(admin && { adminTest: true, adminOrderId }),
       removalRequested: Boolean(item.project.photos_deletion_requested_at || item.project.photos_deleted_at),
       ...(item.status === "completed" && item.cover_path ? { cover: `/api/preview/${id}?cover` } : {}),
     });

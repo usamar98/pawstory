@@ -62,12 +62,12 @@ async function runOrderMail(kind: "confirmation" | "completion") {
   const attempt = kind === "confirmation" ? "confirmation_attempt_after" : "email_attempt_after";
   const now = new Date().toISOString();
   const { data, error } = await db().from("orders").select("id").eq("status", status)
-    .is(sent, null).lte(attempt, now).order(attempt).limit(8);
+    .eq("is_admin_test", false).is(sent, null).lte(attempt, now).order(attempt).limit(8);
   if (error) throw error;
   for (const { id } of data) {
     try {
       const { data: order, error: lockError } = await db().from("orders").update({ [attempt]: nextAttempt() })
-        .eq("id", id).eq("status", status).is(sent, null).lte(attempt, now).select(selection).maybeSingle();
+        .eq("id", id).eq("status", status).eq("is_admin_test", false).is(sent, null).lte(attempt, now).select(selection).maybeSingle();
       if (lockError) throw lockError;
       if (!order) continue;
       await sendOrderEmail(kind, order as QueueOrder, order.locale as Locale);

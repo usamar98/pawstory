@@ -123,8 +123,42 @@ try {
   assert.equal(await phone.getByRole("button", { name: "Create my free preview" }).isDisabled(), true);
   await checkFit(phone);
   await phone.screenshot({ path: path.join(output, "pawstory-wizard.png") });
+
+  const projectId = "2a1fec55-8dd9-4fc4-a47c-8b691700598c";
+  const previewUrl = `${origin}/en/create?preview=${projectId}`;
+  const snapshot = {
+    status: "completed", title: "Jolly", petCount: 1, theme: "christmas", style: "watercolor",
+    available: { basic: true, premium: true, ultimate: false }, adminTest: true,
+  };
+  await phone.route(`**/api/preview/${projectId}`, (route) => route.fulfill({ json: snapshot }));
+  await phone.route("**/api/admin/comics", (route) => route.fulfill({ status: 429, json: { error: "adminBudget" } }));
+  await phone.goto(previewUrl);
+  const generate = phone.getByRole("button", { name: "Generate test comic" });
+  await generate.waitFor();
+  assert.equal(await phone.locator('main .studio-price, main input[type=email], main input[type=checkbox]').count(), 0);
+  assert.doesNotMatch(await phone.locator("main").innerText(), /\$|Currently unavailable|secure checkout/);
+  await checkFit(phone);
+  await phone.getByRole("radio", { name: /Basic/ }).check();
+  const testRequest = phone.waitForRequest("**/api/admin/comics");
+  await generate.click();
+  assert.deepEqual((await testRequest).postDataJSON(), { projectId, tier: "basic", dedication: "" });
+  await phone.getByRole("alert").getByText(/AI budget/).waitFor();
+  snapshot.adminOrderId = "02546306-20b1-4a63-b90a-44ab806ea133";
+  await phone.reload();
+  const reopen = phone.getByRole("link", { name: "Open test comic" });
+  await reopen.waitFor();
+  assert.equal(await reopen.getAttribute("href"), `/en/orders/${snapshot.adminOrderId}`);
+  assert.equal(await generate.count(), 0);
+
+  delete snapshot.adminOrderId;
+  snapshot.adminTest = false;
+  await phone.reload();
+  await phone.getByRole("button", { name: "Continue to secure checkout" }).waitFor();
+  assert.equal(await generate.count(), 0);
+  assert.match(await phone.locator("main").innerText(), /\$19\.99/);
+  assert.equal(await phone.locator('main input[type=email][required], main input[type=checkbox][required]').count(), 2);
   assert.deepEqual(browserErrors, []);
-  console.log("Passed offline desktop and mobile storefront checks, all locale heads, the comparison slider, and the mobile upload wizard.");
+  console.log("Passed offline storefront, locale, slider, mobile wizard, admin test and customer checkout checks.");
 } finally {
   await browser.close();
 }

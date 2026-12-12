@@ -42,6 +42,12 @@ On an existing database, apply only the `pawstory_founder_passwords` migration i
 
 Open `/en/admin` and enter the email from `ADMIN_EMAILS`, your setup code, and a new password of at least 15 characters. If `ADMIN_SETUP_CODE` is empty, you can enter the existing `ADMIN_TOKEN` during this setup. Each allowlisted email can create its password once. Later sign-ins use your chosen password. The app stores a salted password hash in Supabase.
 
+## Generate an admin test comic
+
+Apply the [admin test migration](supabase/migrations/20261212202950_pawstory_admin_test_comics.sql) after the founder password migration and before deploying the updated app. Sign in at `/en/admin`, then open or refresh a completed preview in the same browser. Choose a format and select **Generate test comic**. Reopening the preview lets you return to the same test.
+
+Tests use the normal generation worker, `FAL_IMAGE_MODEL`, OpenAI and the configured AI budgets. They skip Stripe and customer emails, and appear as admin tests in the dashboard. Each preview supports one active order. Use another preview to test a different format or customer checkout.
+
 ## Connect OpenAI, fal, and Resend
 
 1. Set `OPENAI_API_KEY` and `FAL_KEY`. The default text and vision model is `gpt-5.4-mini`. The documented reference adapter uses `google/nano-banana-2.1/edit` for preview and paid images. A replacement must support the adapter’s `image_urls`, `aspect_ratio`, `resolution`, JPEG output, queue receipts, and private fal CDN flow. [OpenAI model documentation](https://developers.openai.com/api/docs/models/gpt-5.4-mini) · [fal model API](https://fal.ai/models/google/nano-banana-2.1/edit/api)

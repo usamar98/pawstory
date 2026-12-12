@@ -20,7 +20,7 @@ type Snapshot = {
 const stages = ["pending","character","story","illustrations","composing","pdf"] as const;
 const terminals = ["completed", "generation_failed", "payment_failed", "refunded"];
 
-export function Order({ locale, id, initialStatus }: { locale: Locale; id: string; initialStatus: string }) {
+export function Order({ locale, id, initialStatus, adminTest }: { locale: Locale; id: string; initialStatus: string; adminTest: boolean }) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [error, setError] = useState("");
   const t = (key: PhraseKey) => phrase(locale, key);
@@ -53,17 +53,20 @@ export function Order({ locale, id, initialStatus }: { locale: Locale; id: strin
   const waiting = status === "awaiting_payment" || status === "checkout_pending";
   const producing = status === "paid" || status === "generating";
   const finished = status === "completed";
-  const heading = error === "notFound" ? "notFound" : finished ? "delivered" : "orderTitle";
+  const heading = error === "notFound" ? "notFound" : finished ? "delivered" : adminTest ? "adminComic" : "orderTitle";
   return <main className="studio-page"><div className={`studio-shell${finished ? "" : " narrow"}`}>
-    <div className="studio-heading"><h1>{t(heading)}</h1>{(producing || waiting) && <p>{t("checkpointNote")}</p>}</div>
+    <div className="studio-heading"><h1>{t(heading)}</h1>{!error && (producing || waiting) && <p>{t(adminTest ? "adminProgress" : "checkpointNote")}</p>}</div>
     {error && <p className="studio-error" role="alert">{errorText(locale, error)}</p>}
-    {error === "notFound" ? <Link className="site-button" href={`/${locale}/recover`}>{t("recovery")}</Link> : <>
+    {error === "notFound" ? <Link className="site-button" href={`/${locale}/${adminTest ? "admin" : "recover"}`}>{t(adminTest ? "adminDashboard" : "recovery")}</Link> : <>
       {(waiting || producing) && <section className="studio-card">
         <h2 role="status">{t(waiting ? "awaitingPayment" : stage)}</h2>
         <progress className="studio-progress" value={producing && snapshot ? snapshot.progress : undefined} max={100} aria-label={t(waiting ? "awaitingPayment" : stage)}/>
         {producing && snapshot?.progress !== undefined && <p className="studio-note">{snapshot.progress}%</p>}
       </section>}
-      {status === "generation_failed" && <div className="studio-card"><p>{t("orderFailed")}</p><Link className="site-button secondary" href={`/${locale}/legal/contact`}>{t("contact")}</Link></div>}
+      {status === "generation_failed" && <div className="studio-card">
+        <p>{t(adminTest ? "adminFailed" : "orderFailed")}</p>
+        <Link className="site-button secondary" href={`/${locale}/${adminTest ? "admin#admin-failures" : "legal/contact"}`}>{t(adminTest ? "adminDashboard" : "contact")}</Link>
+      </div>}
       {status === "payment_failed" && <div className="studio-card"><p>{t("paymentFailed")}</p>
         <Link className="site-button secondary" href={`/${locale}/create${snapshot ? `?preview=${snapshot.projectId}` : ""}`}>{t("back")}</Link>
       </div>}

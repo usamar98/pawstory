@@ -23,7 +23,7 @@ export default async function OrderPage({ params }: Props) {
   if (privateServicesReady()) {
     try { order = await getOwnedOrder(id); } catch { unavailable = true; }
   }
-  if (order) return <Order locale={locale} id={order.id} initialStatus={order.status}/>;
+  if (order) return <Order locale={locale} id={order.id} initialStatus={order.status} adminTest={order.is_admin_test}/>;
   return <main className="studio-page"><div className="studio-shell narrow">
     <div className="studio-heading"><h1>{phrase(locale, "orderTitle")}</h1><p>{phrase(locale, unavailable ? "unavailable" : "notFound")}</p></div>
     <Link className="site-button" href={`/${locale}/recover`}>{phrase(locale, "recovery")}</Link>

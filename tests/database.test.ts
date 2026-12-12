@@ -7,6 +7,7 @@ import { PGlite } from "@electric-sql/pglite";
 const migration = "supabase/migrations/20261212085423_pawstory_storefront.sql";
 const metricsMigration = "supabase/migrations/20261212091306_pawstory_owner_metrics.sql";
 const founderPasswordMigration = "supabase/migrations/20261212181027_pawstory_founder_passwords.sql";
+const adminTestMigration = "supabase/migrations/20261212202950_pawstory_admin_test_comics.sql";
 const owner = "a".repeat(64);
 const visitorIp = "b".repeat(64);
 const payloadHash = "c".repeat(64);
@@ -32,6 +33,7 @@ async function database() {
   await db.exec(await readFile(migration, "utf8"));
   await db.exec(await readFile(metricsMigration, "utf8"));
   await db.exec(await readFile(founderPasswordMigration, "utf8"));
+  await db.exec(await readFile(adminTestMigration, "utf8"));
   return db;
 }
 
@@ -274,6 +276,63 @@ test("a confirmed refund arriving before the paid event prevents a later generat
   } finally {
     await db.close();
   }
+});
+
+test("admin tests need a private preview, reserve spend once and skip payment and email", async (t) => {
+  const db = await database();
+  t.after(() => db.close());
+  const admin = "founder@example.test";
+  const project = randomUUID();
+  const start = (id = project, session = owner, limit = 500) =>
+    value<CheckoutResult>(db, "create_admin_test_comic($1,$2,$3,'basic',1999,'eur',$4,$5)", [
+      id, session, admin, [{ theme: "christmas", pages: 6, quality: "standard", estimated_cents: 150 }], limit,
+    ]);
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec(`set role ${role}`);
+    await assert.rejects(start(), /permission denied/);
+    await db.exec("reset role");
+  }
+  await db.exec("set role service_role");
+  await completePreview(db, project);
+  assert.equal((await start()).result, "unavailable");
+  await db.query("insert into admin_credentials (email, password_hash) values ($1,$2)", [
+    admin, `scrypt-v1:${"a".repeat(22)}:${"b".repeat(43)}`,
+  ]);
+  assert.equal((await start(project, visitorIp)).result, "unavailable");
+  assert.equal((await start(project, owner, 160)).result, "budget");
+  await db.exec("update app_settings set generation_paused = true");
+  assert.equal((await start()).result, "unavailable");
+  await db.exec("update app_settings set generation_paused = false");
+  const created = await start();
+  assert.equal(created.result, "created");
+  assert.ok(created.order_id);
+  assert.deepEqual(await start(), { result: "existing", order_id: created.order_id });
+  assert.equal((await initialize(db, randomUUID(), project, admin)).result, "conflict");
+  assert.equal(await value(db, "(select count(*)::int from orders)"), 1);
+  assert.equal(await value(db, "(select sum(reserved_cents)::int from ai_spend_reservations where kind = 'comic')"), 150);
+  await assert.rejects(db.exec("update orders set paid_at = now()"), /orders_checkout_or_admin_test/);
+  const job = await claim(db);
+  assert.equal(job.kind, "comic");
+  assert.equal(await finish(db, job, "completed", null, {
+    title: "Test", cover_path: `${project}/comic/cover.jpg`, pdf_path: `${project}/comic/comic.pdf`,
+    pages: Array.from({ length: 6 }, (_, i) => ({
+      number: i + 1, path: `${project}/comic/page-${i + 1}.jpg`, text: "Test", dialogue: "Bonjour",
+    })),
+  }), true);
+  assert.deepEqual((await db.query("select is_admin_test, status, subtotal_cents, total_cents, paid_at, consent_at, stripe_session_id, confirmation_sent_at, email_sent_at from orders")).rows, [{
+    is_admin_test: true, status: "completed", subtotal_cents: 0, total_cents: 0, paid_at: null,
+    consent_at: null, stripe_session_id: null, confirmation_sent_at: null, email_sent_at: null,
+  }]);
+  assert.equal(await value(db, "(select count(*)::int from payments)"), 0);
+  assert.equal(await value(db, "(select count(*)::int from analytics_events where order_id is not null)"), 0);
+  assert.equal((await value<{ paid_orders: number }>(db, "owner_metrics()")).paid_orders, 0);
+
+  const other = randomUUID();
+  await completePreview(db, other);
+  assert.equal((await initialize(db, randomUUID(), other, admin)).result, "created");
+  assert.equal((await start(other)).result, "conflict");
+  assert.equal(await value(db, "(select status from orders where project_id = $1)", [other]), "checkout_pending");
+  await assert.rejects(db.query("update orders set consent_at = null where project_id = $1", [other]), /orders_checkout_or_admin_test/);
 });
 
 test("verified paid fulfillment is atomic, resumable and handles photo cleanup and refunds", async () => {

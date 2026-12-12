@@ -135,8 +135,8 @@ export function AdminReports({ metrics }: { metrics: OwnerMetrics }) {
                     <td className="admin-status">{readable(order.status)}</td>
                     <td>{plan(order.tier)}</td>
                     <td>{language(order.locale)}</td>
-                    <td>{money(order.total_cents, order.currency)}</td>
-                    <td>{order.email_sent_at ? "Delivery sent" : order.confirmation_sent_at ? "Order confirmed" : "Pending"}</td>
+                    <td>{order.total_cents === 0 ? "Admin test" : money(order.total_cents, order.currency)}</td>
+                    <td>{order.total_cents === 0 ? "—" : order.email_sent_at ? "Delivery sent" : order.confirmation_sent_at ? "Order confirmed" : "Pending"}</td>
                   </tr>
                 ))}
               </tbody>

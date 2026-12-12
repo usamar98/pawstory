@@ -1,5 +1,6 @@
 import "server-only";
 import { isLocale, type Locale, type Theme } from "@/lib/core";
+import { adminSession } from "./admin";
 import { db } from "./db";
 import { isId, isToken, mayViewOrder } from "./security";
 
@@ -9,17 +10,27 @@ export type OrderSummary = {
   status: string;
   locale: Locale;
   tier: string;
+  is_admin_test: boolean;
   paid_at: string | null;
   confirmation_sent_at: string | null;
 };
 
+export async function getAdminTestOrderId(projectId: string, email: string) {
+  const { data, error } = await db().from("orders").select("id")
+    .eq("project_id", projectId).eq("is_admin_test", true).eq("email", email).maybeSingle();
+  if (error) throw error;
+  return data?.id as string | undefined;
+}
+
 export async function getOwnedOrder(id: string) {
   if (!isId(id)) return null;
-  const { data, error } = await db().from("orders").select("id,project_id,status,locale,tier,paid_at,confirmation_sent_at")
+  const { data, error } = await db().from("orders").select("id,project_id,status,locale,tier,paid_at,confirmation_sent_at,is_admin_test,email")
     .eq("id", id).maybeSingle();
   if (error) throw error;
   if (!data || !isLocale(data.locale)) return null;
-  const order = data as OrderSummary;
+  const { email, ...summary } = data;
+  const order = summary as OrderSummary;
+  if (order.is_admin_test && (await adminSession())?.email !== email) return null;
   const { data: project, error: projectError } = await db().from("story_projects")
     .select("session_hash,deleted_at,photos_deletion_requested_at,photos_deleted_at").eq("id", order.project_id).maybeSingle();
   if (projectError) throw projectError;

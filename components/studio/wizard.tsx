@@ -20,6 +20,8 @@ type Preview = {
   theme?: Theme;
   petCount: number;
   cover?: string;
+  adminTest?: boolean;
+  adminOrderId?: string;
   removalRequested?: boolean;
   available: Record<Tier, boolean>;
 };
@@ -50,9 +52,9 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
   const requestId = useRef<string | undefined>(undefined);
   const uploadLock = useRef(false);
   const trackedPricing = useRef(false);
-  const prices = preview?.available;
-  const canPay = (option: Tier) => Boolean(prices?.[option] && (preview?.petCount ?? 1) <= plans[option].maxPets);
-  const selectedTier = canPay(tier) ? tier : tiers.find((option) => canPay(option)) ?? tier;
+  const adminTest = preview?.adminTest === true;
+  const canSelect = (option: Tier) => Boolean(preview?.available[option] && preview.petCount <= plans[option].maxPets);
+  const selectedTier = canSelect(tier) ? tier : tiers.find(canSelect) ?? tier;
 
   useEffect(() => {
     rememberAttribution(`/${locale}/create`);
@@ -85,7 +87,7 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
         setPreview(result);
         setError("");
         if (result.status === "completed") {
-          if (!trackedPricing.current) {
+          if (!result.adminTest && !trackedPricing.current) {
             trackedPricing.current = true;
             track("pricing_viewed", locale, result.theme ? { theme: result.theme } : {});
           }
@@ -178,19 +180,20 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
     finally { setSubmitting(false); }
   }
 
-  async function pay(event: FormEvent) {
+  async function submitOrder(event: FormEvent) {
     event.preventDefault();
-    if (submitting || !canPay(selectedTier) || !consent) return;
+    if (submitting || !canSelect(selectedTier) || (!adminTest && !consent)) return;
     setError("");
     setSubmitting(true);
     try {
-      const response = await fetch("/api/checkout", {
+      const order = { projectId: project, tier: selectedTier, dedication };
+      const response = await fetch(adminTest ? "/api/admin/comics" : "/api/checkout", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ projectId: project, tier: selectedTier, email, consent, dedication }),
+        body: JSON.stringify(adminTest ? order : { ...order, email, consent }),
       });
       const result = await response.json() as { url?: string; error?: string };
       if (!response.ok || !result.url) { setError(result.error || "unavailable"); return; }
-      track("checkout_started", locale, { tier: selectedTier });
+      if (!adminTest) track("checkout_started", locale, { tier: selectedTier });
       location.assign(result.url);
     } catch { setError("network"); }
     finally { setSubmitting(false); }
@@ -222,28 +225,37 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
         {preview.style && <p className="studio-note" style={{ marginTop: "12px" }}>{styleName(locale, preview.style)}</p>}
       </div>
     </section>
-    <form onSubmit={pay}>
+    {adminTest && preview.adminOrderId ? (
+      <Link className="site-button" href={`/${locale}/orders/${preview.adminOrderId}`}>{t("openTestComic")} <ArrowRight size={16} aria-hidden="true"/></Link>
+    ) : <form onSubmit={submitOrder}>
       <fieldset className="studio-options studio-offers studio-offer-options">
-        <legend className="sr-only">{t("pricing")}</legend>
-        {tiers.filter(isTierListed).map((option) => <label className="studio-option plan" key={option}>
-          <input type="radio" name="package" value={option} checked={selectedTier === option} disabled={!canPay(option)} onChange={() => setTier(option)} />
-          {option === "premium" && <span className="studio-option-note">{t("recommended")}</span>}
-          <strong>{t(option)}</strong><span className="studio-price">{formatPrice(locale, option)}</span>
+        <legend className="sr-only">{t(adminTest ? "adminComic" : "pricing")}</legend>
+        {tiers.filter((option) => isTierListed(option) && (!adminTest || canSelect(option))).map((option) => <label className="studio-option plan" key={option}>
+          <input type="radio" name="package" value={option} checked={selectedTier === option} disabled={!canSelect(option)} onChange={() => setTier(option)} />
+          {!adminTest && option === "premium" && <span className="studio-option-note">{t("recommended")}</span>}
+          <strong>{t(option)}</strong>{!adminTest && <span className="studio-price">{formatPrice(locale, option)}</span>}
           <span className="studio-note">{plans[option].stories > 1 ? `${plans[option].stories}${t("storyCount")} · ` : ""}{plans[option].pages} {t("pages")}</span>
-          <span className="studio-option-note">{canPay(option) ? t("pdfIncluded") : t("offerUnavailable")}</span>
+          {!adminTest && <span className="studio-option-note">{canSelect(option) ? t("pdfIncluded") : t("offerUnavailable")}</span>}
         </label>)}
       </fieldset>
-      {canPay(selectedTier) ? <section className="studio-card">
+      {canSelect(selectedTier) ? <section className="studio-card">
         <div className="studio-fields">
-          <label className="studio-field"><span>{t("email")}</span><input type="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value.trimStart())} /><small className="studio-note">{t("emailNote")}</small></label>
+          {adminTest ? <p className="studio-note">{t("adminTestNote")}</p> :
+            <label className="studio-field"><span>{t("email")}</span><input type="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value.trimStart())} /><small className="studio-note">{t("emailNote")}</small></label>}
           {selectedTier !== "basic" && <label className="studio-field"><span>{t("dedication")} <small>({t("optional")})</small></span><input maxLength={200} value={dedication} onChange={(event) => setDedication(event.target.value)} /></label>}
         </div>
-        <label className="studio-checkbox"><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>{t("payConsent")}</span></label>
-        <p className="studio-note">{t("taxNote")} <Link className="underline" href={`/${locale}/legal/terms`}>{t("terms")}</Link> · <Link className="underline" href={`/${locale}/legal/refunds`}>{t("refunds")}</Link></p>
+        {!adminTest && <>
+          <label className="studio-checkbox"><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>{t("payConsent")}</span></label>
+          <p className="studio-note">{t("taxNote")} <Link className="underline" href={`/${locale}/legal/terms`}>{t("terms")}</Link> · <Link className="underline" href={`/${locale}/legal/refunds`}>{t("refunds")}</Link></p>
+        </>}
         {feedback}
-        <button type="submit" className="site-button" disabled={submitting}><LockKeyhole size={16} aria-hidden="true"/>{submitting ? t("busy") : t("goCheckout")}</button>
-      </section> : <p className="studio-error">{t("offerUnavailable")}</p>}
-    </form>
+        <button type="submit" className="site-button" disabled={submitting}>
+          {!adminTest && <LockKeyhole size={16} aria-hidden="true"/>}
+          {t(submitting ? "busy" : adminTest ? "generateTestComic" : "goCheckout")}
+          {adminTest && <ArrowRight size={16} aria-hidden="true"/>}
+        </button>
+      </section> : <p className="studio-error">{t(adminTest ? "adminUnavailable" : "offerUnavailable")}</p>}
+    </form>}
     <div className="studio-actions"><button className="site-button quiet" type="button" onClick={newPreview}>{t("startOver")}</button></div>
     <PhotoDeletion key={project} locale={locale} endpoint={`/api/preview/${project}`} preview requested={preview.removalRequested} onRequested={() =>
       setPreview({ ...preview, removalRequested: true, available: { basic: false, premium: false, ultimate: false } })}/>

@@ -56,6 +56,12 @@ export function salesAvailability(locale: Locale): Record<Tier, boolean> {
   return Object.fromEntries(tiers.map((tier) => [tier, ready && isTierListed(tier) && stripePriceId(locale, tier).startsWith("price_")])) as Record<Tier, boolean>;
 }
 
+export function adminComicAvailability(): Record<Tier, boolean> {
+  const ready = privateServicesReady() && ["FAL_KEY", "FAL_IMAGE_MODEL", "OPENAI_API_KEY", "CRON_SECRET"]
+    .every((name) => Boolean(setting(name)));
+  return { basic: ready, premium: ready, ultimate: ready && isTierListed("ultimate") };
+}
+
 export function workerLimits() {
   return {
     concurrency: integerSetting("GENERATION_MAX_CONCURRENCY", 4, 1, 20),

@@ -68,6 +68,16 @@ const words = {
   storyCount: [" adventures"," Abenteuer"," aventures"," aventuras"," aventuras"],
   pdfIncluded: ["Digital comic and PDF included","Digitaler Comic und PDF inklusive","BD numérique et PDF inclus","Quadrinhos digitais e PDF inclusos","Incluye cómic digital y PDF"],
   offerUnavailable: ["Currently unavailable","Derzeit nicht verfügbar","Indisponible pour le moment","Indisponível no momento","No disponible por ahora"],
+  adminComic: ["Admin test comic","Testcomic für Admins","BD de test admin","Quadrinhos de teste do administrador","Cómic de prueba del administrador"],
+  adminTestNote: ["Admin test. You can skip checkout. Generation uses your AI budget.","Admin-Test ohne Bezahlung. Die Erstellung wird auf dein KI-Budget angerechnet.","Test admin sans paiement. La création utilise votre budget IA.","Teste de administrador sem pagamento. A criação usa seu orçamento de IA.","Prueba de administrador sin pago. La creación usa tu presupuesto de IA."],
+  generateTestComic: ["Generate test comic","Testcomic erstellen","Créer la BD de test","Gerar quadrinhos de teste","Generar cómic de prueba"],
+  openTestComic: ["Open test comic","Testcomic öffnen","Ouvrir la BD de test","Abrir quadrinhos de teste","Abrir cómic de prueba"],
+  adminProgress: ["Your test comic will appear here. You can reopen it from the preview in this browser.","Dein Testcomic erscheint hier. Du kannst ihn in diesem Browser über die Vorschau wieder öffnen.","Votre BD de test apparaîtra ici. Rouvrez-la depuis l’aperçu dans ce navigateur.","Seus quadrinhos de teste aparecerão aqui. Você pode reabri-los pela prévia neste navegador.","Tu cómic de prueba aparecerá aquí. Puedes volver a abrirlo desde la vista previa en este navegador."],
+  adminDashboard: ["Admin dashboard","Verwaltung","Tableau de bord admin","Painel do administrador","Panel de administración"],
+  adminFailed: ["The test comic failed. Check the failed jobs in your dashboard.","Der Test ist fehlgeschlagen. Prüfe die fehlgeschlagenen Aufträge in der Verwaltung.","Échec de la création. Consultez les tâches en échec dans le tableau de bord.","O teste falhou. Confira as tarefas com erro no painel.","Falló la prueba. Consulta las tareas fallidas en el panel."],
+  adminRequired: ["Sign in as an admin and refresh this preview.","Melde dich als Admin an und lade diese Vorschau neu.","Connectez-vous en tant qu’administrateur et actualisez cet aperçu.","Entre como administrador e atualize esta prévia.","Inicia sesión como administrador y actualiza esta vista previa."],
+  adminBudget: ["This test exceeds the package or daily AI budget.","Dieser Test überschreitet das KI-Budget für das Paket oder den Tag.","Ce test dépasse le budget IA du forfait ou de la journée.","Este teste excede o orçamento de IA do pacote ou do dia.","Esta prueba supera el presupuesto de IA del paquete o del día."],
+  adminUnavailable: ["Test generation is unavailable. Check the original photos, AI settings and enabled plans.","Test nicht verfügbar. Prüfe die Originalfotos, KI-Einstellungen und aktivierten Pakete.","Test indisponible. Vérifiez les photos originales, les paramètres IA et les formules actives.","Teste indisponível. Confira as fotos originais, as configurações de IA e os planos ativos.","Prueba no disponible. Revisa las fotos originales, la configuración de IA y los planes activos."],
   email: ["Email address","E-Mail-Adresse","Adresse e-mail","Endereço de e-mail","Correo electrónico"],
   emailNote: ["We’ll email your private comic link here.","Hierhin senden wir den privaten Link zu deinem Comic.","Nous y enverrons le lien privé de votre BD.","Enviaremos o link privado dos quadrinhos para esse endereço.","Te enviaremos a este correo el enlace privado de tu cómic."],
   dedication: ["Gift dedication","Widmung","Dédicace","Dedicatória","Dedicatoria"],
@@ -167,6 +177,6 @@ export const traitName = (locale: Locale, trait: string) => traitWords[trait]?.[
 
 export function errorText(locale: Locale, code: string) {
   const known: PhraseKey[] = ["invalid","unavailable","photoInvalid","photoMissing","photoLimit","limited","conflict",
-    "notFound","unauthorized","network","previewFailed","planPets","checkoutActive","priceChanged"];
+    "notFound","unauthorized","network","previewFailed","planPets","checkoutActive","priceChanged","adminRequired","adminBudget","adminUnavailable"];
   return phrase(locale, known.includes(code as PhraseKey) ? code as PhraseKey : "unavailable");
 }
