@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
+import { Hardcover } from "@/components/book";
 import { brandName, isLocale, siteUrl } from "@/lib/core";
 import { phrase } from "@/lib/messages";
 import { privateServicesReady } from "@/lib/server/config";
@@ -35,7 +36,9 @@ export default async function SharePage({ params }: Props) {
     <Link className="site-button" href={`/${locale}`}>{phrase(locale, "home")}</Link>
   </div></main>;
   return <main className="studio-page"><div className="studio-shell studio-cover-grid">
-    <Image className="studio-cover" unoptimized src={`/api/share/${slug}`} alt={comic.title ?? brandName} width={900} height={1200} preload/>
+    <div className="studio-book">
+      <Hardcover><Image unoptimized src={`/api/share/${slug}`} alt={comic.title ?? brandName} width={900} height={1200} preload/></Hardcover>
+    </div>
     <div className="studio-heading">
       <h1>{comic.title ?? brandName}</h1>
       <p>{phrase(locale, "footer")}</p>

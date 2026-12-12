@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright-core";
+import { tsImport } from "tsx/esm/api";
 
 const origin = "https://pawstory.test";
 const root = process.cwd();
@@ -74,7 +75,23 @@ try {
   }
   await page.goto(`${origin}/en`);
   await page.evaluate(() => document.fonts.ready);
+  await page.locator(".ps-opening img").evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
   await page.screenshot({ path: path.join(output, "pawstory-desktop.png"), fullPage: false });
+  const sample = page.getByRole("button", { name: /Read a sample/ });
+  await sample.click();
+  const book = page.getByRole("dialog", { name: "Super Milo!" });
+  await book.getByText(/tiny squeak/).waitFor();
+  assert.equal(await book.locator(".book-leaf").count(), 2);
+  await book.locator("img").evaluate((image) => image.decode());
+  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
+  await page.screenshot({ path: path.join(output, "pawstory-sample.png") });
+  await page.keyboard.press("Escape");
+  await book.waitFor({ state: "hidden" });
+  assert.ok(await sample.evaluate((element) => document.activeElement === element));
+  const shelf = page.locator(".ps-theme-grid");
+  await shelf.scrollIntoViewIfNeeded();
+  await shelf.locator("img").evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
+  await shelf.screenshot({ path: path.join(output, "pawstory-books.png") });
   const slider = page.getByRole("slider").first();
   const old = Number(await slider.inputValue());
   await slider.focus();
@@ -100,6 +117,10 @@ try {
   await phone.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await checkFit(phone);
   await phone.screenshot({ path: path.join(output, "pawstory-mobile.png"), fullPage: true });
+  await phone.screenshot({ path: path.join(output, "pawstory-mobile-hero.png") });
+  await phone.getByRole("button", { name: /Read a sample/ }).click();
+  await phone.getByRole("dialog").getByText(/tiny squeak/).waitFor();
+  await phone.getByRole("button", { name: "Close book" }).click();
 
   const wizard = await phone.goto(`${origin}/en/create?theme=superhero&style=watercolor`);
   assert.equal(wizard?.ok(), true);
@@ -127,14 +148,31 @@ try {
   const projectId = "2a1fec55-8dd9-4fc4-a47c-8b691700598c";
   const previewUrl = `${origin}/en/create?preview=${projectId}`;
   const snapshot = {
-    status: "completed", title: "Jolly", petCount: 1, theme: "christmas", style: "watercolor",
+    status: "completed", title: "Jolly’s Secret Side Hustle", petCount: 1, theme: "secret-life", style: "watercolor",
+    cover: `/api/preview/${projectId}?cover`, intro: "When the house gets quiet, Jolly’s everyday habits start to look like clues to a very busy double life.",
     available: { basic: true, premium: true, ultimate: false }, adminTest: true,
   };
-  await phone.route(`**/api/preview/${projectId}`, (route) => route.fulfill({ json: snapshot }));
+  const { renderArtwork, coverLayout } = await tsImport("../lib/generation/compose.ts", import.meta.url);
+  const testCover = await renderArtwork(coverLayout(snapshot.title, "", "en", true), await readFile("public/art/watercolor.webp"), 900);
+  for (const target of [phone, page]) {
+    await target.route(`**/api/preview/${projectId}`, (route) => route.fulfill({ json: snapshot }));
+    await target.route(origin + snapshot.cover, (route) => route.fulfill({ body: testCover, contentType: "image/jpeg" }));
+  }
+  await page.goto(previewUrl);
+  await page.getByRole("button", { name: /Open preview/ }).waitFor();
+  await page.locator(".studio-book img").evaluate((image) => image.decode());
+  await page.screenshot({ path: path.join(output, "pawstory-cover.png") });
+  await page.getByRole("button", { name: /Open preview/ }).click();
+  await page.getByRole("dialog").getByText(snapshot.intro).waitFor();
+  await page.getByRole("dialog").locator("img").evaluate((image) => image.decode());
+  await page.keyboard.press("Escape");
   await phone.route("**/api/admin/comics", (route) => route.fulfill({ status: 429, json: { error: "adminBudget" } }));
   await phone.goto(previewUrl);
   const generate = phone.getByRole("button", { name: "Generate test comic" });
   await generate.waitFor();
+  await phone.getByRole("button", { name: /Open preview/ }).click();
+  await phone.getByRole("dialog", { name: snapshot.title }).getByText(snapshot.intro).waitFor();
+  await phone.getByRole("button", { name: "Close book" }).click();
   assert.equal(await phone.locator('main .studio-price, main input[type=email], main input[type=checkbox]').count(), 0);
   assert.doesNotMatch(await phone.locator("main").innerText(), /\$|Currently unavailable|secure checkout/);
   await checkFit(phone);
@@ -158,7 +196,7 @@ try {
   assert.match(await phone.locator("main").innerText(), /\$19\.99/);
   assert.equal(await phone.locator('main input[type=email][required], main input[type=checkbox][required]').count(), 2);
   assert.deepEqual(browserErrors, []);
-  console.log("Passed offline storefront, locale, slider, mobile wizard, admin test and customer checkout checks.");
+  console.log("Passed offline storefront, locale, book previews, slider, mobile wizard, admin test and customer checkout checks.");
 } finally {
   await browser.close();
 }

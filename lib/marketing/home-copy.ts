@@ -15,6 +15,7 @@ type HomeCopy = {
   guest: string;
   heroAlt: string;
   bookAlt: string;
+  sampleStory: [string, string];
   example: string;
   exampleArt: string;
   galleryTitle: string;
@@ -51,10 +52,14 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     title: "Personalized Pet Comics from Your Photos",
     description: "Give your cat or dog their own illustrated adventure. Upload a photo, see a free personalized cover, and unlock a digital comic made for your pet.",
     hero: ["Your Pet.", "Their Adventure."],
-    intro: "Turn your favorite pet into the hero of a personalized comic book, inspired by their real photos, big personality, and little quirks.",
+    intro: "Give your pet the starring role in a digital comic book inspired by their photos, big personality, and little quirks.",
     create: "Create My Pet’s Comic", examples: "See Example Stories", free: "Free cover preview", guest: "No account needed",
     heroAlt: "A corgi in a teal bandana beside a tablet showing the same dog in a comic",
     bookAlt: "An illustrated pet adventure shown as a finished comic book",
+    sampleStory: [
+      "From the highest rooftop in town, Milo heard a tiny squeak. Someone needed a hero.",
+      "He followed the sound all the way home. One daring dive under the sofa, and his favorite rubber duck was free!",
+    ],
     exampleArt: "Example artwork",
     example: "Example", galleryTitle: "What adventure suits your pet?",
     galleryIntro: "Take a look at the stories we can make from your pet’s quirks and favorite things.", choose: "Choose this story",
@@ -98,10 +103,14 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     title: "Personalisierte Tiercomics aus deinen Fotos",
     description: "Mach deinen Hund oder deine Katze zur Hauptfigur einer illustrierten Geschichte. Lade ein Foto hoch und sieh dir dein persönliches Comiccover kostenlos an.",
     hero: ["Dein Tier.", "Sein Abenteuer."],
-    intro: "Aus echten Fotos, besonderen Eigenheiten und euren liebsten Momenten entsteht ein eigener Comic mit deinem Haustier in der Hauptrolle.",
+    intro: "Aus echten Fotos, kleinen Eigenheiten und euren liebsten Momenten entsteht ein digitaler Comic mit deinem Haustier in der Hauptrolle.",
     create: "Comic für mein Tier erstellen", examples: "Beispielgeschichten ansehen", free: "Kostenlose Covervorschau", guest: "Ohne Kundenkonto",
     heroAlt: "Ein Corgi mit blaugrünem Halstuch neben einem Tablet, auf dem er als Comicfigur zu sehen ist",
     bookAlt: "Ein fertig gestalteter Tiercomic mit einem illustrierten Cover",
+    sampleStory: [
+      "Auf dem höchsten Dach der Stadt hörte Milo ein leises Quietschen. Jemand brauchte einen Helden.",
+      "Er folgte dem Geräusch bis nach Hause. Ein beherzter Sprung unters Sofa und seine Lieblingsgummiente war frei!",
+    ],
     exampleArt: "Beispielbilder",
     example: "Beispiel", galleryTitle: "Welches Abenteuer passt zu deinem Tier?",
     galleryIntro: "Entdecke, welche Geschichten aus den Eigenheiten und Lieblingsbeschäftigungen deines Tiers entstehen können.", choose: "Diese Geschichte wählen",
@@ -144,10 +153,14 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     title: "BD personnalisée avec les photos de votre animal",
     description: "Votre chat ou votre chien devient le héros d’une BD illustrée à son image. Ajoutez une photo et découvrez gratuitement votre couverture personnalisée.",
     hero: ["Votre animal.", "Son aventure."],
-    intro: "Faites de votre compagnon le héros d’une BD sur mesure. Ses photos, son caractère et ses petites manies nous inspirent une histoire rien qu’à lui.",
+    intro: "Faites de votre compagnon le héros d’une BD numérique sur mesure. Ses photos, son caractère et ses petites manies nous inspirent une histoire rien qu’à lui.",
     create: "Créer la BD de mon animal", examples: "Voir des exemples de BD", free: "Couverture gratuite à découvrir", guest: "Sans création de compte",
     heroAlt: "Un corgi au foulard bleu-vert à côté d’une tablette qui le montre en personnage de BD",
     bookAlt: "Une BD animalière avec sa couverture illustrée",
+    sampleStory: [
+      "Du haut du plus grand immeuble de la ville, Milo entendit un petit couinement. Quelqu’un avait besoin d’un héros.",
+      "Le bruit le ramena jusque chez lui. Un plongeon sous le canapé et son canard en caoutchouc préféré était libre !",
+    ],
     exampleArt: "Exemples d’illustrations",
     example: "Exemple", galleryTitle: "Quelle histoire lui ressemble ?",
     galleryIntro: "Imaginez votre compagnon en héros du quartier, en détective de Noël ou en petit filou.", choose: "Choisir cette aventure",
@@ -190,10 +203,14 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     title: "Quadrinhos personalizados com as fotos do seu pet",
     description: "Transforme seu gato ou cachorro no protagonista de uma aventura ilustrada. Envie uma foto e veja a capa personalizada de graça antes de comprar.",
     hero: ["Seu pet.", "A aventura é dele."],
-    intro: "Seu melhor amigo vira protagonista de um gibi feito só para ele, com as fotos, as manias e as memórias que fazem parte da vida de vocês.",
+    intro: "Seu melhor amigo vira protagonista de um gibi digital feito só para ele, com as fotos, as manias e as memórias que fazem parte da vida de vocês.",
     create: "Criar o gibi do meu pet", examples: "Ver exemplos de histórias", free: "Prévia grátis da capa", guest: "Sem precisar criar conta",
     heroAlt: "Um corgi com lenço azul-petróleo ao lado de um tablet que mostra o mesmo cão em quadrinhos",
     bookAlt: "Gibi de aventura de um pet com capa ilustrada",
+    sampleStory: [
+      "Do telhado mais alto da cidade, Milo ouviu um guincho bem baixinho. Alguém precisava de um herói.",
+      "O som levou Milo de volta para casa. Com um mergulho corajoso debaixo do sofá, ele libertou seu patinho de borracha favorito!",
+    ],
     exampleArt: "Exemplos de ilustração",
     example: "Exemplo", galleryTitle: "Qual aventura tem a cara do seu pet?",
     galleryIntro: "Da missão secreta na sala até a aventura de Natal, cada história tem espaço para as manias dele.", choose: "Escolher essa história",
@@ -236,10 +253,14 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     title: "Cómics personalizados con fotos de tu mascota",
     description: "Convierte a tu perro o gato en protagonista de una aventura ilustrada. Sube una foto y conoce su portada personalizada gratis antes de comprar.",
     hero: ["Tu mascota.", "Su gran aventura."],
-    intro: "Tu compañero de cuatro patas protagoniza un cómic hecho a su medida, inspirado en sus fotos, sus travesuras y los recuerdos que comparten.",
+    intro: "Tu compañero de cuatro patas protagoniza un cómic digital hecho a su medida, inspirado en sus fotos, sus travesuras y los recuerdos que comparten.",
     create: "Crear el cómic de mi mascota", examples: "Ver historias de ejemplo", free: "Vista previa gratis", guest: "Sin crear una cuenta",
     heroAlt: "Un corgi con un pañuelo verde azulado al lado de una tableta que lo muestra como personaje de cómic",
     bookAlt: "Cómic terminado con una mascota en la portada ilustrada",
+    sampleStory: [
+      "Desde la azotea más alta de la ciudad, Milo oyó un pequeño chillido. Alguien necesitaba un héroe.",
+      "Siguió el sonido hasta su casa. ¡Un salto audaz debajo del sofá y su patito de hule favorito quedó libre!",
+    ],
     exampleArt: "Ejemplos de ilustraciones",
     example: "Ejemplo", galleryTitle: "¿Qué aventura le queda mejor?",
     galleryIntro: "Elige una historia con espacio para sus gustos, sus talentos y esa travesura que siempre vuelves a contar.", choose: "Elegir esta historia",

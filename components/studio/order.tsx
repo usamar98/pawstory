@@ -1,18 +1,17 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Copy, Download, ExternalLink } from "lucide-react";
+import { Copy, Download, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Locale, Theme } from "@/lib/core";
 import { errorText, phrase, themeName, type PhraseKey } from "@/lib/messages";
 import { track } from "@/lib/client/analytics";
 import { PhotoDeletion } from "./photo-deletion";
+import { ComicReader, type ComicPage } from "./comic-reader";
 
-type PageData = { number: number; text: string; dialogue: string };
 type DeliveredItem = {
   id: string; theme: Theme; title: string | null; pdf: boolean; cover: boolean; square: boolean; story: boolean;
-  pages: PageData[]; share?: string;
+  pages: ComicPage[]; share?: string;
 };
 type Snapshot = {
   status: string; progress?: number; stage?: string; removalRequested: boolean; projectId: string; items?: DeliveredItem[];
@@ -80,13 +79,11 @@ export function Order({ locale, id, initialStatus, adminTest }: { locale: Locale
 
 function Comic({ item, id, locale }: { item: DeliveredItem; id: string; locale: Locale }) {
   const t = (key: PhraseKey) => phrase(locale, key);
-  const [position, setPosition] = useState(0);
   const [slug, setSlug] = useState(item.share);
   const [publishConsent, setPublishConsent] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
-  const page = item.pages[position];
   const title = item.title ?? themeName(locale, item.theme);
   const asset = (kind: string, more = "") => `/api/orders/${id}/asset?item=${item.id}&kind=${kind}${more}`;
   const sharePath = slug ? `/${locale}/share/${slug}` : "";
@@ -130,16 +127,7 @@ function Comic({ item, id, locale }: { item: DeliveredItem; id: string; locale: 
       {item.square && <a className="site-button secondary" href={asset("square", "&download=1")}>{t("square")}</a>}
       {item.story && <a className="site-button secondary" href={asset("story", "&download=1")}>{t("storyAsset")}</a>}
     </div>
-    {page && <figure className="studio-reader mt-7" aria-label={t("reader")}>
-      <Image className="studio-reader-image" unoptimized src={asset("page", `&page=${page.number}`)} width={900} height={1200} alt={`${t("page")} ${page.number} · ${title}`}/>
-      <div className="studio-reader-controls">
-        <button type="button" className="site-button secondary" aria-label={t("prevPage")} disabled={position === 0} onClick={() => setPosition(position - 1)}><ArrowLeft size={18} aria-hidden="true"/></button>
-        <span role="status">{t("page")} {position + 1} / {item.pages.length}</span>
-        <button type="button" className="site-button secondary" aria-label={t("nextPage")} disabled={position >= item.pages.length - 1} onClick={() => setPosition(position + 1)}><ArrowRight size={18} aria-hidden="true"/></button>
-      </div>
-      <figcaption className="studio-reader-caption"><p>{page.text}</p>{page.dialogue && <p>{page.dialogue}</p>}</figcaption>
-      <a className="site-button quiet" href={asset("page", `&page=${page.number}&download=1`)}>{t("downloadPage")}</a>
-    </figure>}
+    <ComicReader locale={locale} pages={item.pages} source={asset("page")} title={title}/>
     <section className="mt-6 border-t border-[var(--line)] pt-5">
       <h3>{t("share")}</h3>
       {!slug ? <>

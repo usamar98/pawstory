@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Check, Gift, LockKeyhole, Mail, PawPrint, Plus, ShieldCheck } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, Check, Gift, LockKeyhole, Mail, PawPrint, Plus, ShieldCheck } from "lucide-react";
+import { Hardcover } from "@/components/book";
+import { SampleBook } from "@/components/marketing/sample-book";
 import { formatPrice, isLocale, isTierListed, plans, type Locale, type Style, type Theme, type Tier } from "../../lib/core";
 import { salesAvailability } from "../../lib/server/config";
 import { homeCopy } from "../../lib/marketing/home-copy";
@@ -62,10 +64,7 @@ export default async function HomePage({ params }: PageProps) {
                 <li><Check size={16} aria-hidden="true" />{copy.guest}</li>
               </ul>
             </div>
-            <figure className="ps-hero-art">
-              <Image src={heroImage} alt={copy.heroAlt} fill preload sizes="(max-width: 819px) 94vw, (max-width: 1350px) 53vw, 672px" />
-              <figcaption className="ps-example-label"><BookOpen size={15} aria-hidden="true" />{copy.example}</figcaption>
-            </figure>
+            <SampleBook locale={locale} />
           </div>
         </section>
         <figure className="ps-example-strip" aria-hidden="true">
@@ -102,11 +101,13 @@ export default async function HomePage({ params }: PageProps) {
                 <article className="ps-theme-card" key={theme}>
                   <Link href={`${createUrl}?theme=${theme}`}>
                     <div className={`ps-theme-image ps-theme-${theme}`}>
-                      <Image src={`/art/${theme}.webp`} alt={story.alt} fill sizes="(max-width: 599px) 92vw, (max-width: 899px) 31vw, 375px" />
-                      <span className="ps-example-label">{copy.example}</span>
+                      <Hardcover>
+                        <Image src={`/art/${theme}.webp`} alt={story.alt} fill sizes="(max-width: 599px) 60vw, (max-width: 1150px) 20vw, 235px" />
+                        <span className="ps-book-title">{story.sample}</span>
+                      </Hardcover>
                     </div>
                     <div className="ps-theme-content">
-                      <p className="ps-art-caption">{story.sample}</p>
+                      <p className="ps-art-caption">{copy.example}</p>
                       <h3>{story.title}</h3>
                       <p>{story.body}</p>
                       <span className="ps-text-link">{copy.choose}<ArrowUpRight size={17} aria-hidden="true" /></span>

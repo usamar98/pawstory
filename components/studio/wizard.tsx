@@ -8,6 +8,8 @@ import { formatPrice, isId, isTierListed, plans, styles, themes, tiers, traits, 
 import { errorText, phrase, styleName, themeName, traitName, type PhraseKey } from "@/lib/messages";
 import { browserAttribution, rememberAttribution, track } from "@/lib/client/analytics";
 import { compressPhoto, photoTypes } from "@/lib/client/photos";
+import { BookIntro, BookSpread, Hardcover } from "@/components/book";
+import { BookPreview } from "@/components/book-preview";
 import { PhotoDeletion } from "./photo-deletion";
 
 type Photo = { file: File; url: string };
@@ -217,7 +219,18 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
 
   if (preview?.status === "completed") return <main className="studio-page"><div className="studio-shell">
     <section className="studio-cover-grid">
-      {preview.cover && <Image src={preview.cover} unoptimized width={900} height={1200} className="studio-cover" alt={preview.title ?? t("coverIntro")} />}
+      {preview.cover && <div className="studio-book">
+        <BookPreview title={preview.title ?? t("coverIntro")} label={t("openPreview")} closeLabel={t("closeBook")}
+          cover={<Hardcover><Image src={preview.cover} unoptimized width={900} height={1200} alt={preview.title ?? t("coverIntro")} /></Hardcover>}>
+          <BookSpread
+            left={<Image src={preview.cover} unoptimized width={900} height={1200} alt={preview.title ?? t("coverIntro")} />}
+            right={<BookIntro title={preview.title ?? t("coverIntro")}>
+              <p>{preview.intro}</p>
+              {preview.style && <small>{styleName(locale, preview.style)}</small>}
+            </BookIntro>}
+          />
+        </BookPreview>
+      </div>}
       <div className="studio-heading">
         <h1 ref={heading} tabIndex={-1}>{preview.title}</h1>
         <p>{t("coverIntro")}</p>
