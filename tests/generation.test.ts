@@ -1,0 +1,360 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { test, type TestContext } from "node:test";
+import { PDFDocument } from "pdf-lib";
+import sharp from "sharp";
+import { GET as runCron } from "../app/api/cron/route";
+import { type Locale, type ProjectInput } from "../lib/core";
+import { coverLayout, renderArtwork, renderPdf, renderShare } from "../lib/generation/compose";
+import { GenerationError } from "../lib/generation/config";
+import { imageProvider } from "../lib/generation/images";
+import { type StorySpec } from "../lib/generation/schemas";
+import { writePreview } from "../lib/generation/story";
+import { advanceJob, type GenerationJob } from "../lib/generation/worker";
+
+const pet = { name: "Nöel", species: "dog", photoCount: 1, traits: ["curious"] } as const;
+const project: ProjectInput = {
+  locale: "fr", theme: "christmas", style: "classic", pets: [{ ...pet, traits: [...pet.traits] }],
+};
+const preview = {
+  title: "Nöel et le trésor du cœur", intro: "Au pied du sapin, son flair change tout.", coverScene: "Find a warm light among snowy trees.",
+  characters: [{ petNumber: 1, furAndMarkings: "white blaze", eyes: "brown", ears: "pointed", build: "short", distinctiveFeatures: "dark nose", comicWardrobe: "a teal scarf" }],
+};
+const receipt = {
+  request_id: "764cabcf-b745-4b3e-ae38-1200304cf45b",
+  status_url: "https://queue.fal.run/google/nano-banana-2.1/requests/764cabcf-b745-4b3e-ae38-1200304cf45b/status",
+  response_url: "https://queue.fal.run/google/nano-banana-2.1/requests/764cabcf-b745-4b3e-ae38-1200304cf45b",
+};
+const usage = { input_tokens: 146, output_text_tokens: 21, output_image_tokens: 1100, cost: 0.04131 };
+
+function environment(t: TestContext, variables: Record<string, string>) {
+  for (const [key, value] of Object.entries(variables)) {
+    const old = process.env[key];
+    process.env[key] = value;
+    t.after(() => {
+      if (old === undefined) delete process.env[key];
+      else process.env[key] = old;
+    });
+  }
+}
+
+test("renders the PDF and correctly sized export JPEGs offline", async () => {
+  const titles: Record<Locale, string> = {
+    en: "Rosie’s Adventure", de: "Für Tüpfel – Grüße am Fuß der Eiche", fr: "Cœur léger à Noël, déjà l’été",
+    "pt-br": "A missão do coração do cão", es: "¡La increíble montaña de Ramón!",
+  };
+  const art = await sharp({ create: { width: 1000, height: 1050, channels: 3, background: "#95ad83" } }).jpeg().toBuffer();
+  for (const [locale, title] of Object.entries(titles) as [Locale, string][]) {
+    const story: StorySpec = {
+      title, subtitle: title, summary: title, tone: "Warm", ending: title, dedication: title,
+      coverScene: preview.coverScene, characters: preview.characters, pages: [{ text: title, dialogue: title, scene: preview.coverScene }],
+    };
+    const pdf = await PDFDocument.load(await renderPdf(story, locale, "standard", async () => art));
+    assert.equal(pdf.getTitle(), title);
+    assert.equal(pdf.getPageCount(), 3);
+  }
+  const cover = await renderArtwork(coverLayout(titles.fr, "", "fr", true), art, 900);
+  const square = await renderShare(titles.fr, art, false);
+  const portrait = await renderShare(titles.fr, art, true);
+  for (const [image, w, h] of [[cover, 900, 1200], [square, 1080, 1080], [portrait, 1080, 1920]] as const) {
+    const { width, height, format } = await sharp(image).metadata();
+    assert.deepEqual([width, height, format], [w, h, "jpeg"]);
+  }
+});
+
+test("fal submits once and polls private, metered output with scoped credentials", async (t) => {
+  environment(t, { FAL_KEY: "fake-fal-key", FAL_PREVIEW_MODEL: "google/nano-banana-2.1/edit", FAL_IMAGE_MODEL: "google/nano-banana-2.1/edit" });
+  let state = "IN_PROGRESS";
+  let outputUrl = "https://v3b.fal.media/files/b/testing/art.jpg";
+  let submits = 0;
+  const reference = "https://photos.invalid/signed.jpg";
+  t.mock.method(globalThis, "fetch", async (input: URL | RequestInfo, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const uri = new URL(request.url);
+    if (request.method === "POST" && uri.hostname === "queue.fal.run") {
+      submits += 1;
+      assert.equal(uri.pathname, "/google/nano-banana-2.1/edit");
+      assert.equal(request.headers.get("Authorization"), "Key fake-fal-key");
+      assert.equal(request.headers.get("X-Fal-Store-IO"), "0");
+      assert.equal(request.headers.get("X-Fal-No-Retry"), "1");
+      assert.deepEqual(JSON.parse(request.headers.get("X-Fal-Object-Lifecycle-Preference")!), { expiration_duration_seconds: 7200, initial_acl: { default: "hide" } });
+      const body = await request.json();
+      assert.deepEqual(body.image_urls, [reference]);
+      assert.equal(body.resolution, "2K");
+      assert.equal(typeof body.seed, "number");
+      return Response.json(receipt);
+    }
+    if (uri.href === receipt.status_url) return Response.json({ status: state });
+    if (uri.href === receipt.response_url) return Response.json({ images: [{ url: outputUrl }], usage });
+    if (uri.href === "https://rest.fal.ai/storage/auth/token?storage_type=fal-cdn-v3") {
+      assert.equal(request.headers.get("Authorization"), "Key fake-fal-key");
+      return Response.json({ token: "fake-private-cdn-token" });
+    }
+    if (uri.href === outputUrl && uri.hostname === "v3b.fal.media") {
+      assert.equal(request.headers.get("Authorization"), "Bearer fake-private-cdn-token");
+      return new Response("image bytes", { headers: { "Content-Type": "image/jpeg" } });
+    }
+    throw new Error("Unexpected request in fal test");
+  });
+  const handle = await imageProvider.submit({ prompt: "An original pet character", referenceUrls: [reference], quality: "premium", aspectRatio: "3:4", sceneKey: "cover" });
+  assert.deepEqual(await imageProvider.retrieve(handle), { status: "waiting" });
+  state = "COMPLETED";
+  const result = await imageProvider.retrieve(handle);
+  assert.deepEqual(result, { status: "complete", bytes: Buffer.from("image bytes"), usage });
+  outputUrl = "https://untrusted.invalid/art.jpg";
+  await assert.rejects(imageProvider.retrieve(handle), { message: "image_cdn_origin" });
+  assert.equal(submits, 1);
+});
+
+test("OpenAI preview uses signed image input, disables storage, and checks output", async (t) => {
+  environment(t, { OPENAI_API_KEY: "fake-openai-key", OPENAI_BASE_URL: "https://writer.invalid/v1", OPENAI_MODEL: "gpt-5.4-mini" });
+  const url = "https://photos.invalid/signed.jpg";
+  let responseValue = preview;
+  t.mock.method(globalThis, "fetch", async (input: URL | RequestInfo, init?: RequestInit) => {
+    const request = new Request(input, init);
+    assert.equal(request.url, "https://writer.invalid/v1/responses");
+    const body = await request.json();
+    assert.equal(body.store, false);
+    assert.equal(body.model, "gpt-5.4-mini");
+    assert.equal(body.text.format.type, "json_schema");
+    assert.equal(body.text.format.strict, true);
+    assert.deepEqual(body.input[1].content.at(-1), { type: "input_image", image_url: url, detail: "high" });
+    return Response.json({
+      id: "resp_test", model: body.model, status: "completed",
+      output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify(responseValue) }] }],
+      usage: { input_tokens: 300, output_tokens: 241 },
+    });
+  });
+  const first = await writePreview(project, [{ petIndex: 0, url }]);
+  assert.deepEqual(first.result, preview);
+  assert.equal(first.usage.outputTokens, 241);
+  responseValue = { ...preview, characters: [{ ...preview.characters[0], petNumber: 3 }] };
+  await assert.rejects(writePreview(project, [{ petIndex: 0, url }]), { message: "story_character_mismatch", retryable: true });
+});
+
+test("worker records an outgoing submission before dispatch and fails closed after a lost response", async (t) => {
+  environment(t, {
+    NEXT_PUBLIC_SUPABASE_URL: "https://database.invalid", SUPABASE_SERVICE_ROLE_KEY: "fake-service-key",
+    FAL_KEY: "fake-fal-key", FAL_PREVIEW_MODEL: "google/nano-banana-2.1/edit", FAL_PREVIEW_ESTIMATED_CENTS: "7",
+  });
+  const job: GenerationJob = {
+    id: "9366a66e-956d-4a81-ba65-b82e596fe887", kind: "preview", project_id: "c042def4-b777-47ef-845d-e12ddab471df",
+    order_item_id: null, stage: "illustrations", state: { preview }, progress: 30, failures: 0,
+    deadline_at: new Date(Date.now() + 60_000).toISOString(), run_token: "0022577a-d935-4f3e-a384-2e5837d7bfd5",
+    budget_cents: 20, estimated_cents: 2,
+  };
+  let saved: unknown;
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async (input: URL | RequestInfo, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    if (url.hostname === "database.invalid") {
+      switch (url.pathname) {
+        case "/rest/v1/story_projects": return Response.json([{ input: project }]);
+        case "/rest/v1/pet_images": return Response.json([{ pet_index: 0, position: 0, object_path: "ref.jpg" }]);
+        case "/storage/v1/object/sign/pawstory-private/ref.jpg": return Response.json({ signedURL: "/object/sign/pawstory-private/ref.jpg?token=integration-test" });
+        case "/rest/v1/generation_jobs": {
+          assert.equal(request.method, "PATCH");
+          assert.equal(url.searchParams.get("run_token"), `eq.${job.run_token}`);
+          assert.match(url.searchParams.get("lease_expires_at") ?? "", /^gt\./);
+          const update = await request.json();
+          assert.equal(update.estimated_cents, 9);
+          assert.equal(update.state.illustrations.cover.submissionPending, true);
+          saved = update.state;
+          return Response.json([{ id: job.id }]);
+        }
+      }
+    }
+    if (url.hostname === "queue.fal.run" && request.method === "POST") {
+      assert.ok(saved);
+      calls += 1;
+      throw new Error("Simulated reply lost after submission");
+    }
+    throw new Error("Unexpected request in worker test");
+  });
+  const failClosed = (error: unknown) => error instanceof GenerationError && error.submissionUncertain && !error.retryable;
+  await assert.rejects(advanceJob(job), failClosed);
+  await assert.rejects(advanceJob({ ...job, state: saved, estimated_cents: 9 }), failClosed);
+  assert.equal(calls, 1);
+});
+
+test("verified paid job resumes a rejected submission and delivers all entitled pages", async (t) => {
+  environment(t, {
+    NEXT_PUBLIC_SUPABASE_URL: "https://database.invalid", SUPABASE_SERVICE_ROLE_KEY: "fake-service-key",
+    OPENAI_API_KEY: "fake-openai-key", OPENAI_BASE_URL: "https://writer.invalid/v1", OPENAI_MODEL: "gpt-5.4-mini", LLM_STORY_ESTIMATED_CENTS: "4",
+    FAL_KEY: "fake-fal-key", FAL_IMAGE_MODEL: "google/nano-banana-2.1/edit", FAL_STANDARD_ESTIMATED_CENTS: "7",
+  });
+  const projectId = randomUUID();
+  const orderId = randomUUID();
+  const orderItemId = randomUUID();
+  const priorArt = `${projectId}/previews/cover-art.jpg`;
+  const publishableArt = Uint8Array.from(await sharp({ create: { width: 900, height: 900, channels: 3, background: "#95ad83" } }).jpeg().toBuffer());
+  const artefacts = new Map<string, ArrayBuffer>();
+  const output: StorySpec = {
+    title: preview.title, subtitle: "Une BD unique", summary: preview.intro, tone: "Chaleureux", ending: "Nöel rentre chez lui.", dedication: "",
+    coverScene: preview.coverScene, characters: preview.characters,
+    pages: Array.from({ length: 6 }, (_, i) => ({ text: `Planche ${i + 1} à Noël.`, dialogue: "Ça y est !", scene: `A new winter scene at location ${i + 1}.` })),
+  };
+  let job: GenerationJob = {
+    id: randomUUID(), kind: "comic", project_id: projectId, order_item_id: orderItemId, stage: "story", state: {},
+    progress: 6, failures: 0, deadline_at: new Date(Date.now() + 300_000).toISOString(), run_token: randomUUID(),
+    budget_cents: 71, estimated_cents: 0,
+  };
+  let paid = false;
+  let stories = 0;
+  let tries = 0;
+  const issued = new Set<string>();
+  let onceRejected = false;
+  const basePath = "/storage/v1/object/";
+  t.mock.method(globalThis, "fetch", async (input: URL | RequestInfo, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    if (url.hostname === "database.invalid") {
+      switch (url.pathname) {
+        case "/rest/v1/story_projects": return Response.json([{ input: project }]);
+        case "/rest/v1/pet_images": return Response.json([{ pet_index: 0, position: 0, object_path: "ref.jpg" }]);
+        case "/rest/v1/previews": return Response.json([{ ...preview, character: { characters: preview.characters, art_path: priorArt } }]);
+        case "/rest/v1/orders": return Response.json(paid ? [{ id: orderId }] : []);
+        case "/rest/v1/order_items": return Response.json([{ order_id: orderId, theme: "christmas", pages: 6, quality: "standard", dedication: "" }]);
+        case "/rest/v1/generation_jobs": {
+          assert.equal(request.method, "PATCH");
+          const { state, estimated_cents } = await request.json();
+          job = { ...job, state, estimated_cents };
+          return Response.json([{ id: job.id }]);
+        }
+      }
+      if (url.pathname.startsWith(`${basePath}sign/`)) {
+        return Response.json({ signedURL: `${url.pathname.replace("/storage/v1", "")}?token=integration-test` });
+      }
+      if (url.pathname.startsWith(basePath)) {
+        const key = url.pathname.slice(basePath.length).replace(/^authenticated\//, "").replace(/^pawstory-private\//, "");
+        if (request.method === "POST" || request.method === "PUT") {
+          artefacts.set(key, await request.arrayBuffer());
+          return Response.json({ Key: key });
+        }
+        const file = artefacts.get(key);
+        return file ? new Response(file, { headers: { "Content-Type": "image/jpeg" } }) : new Response(null, { status: 404 });
+      }
+    }
+    if (url.hostname === "writer.invalid") {
+      stories += 1;
+      return Response.json({
+        id: "resp_paid", model: "gpt-5.4-mini", status: "completed",
+        output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify(output) }] }],
+        usage: { input_tokens: 400, output_tokens: 590 },
+      });
+    }
+    if (url.hostname === "queue.fal.run") {
+      if (request.method === "POST") {
+        const attempt = ++tries;
+        const body = await request.json();
+        assert.equal(body.resolution, "1K");
+        assert.equal(body.image_urls.length, 2);
+        if (attempt === 2) return Response.json({ error: "demo rate limit" }, { status: 429 });
+        const request_id = randomUUID();
+        issued.add(request_id);
+        const response_url = `${url.origin}/google/nano-banana-2.1/requests/${request_id}`;
+        return Response.json({ request_id, response_url, status_url: `${response_url}/status` });
+      }
+      const requestId = url.pathname.split("/")[4];
+      assert.equal(issued.has(requestId), true);
+      if (url.pathname.endsWith("/status")) return Response.json({ status: "COMPLETED" });
+      return Response.json({ images: [{ url: "https://v3b.fal.media/files/b/testing/art.jpg" }], usage });
+    }
+    if (url.hostname === "rest.fal.ai") return Response.json({ token: "fake-private-cdn-token" });
+    if (url.hostname === "v3b.fal.media") return new Response(publishableArt.buffer, { headers: { "Content-Type": "image/jpeg" } });
+    throw new Error("Unexpected request in paid worker test");
+  });
+  await assert.rejects(advanceJob(job), { message: "order_not_paid" });
+  assert.equal(stories + tries, 0);
+  paid = true;
+  for (let step = 0; step < 30; step += 1) {
+    try {
+      const result = await advanceJob(job);
+      if (result.comic) {
+        assert.equal(result.stage, "completed");
+        assert.equal(result.progress, 100);
+        assert.equal(result.comic.pages.length, 6);
+        assert.ok(artefacts.has(result.comic.share_square_path) && artefacts.has(result.comic.share_story_path));
+        const pdf = await PDFDocument.load(artefacts.get(result.comic.pdf_path)!);
+        assert.equal(pdf.getPageCount(), 7);
+        assert.equal(stories, 1);
+        assert.equal(issued.size, 7);
+        assert.equal(tries, 8);
+        assert.ok(onceRejected);
+        return;
+      }
+      job = { ...job, stage: result.stage, state: result.state, progress: result.progress, run_token: randomUUID() };
+    } catch (error) {
+      if (!(error instanceof GenerationError) || error.code !== "image_submission_rejected" || !error.retryable || onceRejected) throw error;
+      onceRejected = true;
+    }
+  }
+  assert.fail("paid generation should complete from stored stage checkpoints");
+});
+
+test("cron authenticates before claiming work and settles generation and photo cleanup independently", async (t) => {
+  environment(t, {
+    CRON_SECRET: "cron-integration-test", NEXT_PUBLIC_SUPABASE_URL: "https://database.invalid", SUPABASE_SERVICE_ROLE_KEY: "fake-service-key",
+    FAL_KEY: "fake-fal-key", FAL_PREVIEW_MODEL: "google/nano-banana-2.1/edit", OPENAI_API_KEY: "fake-openai-key", RESEND_API_KEY: "",
+    GENERATION_MAX_CONCURRENCY: "2",
+  });
+  const projectId = randomUUID();
+  const inputPhoto = `${projectId}/photo.jpg`;
+  const job: GenerationJob = {
+    id: randomUUID(), kind: "preview", project_id: projectId, stage: "pending", state: {},
+    order_item_id: null, progress: 0, failures: 0, deadline_at: new Date(Date.now() + 60_000).toISOString(),
+    run_token: randomUUID(), budget_cents: 20, estimated_cents: 0,
+  };
+  let requests = 0;
+  let claims = 0;
+  let generationSettled = false;
+  let removed = false;
+  let photosSettled = false;
+  t.mock.method(globalThis, "fetch", async (input: URL | RequestInfo, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    requests += 1;
+    assert.equal(url.hostname, "database.invalid");
+    switch (url.pathname) {
+      case "/rest/v1/app_settings": return Response.json({ generation_paused: false });
+      case "/rest/v1/rpc/claim_generation_jobs": {
+        const args = await request.json();
+        assert.equal(args.p_limit, 2);
+        assert.equal(args.p_concurrency, 2);
+        assert.equal(args.p_lease_seconds, 115);
+        return Response.json(claims++ === 0 ? [job] : []);
+      }
+      case "/rest/v1/rpc/finish_generation_job": {
+        const args = await request.json();
+        assert.equal(args.p_run_token, job.run_token);
+        assert.equal(args.p_stage, "character");
+        assert.equal(args.p_preview, null);
+        generationSettled = true;
+        return Response.json(true);
+      }
+      case "/rest/v1/rpc/claim_photo_cleanup": return Response.json([{ project_id: projectId, paths: [inputPhoto] }]);
+      case "/storage/v1/object/pawstory-private": {
+        assert.equal(request.method, "DELETE");
+        assert.deepEqual(await request.json(), { prefixes: [inputPhoto] });
+        removed = true;
+        return Response.json([]);
+      }
+      case "/rest/v1/rpc/finish_photo_cleanup": {
+        assert.ok(removed);
+        photosSettled = true;
+        return Response.json(true);
+      }
+      case "/rest/v1/rpc/cleanup_database_ephemera": return new Response(null, { status: 204 });
+    }
+    throw new Error("Unexpected request in cron test");
+  });
+  const address = "https://storefront.invalid/api/cron";
+  assert.equal((await runCron(new Request(`${address}?secret=cron-integration-test`))).status, 401);
+  assert.equal(requests, 0);
+  const response = await runCron(new Request(address, { headers: { Authorization: "Bearer cron-integration-test" } }));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(await response.json(), { ok: true, processed: 1 });
+  assert.ok(generationSettled && photosSettled);
+});

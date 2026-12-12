@@ -1,0 +1,244 @@
+import "server-only";
+import { cookies } from "next/headers";
+import { z } from "zod";
+import { themes, tiers, type Theme, type Tier } from "@/lib/core";
+import { oneDay, privateServicesReady, setting, workerLimits } from "./config";
+import { db, rpc } from "./db";
+import { isId, keyedHash, randomToken, RequestError, secretEquals, tokenHash } from "./security";
+
+const cookieName = "pawstory_admin_session";
+const sessionLifetime = 8 * 60 * 60;
+const cookieOptions = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "strict",
+  path: "/",
+} as const;
+
+export const reportingCurrencies = ["usd", "eur", "brl", "mxn"] as const;
+const email = z.email().max(254).transform((value) => value.toLowerCase());
+const sessionPayload = z.strictObject({ email, exp: z.number().int(), nonce: z.string().regex(/^[\w-]{43}$/) });
+
+function allowedEmails() {
+  return new Set(setting("ADMIN_EMAILS").split(",").flatMap((entry) => {
+    const parsed = email.safeParse(entry.trim());
+    return parsed.success ? [parsed.data] : [];
+  }));
+}
+
+export function adminReady() {
+  return privateServicesReady() && setting("ADMIN_TOKEN").length >= 43 && allowedEmails().size > 0;
+}
+
+export function validAdminCredentials(address: string, password: string) {
+  return adminReady() && secretEquals(password, setting("ADMIN_TOKEN")) && allowedEmails().has(address.toLowerCase());
+}
+
+function signAdminPayload(payload: string) {
+  return keyedHash("founder-session", `${payload}\u0000${tokenHash(setting("ADMIN_TOKEN"))}`);
+}
+
+export function createAdminCookie(address: string, now = Date.now()) {
+  if (!adminReady() || !allowedEmails().has(address)) throw new RequestError("unauthorized", 403);
+  const payload = Buffer.from(JSON.stringify({ email: address, exp: Math.floor(now / 1000) + sessionLifetime, nonce: randomToken() })).toString("base64url");
+  return `${payload}.${signAdminPayload(payload)}`;
+}
+
+export function verifyAdminCookie(cookie: string | undefined, now = Date.now()) {
+  if (!adminReady() || !cookie || cookie.length > 600) return undefined;
+  const match = /^([\w-]+)\.([a-f0-9]{64})$/.exec(cookie);
+  if (!match || !secretEquals(match[2], signAdminPayload(match[1]))) return undefined;
+
+  try {
+    const result = sessionPayload.safeParse(JSON.parse(Buffer.from(match[1], "base64url").toString("utf8")));
+    const nowSeconds = Math.floor(now / 1000);
+    if (!result.success || result.data.exp <= nowSeconds || result.data.exp > nowSeconds + sessionLifetime) return undefined;
+    return allowedEmails().has(result.data.email) ? result.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export async function adminSession() {
+  return verifyAdminCookie((await cookies()).get(cookieName)?.value);
+}
+
+export async function setAdminSession(address: string) {
+  (await cookies()).set(cookieName, createAdminCookie(address), { ...cookieOptions, maxAge: sessionLifetime });
+}
+
+export async function clearAdminSession() {
+  (await cookies()).set(cookieName, "", { ...cookieOptions, maxAge: 0 });
+}
+
+export const adminSessionAction = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("login"), email, secret: z.string().min(1).max(512) }),
+  z.strictObject({ action: z.literal("logout") }),
+]);
+
+const currencyInput = z.string().regex(/^\d{1,7}(?:\.\d{1,2})?$/).transform((value) => {
+  const [dollars, cents = ""] = value.split(".");
+  return Number(dollars) * 100 + Number(cents.padEnd(2, "0"));
+});
+const optionalBudget = z.union([z.literal("").transform(() => null), currencyInput.pipe(z.number().int().max(1_000_000))]);
+const optionalLimit = (max: number) => z.union([z.literal("").transform(() => null), z.string().regex(/^\d{1,3}$/).transform(Number).pipe(z.number().int().max(max))]);
+const enabled = z.literal("yes").optional();
+
+export const adminControlAction = z.discriminatedUnion("action", [
+  z.strictObject({
+    action: z.literal("limits"),
+    revision: z.iso.datetime({ offset: true }),
+    paused: enabled,
+    disable_basic: enabled,
+    disable_premium: enabled,
+    disable_ultimate: enabled,
+    dailyAi: optionalBudget,
+    dailyPreview: optionalBudget,
+    sessionLimit: optionalLimit(10),
+    ipLimit: optionalLimit(100),
+  }),
+  z.strictObject({ action: z.literal("theme"), theme: z.enum(themes), enabled: z.enum(["true", "false"]).transform((value) => value === "true") }),
+  z.strictObject({ action: z.literal("retry"), job: z.string().refine(isId) }),
+  z.strictObject({
+    action: z.literal("ad-spend"),
+    date: z.iso.date(),
+    currency: z.enum(reportingCurrencies),
+    amount: currencyInput.pipe(z.number().int().max(100_000_000)),
+  }),
+]);
+
+type AdminControl = z.output<typeof adminControlAction>;
+
+export async function applyAdminControl(control: AdminControl) {
+  switch (control.action) {
+    case "limits": {
+      const updated_at = new Date(Math.max(Date.now(), Date.parse(control.revision) + 1)).toISOString();
+      const { data, error } = await db().from("app_settings").update({
+        generation_paused: control.paused === "yes",
+        daily_ai_cents: control.dailyAi,
+        daily_preview_cents: control.dailyPreview,
+        preview_session_limit: control.sessionLimit,
+        preview_ip_limit: control.ipLimit,
+        disabled_tiers: tiers.filter((tier) => control[`disable_${tier}`] === "yes"),
+        updated_at,
+      }).eq("id", 1).eq("updated_at", control.revision).select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) throw new RequestError("stale", 409);
+      break;
+    }
+    case "theme": {
+      const { data, error } = await db().from("story_templates").update({ enabled: control.enabled }).eq("id", control.theme).select("id").maybeSingle();
+      if (error) throw error;
+      if (!data) throw new RequestError("stale", 409);
+      break;
+    }
+    case "retry": {
+      if (!await rpc<boolean>("retry_generation_job", { p_job_id: control.job })) throw new RequestError("jobNotRetryable", 409);
+      break;
+    }
+    case "ad-spend": {
+      const { error } = await db().from("owner_ad_spend").upsert({
+        spend_date: control.date,
+        currency: control.currency,
+        amount_cents: control.amount,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "spend_date,currency" });
+      if (error) throw error;
+      break;
+    }
+  }
+}
+
+type Revenue = {
+  currency: string;
+  gross_cents: number;
+  tax_cents: number;
+  refund_cents: number;
+  fee_cents: number;
+  fee_known_orders: number;
+  paid_orders: number;
+  average_order_cents: number | null;
+  ad_spend_cents: number | null;
+  estimated_contribution_cents: number | null;
+};
+
+type Breakdown = { value: string; currency: string; orders: number; gross_cents: number };
+type CatalogBreakdown = { value: string; orders: number };
+
+export type OwnerMetrics = {
+  since: string;
+  visitors: number;
+  landing_views: number;
+  previews: number;
+  previews_requested: number;
+  paid_orders: number;
+  conversion_rate: number | null;
+  failed_jobs: number;
+  ai_estimated_usd_cents: number;
+  revenue: Revenue[];
+  countries: Breakdown[];
+  languages: Breakdown[];
+  sources: Breakdown[];
+  themes: CatalogBreakdown[];
+  styles: CatalogBreakdown[];
+  recent_orders: {
+    id: string;
+    created_at: string;
+    status: string;
+    tier: Tier;
+    locale: string;
+    currency: string;
+    total_cents: number | null;
+    confirmation_sent_at: string | null;
+    email_sent_at: string | null;
+  }[];
+  recent_failed_jobs: {
+    id: string;
+    updated_at: string;
+    kind: string;
+    stage: string;
+    error_code: string | null;
+    failures: number;
+    estimated_cents: number;
+    order_id: string | null;
+    can_retry: boolean | null;
+  }[];
+};
+
+type OwnerSettings = {
+  generation_paused: boolean;
+  preview_session_limit: number | null;
+  preview_ip_limit: number | null;
+  daily_preview_cents: number | null;
+  daily_ai_cents: number | null;
+  disabled_tiers: Tier[];
+  updated_at: string;
+};
+
+export async function loadOwnerSettings() {
+  const { data, error } = await db().from("app_settings").select(
+    "generation_paused,preview_session_limit,preview_ip_limit,daily_preview_cents,daily_ai_cents,disabled_tiers,updated_at",
+  ).eq("id", 1).single().overrideTypes<OwnerSettings, { merge: false }>();
+  if (error) throw error;
+  return { settings: data, limits: workerLimits() };
+}
+
+export async function loadOwnerThemes() {
+  const { data, error } = await db().from("story_templates").select("id,enabled").in("id", themes).order("id")
+    .overrideTypes<{ id: Theme; enabled: boolean }[], { merge: false }>();
+  if (error) throw error;
+  return data;
+}
+
+export async function loadOwnerAdSpend() {
+  const { data, error } = await db().from("owner_ad_spend").select("spend_date,currency,amount_cents").order("spend_date", { ascending: false }).order("currency").limit(12)
+    .overrideTypes<{ spend_date: string; currency: (typeof reportingCurrencies)[number]; amount_cents: number }[], { merge: false }>();
+  if (error) throw error;
+  return data;
+}
+
+export function loadOwnerMetrics(days: number) {
+  const start = new Date(Date.now() - (days - 1) * oneDay * 1000);
+  start.setUTCHours(0, 0, 0, 0);
+  return rpc<OwnerMetrics>("owner_metrics", { p_since: start.toISOString() });
+}

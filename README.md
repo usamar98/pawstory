@@ -1,0 +1,100 @@
+# PawStory
+
+PawStory turns a cat or dog into the hero of a personalized digital comic. Customers can choose a Christmas, superhero, or secret-life adventure and see a free watermarked cover before buying. The storefront, creation studio, checkout handoff, order reader, download interface, policies, and transactional emails support English, German, French, Brazilian Portuguese, and Mexican Spanish.
+
+The code is ready for provider configuration. The checkout and preview switches default to off. A credential-free build shows the storefront, examples, and creation steps and leaves generation and payment disabled.
+
+## What is included
+
+- A responsive storefront with original fictional examples, a before-and-after slider, three launch themes, three illustration styles, and localized purchase-intent pages.
+- Private uploads for one or two pets, up to three photos total. The browser compresses the images. The server verifies and re-encodes them before private storage.
+- A reference-based OpenAI and fal pipeline that creates a cover first, then generates paid stories, illustrations, selectable-text PDFs, web pages, and social images. Stripe Checkout and Supabase-backed job leases connect the stages.
+- Guest checkout, localized emails, expiring recovery links, private downloads, and an opt-in public cover link that can be revoked.
+- First-party conversion events, consent preferences, referral attribution, and a protected founder dashboard for orders, estimated spend, job retries, budgets, theme toggles, and advertising costs.
+- Localized canonicals, hreflang and x-default, sitemap, robots rules, and Product, Organization, and Breadcrumb structured data.
+
+## Verify without a server
+
+Use Node.js 22 and install the locked dependencies. The test suite runs request handlers directly, uses in-memory PostgreSQL, and substitutes provider responses in test code.
+
+```sh
+npm ci --include=dev
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+Use `npm run test:browser` after the build with an installed Playwright Chromium browser. Set `PAWSTORY_BROWSER_PATH` to use an existing Chromium executable. The check intercepts browser requests and reads the production build from disk. It writes screenshots to `test-results/`.
+
+## Connect hosted Supabase
+
+1. Create a hosted Supabase project and open its SQL Editor. Apply the two SQL files in [supabase/migrations](supabase/migrations) in timestamp order. A linked Supabase CLI deployment can also apply the migrations with `supabase db push` to a new hosted project.
+2. Leave the `pawstory-private` bucket private. The SQL grants application tables and RPCs only to the service role. Leave the public Data API schema exposed to the service role so the application can reach the RPCs.
+3. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` on the hosting project. The storefront uses guest recovery. The publishable key is reserved for a future account flow.
+4. Generate separate random values for `SESSION_SECRET`, `CRON_SECRET`, and `ADMIN_TOKEN`. For each one, run `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"` and save the result in the host’s environment settings. Add at least one founder email to the comma-separated `ADMIN_EMAILS` allowlist for `/en/admin`.
+
+The migrations were verified against PostgreSQL in process. Verify deployed Data API access and short-lived Storage URLs against the actual hosted project. [Supabase Data API security](https://supabase.com/docs/guides/api/securing-your-api)
+
+## Connect OpenAI, fal, and Resend
+
+1. Set `OPENAI_API_KEY` and `FAL_KEY`. The default text and vision model is `gpt-5.4-mini`. The documented reference adapter uses `google/nano-banana-2.1/edit` for preview and paid images. A replacement must support the adapter’s `image_urls`, `aspect_ratio`, `resolution`, JPEG output, queue receipts, and private fal CDN flow. [OpenAI model documentation](https://developers.openai.com/api/docs/models/gpt-5.4-mini) · [fal model API](https://fal.ai/models/google/nano-banana-2.1/edit/api)
+2. Verify a sending domain in Resend and set `RESEND_API_KEY` and `EMAIL_FROM`. Use a monitored reply address in `SUPPORT_EMAIL`. Disable click tracking for these messages to preserve private recovery links. Confirm both acceptance and delivery emails in a hosted test. [Resend send email API](https://resend.com/docs/api-reference/emails/send-email)
+3. Review provider terms, actual input and output privacy, and the required commercial-use permissions for your account and models. A single hosted test order should verify that an authorized worker can read a hidden fal asset and that an anonymous request to it fails. Test pet likeness with several photos and each offered style.
+
+## Configure Stripe Checkout
+
+Create a one-time Stripe Price for each enabled plan and currency. Use separate Price objects for these market prices. Germany and France share the EUR prices. Map Price IDs through `STRIPE_PRICE_<TIER>_<CURRENCY>` from [.env.example](.env.example).
+
+| Plan | USD | EUR | BRL | MXN |
+| --- | ---: | ---: | ---: | ---: |
+| Basic | 19.99 | 19.99 | 59.00 | 249.00 |
+| Premium | 39.99 | 39.99 | 119.00 | 499.00 |
+| Ultimate Gift Bundle | 59.99 | 59.99 | 179.00 | 749.00 |
+
+Register the HTTPS webhook destination `/api/webhooks/stripe`. Set `STRIPE_SECRET_KEY` and the destination’s `STRIPE_WEBHOOK_SECRET` from the same Stripe mode. Select these events.
+
+- `checkout.session.completed`
+- `checkout.session.async_payment_succeeded`
+- `checkout.session.async_payment_failed`
+- `checkout.session.expired`
+- `refund.created`
+- `refund.updated`
+- `charge.updated` for payment fees when the settlement currency matches the order currency
+
+Checkout localizes the interface and fixes the selected market currency. The server checks the Price amount and currency before creating a session, and verified webhook delivery controls entitlement. Use independent test and live credentials and Price IDs. [Stripe Checkout fulfillment](https://docs.stripe.com/checkout/fulfillment.md?ui=full-page) · [Stripe webhook signatures](https://docs.stripe.com/webhooks/signature)
+
+Set tax treatment and checkout disclosures with your merchant adviser before enabling live sales. Provide your business name, address, and support email. Configure Stripe Tax registrations and the digital product tax category if you enable `STRIPE_AUTOMATIC_TAX`. Run a test checkout in every market offered and confirm the displayed and charged total. Review the localized policy templates and immediate-delivery consent with qualified counsel. [Stripe Tax on products and prices](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior) · [EU Consumer Rights Directive](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A02011L0083-20260927)
+
+## Deploy and verify
+
+1. Import the source into Vercel, select Node.js 22, and configure the environment from [.env.example](.env.example). Use the exact HTTPS origin as `NEXT_PUBLIC_APP_URL`. Set `NEXT_PUBLIC_BRAND_NAME` when you settle on the brand. The build uses Webpack for Windows sandbox compatibility.
+2. Deploy on Vercel Pro or Enterprise for the included minute cron in [vercel.json](vercel.json). Vercel sends the `CRON_SECRET` bearer value to `/api/cron`. A different hosted scheduler can call the same endpoint every minute if you remove the Vercel schedule and confirm the host’s function time limit. Check an authenticated cron run and monitor its failures. [Vercel cron limits](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing)
+3. On a hosted test deployment, enable previews and use Stripe test-mode credentials with `ENABLE_CHECKOUT=true`. Create a cover from your own photos and complete a Basic and a Premium test order. Verify email recovery from a fresh browser, paid job progress after closing the tab, the PDF and reader, a revoked public link, upload erasure, behavior under duplicate webhook delivery, and a partial and full test refund. Run a delayed test payment if you intend to offer delayed methods.
+4. Review provider invoices, rendering quality, locale copy, and end-to-end latency. Confirm compliance and the live Stripe price and webhook settings before enabling live checkout. Keep the Ultimate bundle disabled until its margin and delivery time are validated.
+
+## Estimated generation costs
+
+These are starting USD estimates from the configured allowances. The table covers AI text and image generation. Taxes, Stripe fees, hosting, email, failed attempts beyond the allowed headroom, advertising, and the free-preview conversion rate affect order economics.
+
+| Product | Expected AI | Reserved budget | Illustration inputs |
+| --- | ---: | ---: | --- |
+| Free preview | $0.10 | $0.20 | 1 cover at 1K |
+| Basic | $0.53 | $0.71 | 6 pages and 1 cover at 1K |
+| Premium | $1.34 | $1.58 | 12 pages and 1 cover at 2K |
+| Ultimate Gift Bundle | $4.02 | $4.74 | 3 stories at Premium quality |
+
+The reservations leave room for two extra paid illustrations per story or one extra preview and a second LLM attempt. The worker records usage and estimates, prevents over-reservation, and refuses to replay submissions with an unconfirmed provider receipt. Measure actual costs with your billing accounts before launch. At a 5% preview-to-purchase rate, $0.10 per preview would add about $2.00 in expected preview costs per paid order. [fal model pricing](https://fal.ai/nano-banana-2.1#pricing) · [OpenAI model pricing](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
+
+## Operations and privacy
+
+- Use `/en/admin` to check failed jobs, lower budgets, pause generation, manage themes and plans, and record ad spend. For a failed comic, retry a recoverable job or arrange a refund in Stripe and verify the refund webhook. Review unconfirmed provider submissions before issuing any replacement work.
+- The web app keeps original photos and exports private. Original photos are scheduled for deletion after 30 days or after a customer request once active work finishes. For broader erasure or account support, use the published support address. Payment records are retained separately. A revoked share link stops issuing new image access URLs, and previously downloaded copies remain with their recipients.
+- Guest recovery uses hashed, expiring tokens. The original email link includes its token in the URL fragment. Avoid logging recovery bodies. Serve the storefront only over HTTPS. Keep server keys out of source control and expose only the explicitly public environment settings.
+- The purchase and delivery ledger is recorded on the server. Optional landing and social tracking respects the visitor’s consent. Agree on a retention policy for records and complete a hosted security check before opening paid orders.
+
+## Scope still open
+
+Hosted provider integration and deployment are pending. Live authorization, Checkout, webhook delivery, provider privacy and likeness, consumer disclosures, and actual unit costs need verification with the merchant’s accounts. Additional paid themes and four additional art styles, upsells, referral rewards, an account library, and third-party ad pixels remain outside the included launch scope. The memorial landing pages describe an upcoming product. The Ship or Die traffic tracker needs the organizer’s real snippet before inclusion.
+
+The original example asset paths and ImageGen prompts are in [docs/artwork.md](docs/artwork.md).

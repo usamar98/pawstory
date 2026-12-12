@@ -1,0 +1,115 @@
+import "server-only";
+import { brandName, isLocale, languageTags, siteUrl, type Locale } from "@/lib/core";
+import { phrase } from "@/lib/messages";
+import { requireSetting, setting } from "./config";
+import { db } from "./db";
+import { issueOrderToken } from "./security";
+
+type MailKind = "confirmation" | "completion" | "recovery";
+type QueueOrder = {
+  id: string; email: string; locale: Locale; consent_at: string;
+  total_cents: number | null; subtotal_cents: number; currency: string;
+};
+
+function escape(value: string) {
+  return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character] ?? character);
+}
+
+async function sendOrderEmail(kind: MailKind, order: QueueOrder, locale: Locale, queueId = order.id) {
+  if (!isLocale(locale)) throw new Error("Invalid order locale");
+  const t = (key: Parameters<typeof phrase>[1]) => phrase(locale, key);
+  const token = await issueOrderToken(order.id, `mail-${kind}-${queueId}`);
+  const url = `${siteUrl}/${locale}/recover#${token}`;
+  const subject = `${brandName} · ${t(kind === "completion" ? "delivered" : "orderTitle")}`;
+  const heading = t(kind === "completion" ? "delivered" : kind === "recovery" ? "openOrder" : "orderTitle");
+  const intro = t(kind === "completion" ? "deliveredEmail" : kind === "recovery" ? "openOrder" : "confirmEmail");
+  const support = setting("SUPPORT_EMAIL");
+  const terms = `${siteUrl}/${locale}/legal/terms`;
+  const refunds = `${siteUrl}/${locale}/legal/refunds`;
+  const total = new Intl.NumberFormat(languageTags[locale], { style: "currency", currency: order.currency.toUpperCase() })
+    .format((order.total_cents ?? order.subtotal_cents) / 100);
+  const consent = kind === "confirmation" ? `${new Date(order.consent_at).toISOString()} · ${t("payConsent")}` : "";
+  const paragraphs = [intro, ...(kind === "confirmation" ? [total, consent] : [])];
+  const text = [brandName, heading, ...paragraphs, url, t("linkExpires"), `${t("terms")} — ${terms}`,
+    `${t("refunds")} — ${refunds}`, support].filter(Boolean).join("\n\n");
+  const html = `<!doctype html><html lang="${languageTags[locale]}"><body style="margin:0;background:#fff8eb;color:#29221e;font:16px Arial,sans-serif">
+<div style="max-width:550px;margin:auto;padding:34px 22px"><p style="font-weight:bold;color:#963326">${escape(brandName)}</p>
+<h1 style="font:36px Georgia,serif;margin:10px 0 20px">${escape(heading)}</h1>
+${paragraphs.map((part) => `<p style="line-height:1.55">${escape(part)}</p>`).join("")}
+<p style="margin:24px 0"><a href="${escape(url)}" style="background:#a73323;color:white;border-radius:7px;padding:11px 18px;display:inline-block;text-decoration:none;font-weight:bold">${escape(t("openOrder"))}</a></p>
+<p style="font-size:14px;line-height:1.5">${escape(t("linkExpires"))}</p>
+<p style="font-size:14px"><a href="${escape(terms)}">${escape(t("terms"))}</a> · <a href="${escape(refunds)}">${escape(t("refunds"))}</a>${support ? ` · <a href="mailto:${escape(support)}">${escape(t("contact"))}</a>` : ""}</p>
+</div></body></html>`;
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${requireSetting("RESEND_API_KEY")}`,
+      "Content-Type": "application/json",
+      "Idempotency-Key": `pawstory/${kind}/${queueId}`,
+    },
+    body: JSON.stringify({ from: requireSetting("EMAIL_FROM"), to: [order.email], subject, text, html, ...(support ? { reply_to: support } : {}) }),
+    signal: AbortSignal.timeout(9000),
+  });
+  if (!response.ok) throw new Error(`Email API status ${response.status}`);
+}
+
+const selection = "id,email,locale,consent_at,total_cents,subtotal_cents,currency";
+const nextAttempt = () => new Date(Date.now() + 5 * 60_000).toISOString();
+
+async function runOrderMail(kind: "confirmation" | "completion") {
+  const status = kind === "confirmation" ? "paid" : "completed";
+  const sent = kind === "confirmation" ? "confirmation_sent_at" : "email_sent_at";
+  const attempt = kind === "confirmation" ? "confirmation_attempt_after" : "email_attempt_after";
+  const now = new Date().toISOString();
+  const { data, error } = await db().from("orders").select("id").eq("status", status)
+    .is(sent, null).lte(attempt, now).order(attempt).limit(8);
+  if (error) throw error;
+  for (const { id } of data) {
+    try {
+      const { data: order, error: lockError } = await db().from("orders").update({ [attempt]: nextAttempt() })
+        .eq("id", id).eq("status", status).is(sent, null).lte(attempt, now).select(selection).maybeSingle();
+      if (lockError) throw lockError;
+      if (!order) continue;
+      await sendOrderEmail(kind, order as QueueOrder, order.locale as Locale);
+      const { error: saveError } = await db().from("orders").update({ [sent]: new Date().toISOString() }).eq("id", id).is(sent, null);
+      if (saveError) throw saveError;
+    } catch (error) {
+      console.error("PawStory order email retry queued", kind, error instanceof Error ? error.name : "DatabaseError");
+    }
+  }
+}
+
+async function runRecoveryMail() {
+  const now = new Date().toISOString();
+  const { data: requests, error } = await db().from("order_recovery_requests").select("id")
+    .is("processed_at", null).lte("attempt_after", now).order("created_at").limit(6);
+  if (error) throw error;
+  for (const { id } of requests) {
+    try {
+      const { data: pending, error: lockError } = await db().from("order_recovery_requests").update({ attempt_after: nextAttempt() })
+        .eq("id", id).is("processed_at", null).lte("attempt_after", now).select("id,email,locale,order_id").maybeSingle();
+      if (lockError) throw lockError;
+      if (!pending) continue;
+      let query = db().from("orders").select(selection).eq("email", pending.email).not("paid_at", "is", null);
+      if (pending.order_id) query = query.eq("id", pending.order_id);
+      const { data: order, error: orderError } = await query.order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (orderError) throw orderError;
+      if (order) {
+        const { error: snapshotError } = await db().from("order_recovery_requests").update({ order_id: order.id }).eq("id", id);
+        if (snapshotError) throw snapshotError;
+        await sendOrderEmail("recovery", order as QueueOrder, pending.locale as Locale, id);
+      }
+      const { error: completeError } = await db().from("order_recovery_requests")
+        .update({ processed_at: new Date().toISOString() }).eq("id", id);
+      if (completeError) throw completeError;
+    } catch (error) {
+      console.error("PawStory recovery email retry queued", error instanceof Error ? error.name : "DatabaseError");
+    }
+  }
+}
+
+export async function runEmailQueue() {
+  if (!setting("RESEND_API_KEY") || !setting("EMAIL_FROM")) return;
+  const results = await Promise.allSettled([runOrderMail("confirmation"), runOrderMail("completion"), runRecoveryMail()]);
+  for (const result of results) if (result.status === "rejected") console.error("PawStory email queue unavailable");
+}

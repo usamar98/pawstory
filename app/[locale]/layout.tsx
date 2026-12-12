@@ -1,0 +1,39 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import "@fontsource/dm-sans/latin-400.css";
+import "@fontsource/dm-sans/latin-500.css";
+import "@fontsource/dm-sans/latin-600.css";
+import "@fontsource/dm-sans/latin-700.css";
+import "@fontsource/instrument-serif/latin-400.css";
+import "@fontsource/instrument-serif/latin-400-italic.css";
+import "../globals.css";
+import { brandName, isLocale, languageTags, locales, siteUrl } from "@/lib/core";
+import { phrase } from "@/lib/messages";
+import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { Preferences } from "@/components/preferences";
+
+export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
+  title: { default: brandName, template: `%s | ${brandName}` },
+};
+
+export function generateStaticParams() { return locales.map((locale) => ({ locale })); }
+
+export default async function LocaleLayout({ children, params }: {
+  children: React.ReactNode;
+  params: Promise<{ locale: string }>;
+}) {
+  const { locale } = await params;
+  if (!isLocale(locale)) notFound();
+  return (
+    <html lang={languageTags[locale]}>
+      <body>
+        <a className="site-skip" href="#page-content">{phrase(locale, "skip")}</a>
+        <SiteHeader locale={locale} />
+        <div id="page-content" tabIndex={-1}>{children}</div>
+        <SiteFooter locale={locale} />
+        <Preferences locale={locale} />
+      </body>
+    </html>
+  );
+}

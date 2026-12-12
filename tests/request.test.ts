@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import sharp from "sharp";
+import Stripe from "stripe";
+import { POST as preview } from "../app/api/preview/route";
+import { GET as order } from "../app/api/orders/[id]/route";
+import { normalizePhoto, projectSchema } from "../lib/server/input";
+import { stripeEvent } from "../lib/server/stripe";
+
+test("preserves uploaded pet orientation and strips photo metadata during server re-encoding", async () => {
+  const input = await sharp({ create: { width: 1450, height: 800, channels: 3, background: "#bb644a" } })
+    .withMetadata({ orientation: 6, exif: { IFD0: { Artist: "Fixture" } } }).jpeg().toBuffer();
+  const file = new File([new Uint8Array(input)], "reference.jpg", { type: "image/jpeg" });
+  const info = await sharp(await normalizePhoto(file)).metadata();
+  assert.equal(info.format, "jpeg");
+  assert.ok(info.height! > info.width!);
+  assert.equal(info.height, 1200);
+  assert.equal(info.exif, undefined);
+});
+
+test("rejects misleading MIME types, undersized references, and more than three project photos", async () => {
+  const text = new File(["<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"], "bad.jpg", { type: "image/jpeg" });
+  const tiny = await sharp({ create: { width: 32, height: 32, channels: 3, background: "white" } }).png().toBuffer();
+  await assert.rejects(normalizePhoto(text), { message: "photoInvalid" });
+  await assert.rejects(normalizePhoto(new File([new Uint8Array(tiny)], "tiny.png", { type: "image/png" })), { message: "photoInvalid" });
+  const pet = { name: "Lúa", species: "cat", traits: ["curious"], photoCount: 2 };
+  assert.equal(projectSchema.safeParse({ locale: "es", theme: "christmas", style: "watercolor", pets: [pet, pet] }).success, false);
+});
+
+test("validates Stripe's raw webhook signature and rejects mutation and replay outside the timestamp window", () => {
+  const stripe = new Stripe("sk_test_offline_fixture");
+  const secret = "whsec_offline_fixture";
+  const payload = JSON.stringify({ id: "evt_fixture", type: "checkout.session.completed", data: { object: { payment_status: "unpaid" } } });
+  const header = stripe.webhooks.generateTestHeaderString({ payload, secret });
+  assert.equal(stripeEvent(stripe, payload, header, secret).id, "evt_fixture");
+  assert.throws(() => stripeEvent(stripe, payload.replace("unpaid", "paid"), header, secret));
+  const old = stripe.webhooks.generateTestHeaderString({ payload, secret, timestamp: Math.floor(Date.now() / 1000) - 600 });
+  assert.throws(() => stripeEvent(stripe, payload, old, secret), /Timestamp outside/);
+});
+
+test("rejects cross-origin mutations and unsigned guest access", async () => {
+  const badUpload = await preview(new Request("https://pawstory.example/api/preview", {
+    method: "POST", headers: { origin: "https://foreign.example" },
+  }));
+  assert.equal(badUpload.status, 403);
+  assert.match(badUpload.headers.get("Cache-Control") ?? "", /no-store/);
+  const denied = await order(new Request("https://pawstory.example/api/orders/no-order"), {
+    params: Promise.resolve({ id: "no-order" }),
+  });
+  assert.equal(denied.status, 404);
+  assert.match(denied.headers.get("X-Robots-Tag") ?? "", /noindex/);
+});

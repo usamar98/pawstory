@@ -1,0 +1,54 @@
+import "server-only";
+import sharp from "sharp";
+import { z } from "zod";
+import { locales, styles, themes, tiers, traits } from "@/lib/core";
+import { RequestError } from "./security";
+
+const text = (length: number) => z.string().trim().max(length).optional();
+const petSchema = z.object({
+  name: z.string().trim().min(1).max(35),
+  species: z.enum(["cat", "dog"]),
+  breed: text(55), gender: text(40), age: text(30),
+  traits: z.array(z.enum(traits)).max(5),
+  activity: text(100), food: text(70), habits: text(240), memory: text(300),
+  photoCount: z.int().min(1).max(3),
+});
+
+export const projectSchema = z.object({
+  locale: z.enum(locales), theme: z.enum(themes), style: z.enum(styles),
+  pets: z.array(petSchema).min(1).max(2).refine((pets) => pets.reduce((count, pet) => count + pet.photoCount, 0) <= 3),
+  dedication: text(200),
+});
+export const checkoutSchema = z.object({
+  projectId: z.uuid(), tier: z.enum(tiers), email: z.email().max(254).transform((email) => email.toLowerCase()),
+  consent: z.literal(true), dedication: text(200),
+});
+export const recoverySchema = z.object({ locale: z.enum(locales), email: z.email().max(254).transform((email) => email.toLowerCase()) });
+export const attributionSchema = z.object({
+  landing: z.string().regex(/^\/[a-z0-9/-]{0,190}$/i).optional(),
+  utm_source: text(70), utm_medium: text(70), utm_campaign: text(75), utm_content: text(75), creative: text(75),
+  referral: z.string().regex(/^[A-Za-z0-9_-]{20,45}$/).optional(),
+  country: z.string().regex(/^[A-Z]{2}$/).optional(),
+});
+export type Attribution = z.infer<typeof attributionSchema>;
+
+const acceptedMimes = new Set(["image/jpeg", "image/png", "image/webp"]);
+const acceptedFormats = new Set(["jpeg", "png", "webp"]);
+export const maxPhotoBytes = 1_200_000;
+export const maxSubmitBytes = 3_700_000;
+
+export async function normalizePhoto(file: File): Promise<Buffer> {
+  if (!acceptedMimes.has(file.type) || file.size < 16 || file.size > maxPhotoBytes) {
+    throw new RequestError("photoInvalid", 422);
+  }
+  try {
+    const pipeline = sharp(Buffer.from(await file.arrayBuffer()), { failOn: "warning", limitInputPixels: 20_000_000 });
+    const meta = await pipeline.metadata();
+    if (!meta.format || !acceptedFormats.has(meta.format) || (meta.pages ?? 1) > 1
+      || (meta.width ?? 0) < 128 || (meta.height ?? 0) < 128) throw new Error("Invalid reference image");
+    return await pipeline.rotate().resize(1200, 1200, { fit: "inside", withoutEnlargement: true })
+      .flatten({ background: "#fff9ef" }).jpeg({ quality: 84, mozjpeg: true }).toBuffer();
+  } catch {
+    throw new RequestError("photoInvalid", 422);
+  }
+}

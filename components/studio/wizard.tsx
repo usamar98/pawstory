@@ -1,0 +1,348 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { ArrowLeft, ArrowRight, Camera, CircleCheck, CloudUpload, LockKeyhole, PawPrint, X } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { formatPrice, isId, isTierListed, plans, styles, themes, tiers, traits, type Locale, type PetInput, type ProjectInput, type Style, type Theme, type Tier } from "@/lib/core";
+import { errorText, phrase, styleName, themeName, traitName, type PhraseKey } from "@/lib/messages";
+import { browserAttribution, rememberAttribution, track } from "@/lib/client/analytics";
+import { compressPhoto, photoTypes } from "@/lib/client/photos";
+import { PhotoDeletion } from "./photo-deletion";
+
+type Photo = { file: File; url: string };
+type PetDraft = Omit<PetInput, "photoCount"> & { photos: Photo[] };
+type Preview = {
+  status: string;
+  title?: string;
+  intro?: string;
+  style?: Style;
+  theme?: Theme;
+  petCount: number;
+  cover?: string;
+  removalRequested?: boolean;
+  available: Record<Tier, boolean>;
+};
+const emptyPet = (): PetDraft => ({ name: "", species: "dog", traits: [], photos: [] });
+const stepLabels = ["photos", "details", "theme", "style"] as const;
+const stepTitles = ["uploadTitle", "detailsTitle", "themeTitle", "styleTitle"] as const;
+const stepDescriptions = ["uploadSubtitle", "detailsSubtitle", "themeSubtitle", "styleSubtitle"] as const;
+const cancelPhotoLinks = (photos: Photo[]) => photos.forEach(({ url }) => URL.revokeObjectURL(url));
+
+export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }) {
+  const t = (key: PhraseKey) => phrase(locale, key);
+  const [step, setStep] = useState(0);
+  const [pets, setPets] = useState<PetDraft[]>([emptyPet()]);
+  const [permission, setPermission] = useState(false);
+  const [theme, setTheme] = useState<Theme>("christmas");
+  const [style, setStyle] = useState<Style>("classic");
+  const [tier, setTier] = useState<Tier>("premium");
+  const [project, setProject] = useState<string>();
+  const [preview, setPreview] = useState<Preview>();
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [processing, setProcessing] = useState<number>();
+  const [dragging, setDragging] = useState<number>();
+  const [email, setEmail] = useState("");
+  const [dedication, setDedication] = useState("");
+  const [consent, setConsent] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const requestId = useRef<string | undefined>(undefined);
+  const uploadLock = useRef(false);
+  const trackedPricing = useRef(false);
+  const prices = preview?.available;
+  const canPay = (option: Tier) => Boolean(prices?.[option] && (preview?.petCount ?? 1) <= plans[option].maxPets);
+  const selectedTier = canPay(tier) ? tier : tiers.find((option) => canPay(option)) ?? tier;
+
+  useEffect(() => {
+    rememberAttribution(`/${locale}/create`);
+    track("creation_started", locale);
+    const frame = requestAnimationFrame(() => {
+      const initial = new URLSearchParams(location.search);
+      const initialTheme = themes.find((choice) => choice === initial.get("theme"));
+      const initialStyle = styles.find((choice) => choice === initial.get("style"));
+      const initialTier = tiers.find((choice) => choice === initial.get("tier"));
+      const initialProject = initial.get("preview");
+      if (initialTheme) setTheme(initialTheme);
+      if (initialStyle) setStyle(initialStyle);
+      if (initialTier) setTier(initialTier);
+      if (isId(initialProject)) setProject(initialProject.toLowerCase());
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [locale]);
+
+  useEffect(() => {
+    if (!project || preview?.status === "completed" || preview?.status === "failed") return;
+    const controller = new AbortController();
+    let timer: number | undefined;
+    async function load() {
+      try {
+        const response = await fetch(`/api/preview/${project}`, { cache: "no-store", signal: controller.signal });
+        const result = await response.json() as Preview & { error?: string };
+        if (controller.signal.aborted) return;
+        if (response.status === 404) { setError("notFound"); return; }
+        if (!response.ok) throw new Error(result.error || "unavailable");
+        setPreview(result);
+        setError("");
+        if (result.status === "completed") {
+          if (!trackedPricing.current) {
+            trackedPricing.current = true;
+            track("pricing_viewed", locale, result.theme ? { theme: result.theme } : {});
+          }
+          return;
+        }
+        if (result.status === "failed") return;
+        timer = window.setTimeout(load, 7500);
+      } catch {
+        if (controller.signal.aborted) return;
+        setError("network");
+        timer = window.setTimeout(load, 10_000);
+      }
+    }
+    void load();
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [locale, project, preview?.status]);
+
+  function updatePet(index: number, update: Partial<PetDraft>) {
+    setPets((current) => current.map((pet, position) => position === index ? { ...pet, ...update } : pet));
+    requestId.current = undefined;
+  }
+
+  async function addPhotos(index: number, collection: FileList | null) {
+    if (uploadLock.current || !collection?.length) return;
+    setError("");
+    const max = 3 - pets.reduce((count, pet) => count + pet.photos.length, 0);
+    if (collection.length > max) { setError("photoLimit"); return; }
+    uploadLock.current = true;
+    setProcessing(index);
+    try {
+      const newPhotos: Photo[] = [];
+      for (const file of Array.from(collection)) {
+        const normalized = await compressPhoto(file);
+        newPhotos.push({ file: normalized, url: "" });
+      }
+      updatePet(index, { photos: [...pets[index].photos, ...newPhotos.map((photo) => ({ ...photo, url: URL.createObjectURL(photo.file) }))] });
+      track("photo_uploaded", locale);
+    } catch { setError("photoInvalid"); }
+    finally { uploadLock.current = false; setProcessing(undefined); }
+  }
+
+  function move(to: number) {
+    setError("");
+    setStep(to);
+    requestAnimationFrame(() => heading.current?.focus());
+  }
+
+  function newPreview() {
+    setPreview(undefined);
+    setProject(undefined);
+    setError("");
+    setConsent(false);
+    setEmail("");
+    setDedication("");
+    requestId.current = undefined;
+    trackedPricing.current = false;
+    history.replaceState(null, "", `/${locale}/create`);
+    move(0);
+  }
+
+  async function continueWizard(event: FormEvent) {
+    event.preventDefault();
+    if (processing !== undefined || submitting) return;
+    if (step === 0 && pets.some((pet) => !pet.photos.length)) { setError("photoMissing"); return; }
+    if (step === 1 && pets.some((pet) => !pet.name.trim())) { setError("invalid"); return; }
+    if (step < 3) { move(step + 1); return; }
+    if (!enabled) return;
+    setError("");
+    setSubmitting(true);
+    try {
+      const input: ProjectInput = { locale, theme, style, pets: pets.map(({ photos, ...pet }) => ({ ...pet, photoCount: photos.length })) };
+      const form = new FormData();
+      requestId.current ??= crypto.randomUUID();
+      form.append("id", requestId.current);
+      form.append("project", JSON.stringify(input));
+      form.append("permission", permission ? "yes" : "no");
+      form.append("attribution", JSON.stringify(browserAttribution()));
+      pets.forEach((pet, index) => pet.photos.forEach((photo, position) => form.append(`photo-${index}-${position}`, photo.file)));
+      const response = await fetch("/api/preview", { method: "POST", body: form });
+      const output = await response.json() as { projectId?: string; error?: string };
+      if (!response.ok || !output.projectId) {
+        if (response.status === 409) requestId.current = undefined;
+        setError(output.error || "unavailable");
+        return;
+      }
+      setProject(output.projectId);
+      history.replaceState(null, "", `/${locale}/create?preview=${output.projectId}`);
+      requestAnimationFrame(() => heading.current?.focus());
+    } catch { setError("network"); }
+    finally { setSubmitting(false); }
+  }
+
+  async function pay(event: FormEvent) {
+    event.preventDefault();
+    if (submitting || !canPay(selectedTier) || !consent) return;
+    setError("");
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/checkout", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ projectId: project, tier: selectedTier, email, consent, dedication }),
+      });
+      const result = await response.json() as { url?: string; error?: string };
+      if (!response.ok || !result.url) { setError(result.error || "unavailable"); return; }
+      track("checkout_started", locale, { tier: selectedTier });
+      location.assign(result.url);
+    } catch { setError("network"); }
+    finally { setSubmitting(false); }
+  }
+
+  const feedback = error && <p role="alert" className="studio-error">{errorText(locale, error)}</p>;
+  if (project && preview?.status !== "completed") {
+    const failed = preview?.status === "failed" || error === "notFound";
+    return <main className="studio-page"><div className="studio-shell narrow">
+      <div className="studio-heading">
+        <h1 ref={heading} tabIndex={-1}>{failed ? t("uploadTitle") : t("previewWait")}</h1>
+        {!failed && <p>{t("previewWaitNote")}</p>}
+      </div>
+      {!failed && <div className="studio-card" aria-live="polite"><progress className="studio-progress" aria-label={t("previewWait")} /></div>}
+      {preview?.status === "failed" && <p className="studio-error" role="alert">{t("previewFailed")}</p>}
+      {feedback}
+      {failed && <button type="button" className="site-button" onClick={newPreview}>{t("startOver")}</button>}
+      {preview && <PhotoDeletion key={project} locale={locale} endpoint={`/api/preview/${project}`} preview requested={preview.removalRequested}/>}
+    </div></main>;
+  }
+
+  if (preview?.status === "completed") return <main className="studio-page"><div className="studio-shell">
+    <section className="studio-cover-grid">
+      {preview.cover && <Image src={preview.cover} unoptimized width={900} height={1200} className="studio-cover" alt={preview.title ?? t("coverIntro")} />}
+      <div className="studio-heading">
+        <h1 ref={heading} tabIndex={-1}>{preview.title}</h1>
+        <p>{t("coverIntro")}</p>
+        <p style={{ marginTop: "16px" }}>{preview.intro}</p>
+        {preview.style && <p className="studio-note" style={{ marginTop: "12px" }}>{styleName(locale, preview.style)}</p>}
+      </div>
+    </section>
+    <form onSubmit={pay}>
+      <fieldset className="studio-options studio-offers studio-offer-options">
+        <legend className="sr-only">{t("pricing")}</legend>
+        {tiers.filter(isTierListed).map((option) => <label className="studio-option plan" key={option}>
+          <input type="radio" name="package" value={option} checked={selectedTier === option} disabled={!canPay(option)} onChange={() => setTier(option)} />
+          {option === "premium" && <span className="studio-option-note">{t("recommended")}</span>}
+          <strong>{t(option)}</strong><span className="studio-price">{formatPrice(locale, option)}</span>
+          <span className="studio-note">{plans[option].stories > 1 ? `${plans[option].stories}${t("storyCount")} · ` : ""}{plans[option].pages} {t("pages")}</span>
+          <span className="studio-option-note">{canPay(option) ? t("pdfIncluded") : t("offerUnavailable")}</span>
+        </label>)}
+      </fieldset>
+      {canPay(selectedTier) ? <section className="studio-card">
+        <div className="studio-fields">
+          <label className="studio-field"><span>{t("email")}</span><input type="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value.trimStart())} /><small className="studio-note">{t("emailNote")}</small></label>
+          {selectedTier !== "basic" && <label className="studio-field"><span>{t("dedication")} <small>({t("optional")})</small></span><input maxLength={200} value={dedication} onChange={(event) => setDedication(event.target.value)} /></label>}
+        </div>
+        <label className="studio-checkbox"><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>{t("payConsent")}</span></label>
+        <p className="studio-note">{t("taxNote")} <Link className="underline" href={`/${locale}/legal/terms`}>{t("terms")}</Link> · <Link className="underline" href={`/${locale}/legal/refunds`}>{t("refunds")}</Link></p>
+        {feedback}
+        <button type="submit" className="site-button" disabled={submitting}><LockKeyhole size={16} aria-hidden="true"/>{submitting ? t("busy") : t("goCheckout")}</button>
+      </section> : <p className="studio-error">{t("offerUnavailable")}</p>}
+    </form>
+    <div className="studio-actions"><button className="site-button quiet" type="button" onClick={newPreview}>{t("startOver")}</button></div>
+    <PhotoDeletion key={project} locale={locale} endpoint={`/api/preview/${project}`} preview requested={preview.removalRequested} onRequested={() =>
+      setPreview({ ...preview, removalRequested: true, available: { basic: false, premium: false, ultimate: false } })}/>
+  </div></main>;
+
+  return <main className="studio-page"><div className="studio-shell">
+    <ol className="studio-steps">
+      {stepLabels.map((label, index) => <li key={label}>
+        {index < step ? <button type="button" onClick={() => move(index)}>{t(label)} <CircleCheck size={14} aria-hidden="true"/></button>
+          : <span className="studio-step-label" aria-current={index === step ? "step" : undefined}>{t(label)}</span>}
+      </li>)}
+    </ol>
+    <div className="studio-heading"><h1 ref={heading} tabIndex={-1}>{t(stepTitles[step])}</h1><p>{t(stepDescriptions[step])}</p></div>
+    <form onSubmit={continueWizard}>
+      {step === 0 && <>
+        {pets.map((pet, index) => <section key={index} className="studio-card">
+          {index > 0 && <div className="studio-card-head"><h2>{t("secondPet")}</h2><button type="button" className="site-button quiet" disabled={processing !== undefined} onClick={() => {
+            cancelPhotoLinks(pet.photos); setPets((current) => current.slice(0, 1)); requestId.current = undefined;
+          }}>{t("remove")}</button></div>}
+          <div className="studio-drop" data-dragging={dragging === index}
+            onDragOver={(event) => { event.preventDefault(); setDragging(index); }}
+            onDragLeave={() => setDragging(undefined)}
+            onDrop={(event) => { event.preventDefault(); setDragging(undefined); void addPhotos(index, event.dataTransfer.files); }}>
+            <span className="studio-drop-icon"><CloudUpload aria-hidden="true" size={24}/></span>
+            <label className="site-button secondary">
+              {processing === index ? t("busy") : pet.photos.length ? t("morePhotos") : t("addPhoto")}
+              <input type="file" accept={photoTypes.join(",")} multiple className="sr-only" aria-label={t("addPhoto")} disabled={processing !== undefined}
+                onChange={(event) => { void addPhotos(index, event.target.files); event.currentTarget.value = ""; }} />
+            </label>
+            <span className="studio-note">{t("photoFormats")}</span>
+          </div>
+          <label className="studio-camera"><Camera size={16} aria-hidden="true"/>{t("camera")}
+            <input type="file" className="sr-only" aria-label={t("camera")} accept="image/*" capture="environment" disabled={processing !== undefined}
+              onChange={(event) => { void addPhotos(index, event.target.files); event.currentTarget.value = ""; }} />
+          </label>
+          {pet.photos.length > 0 && <div className="studio-photo-grid">
+            {pet.photos.map((photo, position) => <div key={photo.url} className="studio-photo">
+              <Image unoptimized width={200} height={200} src={photo.url} alt={`${t("photos")} ${position + 1}`}/>
+              <button type="button" disabled={processing !== undefined} aria-label={`${t("remove")} ${position + 1}`} onClick={() => {
+                URL.revokeObjectURL(photo.url); updatePet(index, { photos: pet.photos.filter((item) => item !== photo) });
+              }}><X size={17} aria-hidden="true"/></button>
+            </div>)}
+          </div>}
+        </section>)}
+        {pets.length === 1 && <div className="studio-actions">
+          <button type="button" className="site-button secondary" disabled={processing !== undefined} onClick={() => { setPets([...pets, emptyPet()]); requestId.current = undefined; }}>
+            <PawPrint size={17} aria-hidden="true"/>{t("addPet")}
+          </button>
+          <span className="studio-note">{t("secondPetNote")}</span>
+        </div>}
+        <label className="studio-checkbox"><input required type="checkbox" checked={permission} onChange={(event) => setPermission(event.target.checked)} /><span>{t("permissions")} <Link className="underline" href={`/${locale}/legal/privacy`}>{t("privacy")}</Link></span></label>
+      </>}
+      {step === 1 && pets.map((pet, index) => <section className="studio-card" key={index}>
+        {pets.length > 1 && <h2>{index === 0 ? t("details") : t("secondPet")}</h2>}
+        <div className="studio-fields">
+          <label className="studio-field"><span>{t("name")}</span><input value={pet.name} required maxLength={35} onChange={(event) => updatePet(index, { name: event.target.value })} /></label>
+          <label className="studio-field"><span>{t("species")}</span><select value={pet.species} onChange={(event) => updatePet(index, { species: event.target.value as PetInput["species"] })}><option value="dog">{t("dog")}</option><option value="cat">{t("cat")}</option></select></label>
+          {(["breed","gender","age","activity","food","habits","memory"] as const).map((field) => <label key={field} className={`studio-field${field === "habits" || field === "memory" ? " wide" : ""}`}>
+            <span>{t(field)} <small>({t("optional")})</small></span>
+            {field === "habits" || field === "memory" ? <textarea rows={2} maxLength={field === "habits" ? 240 : 300} value={pet[field] ?? ""} onChange={(event) => updatePet(index, { [field]: event.target.value })}/>
+              : <input maxLength={{ breed: 55, gender: 40, age: 30, activity: 100, food: 70 }[field]} value={pet[field] ?? ""} onChange={(event) => updatePet(index, { [field]: event.target.value })}/>}
+          </label>)}
+          <fieldset className="studio-traits">
+            <legend>{t("personality")}</legend><small className="studio-note">{t("traitHelp")}</small>
+            <div className="studio-trait-grid">{traits.map((trait) => {
+              const selected = pet.traits.includes(trait);
+              return <button type="button" className="studio-chip" key={trait} aria-pressed={selected} disabled={!selected && pet.traits.length === 5} onClick={() =>
+                updatePet(index, { traits: selected ? pet.traits.filter((item) => item !== trait) : [...pet.traits, trait] })}>{traitName(locale, trait)}</button>;
+            })}</div>
+          </fieldset>
+        </div>
+      </section>)}
+      {(step === 2 || step === 3) && <fieldset className="studio-options">
+        <legend className="sr-only">{t(stepLabels[step])}</legend>
+        {step === 2 ? themes.map((choice) => <ArtOption key={choice} choice={choice} label={themeName(locale, choice)} note={t("example")} name="adventure" selected={theme === choice} onSelect={() => {
+          setTheme(choice); requestId.current = undefined; track("theme_selected", locale, { theme: choice });
+        }} />) : styles.map((choice) => <ArtOption key={choice} choice={choice} label={styleName(locale, choice)} note={t("example")} name="art-style" selected={style === choice} onSelect={() => {
+          setStyle(choice); requestId.current = undefined;
+        }} />)}
+      </fieldset>}
+      {step === 3 && !enabled && <p className="studio-error">{t("unavailable")}</p>}
+      {feedback}
+      <div className="studio-footer">
+        {step > 0 && <button className="site-button quiet" type="button" disabled={submitting} onClick={() => move(step - 1)}><ArrowLeft size={16} aria-hidden="true"/>{t("back")}</button>}
+        <button className="site-button" type="submit" disabled={submitting || processing !== undefined || (step === 3 && !enabled)}>
+          {submitting ? t("busy") : step === 3 ? t("generate") : t("next")} <ArrowRight size={16} aria-hidden="true"/>
+        </button>
+      </div>
+    </form>
+    <p className="studio-disclosure"><LockKeyhole size={15} aria-hidden="true"/>{t("photoPrivate")}</p>
+  </div></main>;
+}
+
+function ArtOption({ choice, label, note, name, selected, onSelect }: {
+  choice: string; label: string; note: string; name: string; selected: boolean; onSelect: () => void;
+}) {
+  return <label className="studio-option art">
+    <input type="radio" name={name} value={choice} checked={selected} onChange={onSelect}/>
+    <span className="studio-option-art"><Image src={`/art/${choice}.webp`} alt="" fill sizes="(max-width: 600px) 46vw, 320px"/></span>
+    <span className="studio-option-label">{label}<span className="studio-option-note">{note}</span></span>
+  </label>;
+}

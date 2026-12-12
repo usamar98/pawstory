@@ -1,0 +1,55 @@
+import "server-only";
+import { isLocale, type Locale, type Theme } from "@/lib/core";
+import { db } from "./db";
+import { isId, isToken, mayViewOrder } from "./security";
+
+export type OrderSummary = {
+  id: string;
+  project_id: string;
+  status: string;
+  locale: Locale;
+  tier: string;
+  paid_at: string | null;
+  confirmation_sent_at: string | null;
+};
+
+export async function getOwnedOrder(id: string) {
+  if (!isId(id)) return null;
+  const { data, error } = await db().from("orders").select("id,project_id,status,locale,tier,paid_at,confirmation_sent_at")
+    .eq("id", id).maybeSingle();
+  if (error) throw error;
+  if (!data || !isLocale(data.locale)) return null;
+  const order = data as OrderSummary;
+  const { data: project, error: projectError } = await db().from("story_projects")
+    .select("session_hash,deleted_at,photos_deletion_requested_at,photos_deleted_at").eq("id", order.project_id).maybeSingle();
+  if (projectError) throw projectError;
+  if (!project || project.deleted_at || !await mayViewOrder(order.id, project.session_hash)) return null;
+  return { ...order, removalRequested: Boolean(project.photos_deletion_requested_at || project.photos_deleted_at) };
+}
+
+type ItemRow = {
+  id: string; theme: Theme; status: string; title: string | null; cover_path: string | null;
+  pdf_path: string | null; share_square_path: string | null; share_story_path: string | null;
+};
+
+export async function orderItems(orderId: string): Promise<ItemRow[]> {
+  const { data, error } = await db().from("order_items")
+    .select("id,theme,status,title,cover_path,pdf_path,share_square_path,share_story_path")
+    .eq("order_id", orderId).order("created_at").order("id");
+  if (error) throw error;
+  return data as ItemRow[];
+}
+
+export async function getSharedCover(slug: string) {
+  if (!isToken(slug)) return null;
+  const { data: link, error } = await db().from("share_links").select("order_id,order_item_id").eq("slug", slug).is("revoked_at", null).maybeSingle();
+  if (error) throw error;
+  if (!link) return null;
+  const { data: order, error: orderError } = await db().from("orders").select("locale,status,project_id").eq("id", link.order_id).maybeSingle();
+  if (orderError) throw orderError;
+  if (!order || order.status !== "completed") return null;
+  const { data: item, error: itemError } = await db().from("order_items").select("title,cover_path,share_square_path,theme")
+    .eq("id", link.order_item_id).eq("order_id", link.order_id).eq("status", "completed").maybeSingle();
+  if (itemError) throw itemError;
+  return item?.cover_path ? item : null;
+}

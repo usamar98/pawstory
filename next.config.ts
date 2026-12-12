@@ -1,0 +1,28 @@
+import type { NextConfig } from "next";
+
+const privateHeaders = [
+  { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+  { key: "Cache-Control", value: "private, no-store" },
+  { key: "Referrer-Policy", value: "no-referrer" },
+];
+
+const config: NextConfig = {
+  poweredByHeader: false,
+  outputFileTracingIncludes: { "/api/cron": ["./lib/generation/fonts/**/*"] },
+  serverExternalPackages: ["fontkit"],
+  async headers() {
+    return [
+      { source: "/:path*", headers: [
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
+      ] },
+      { source: "/api/:path*", headers: privateHeaders },
+      { source: "/:locale/:privatePath(create|orders|recover|admin)/:path*", headers: privateHeaders },
+      { source: "/:locale/share/:path*", headers: privateHeaders },
+    ];
+  },
+};
+
+export default config;

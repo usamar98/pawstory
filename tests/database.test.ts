@@ -1,0 +1,318 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+
+const migration = "supabase/migrations/20261212085423_pawstory_storefront.sql";
+const metricsMigration = "supabase/migrations/20261212091306_pawstory_owner_metrics.sql";
+const owner = "a".repeat(64);
+const visitorIp = "b".repeat(64);
+const payloadHash = "c".repeat(64);
+
+async function database() {
+  const db = new PGlite();
+  await db.exec(`
+    create role anon;
+    create role authenticated;
+    create role service_role bypassrls;
+    create schema auth;
+    create table auth.users (id uuid primary key);
+    create schema storage;
+    create table storage.buckets (
+      id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]
+    );
+    create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text);
+    alter table storage.objects enable row level security;
+    grant usage on schema storage to anon, authenticated;
+    grant select, insert on storage.objects to anon, authenticated;
+    create policy unrelated_broad_policy on storage.objects for all to anon using (true) with check (true);
+  `);
+  await db.exec(await readFile(migration, "utf8"));
+  await db.exec(await readFile(metricsMigration, "utf8"));
+  return db;
+}
+
+async function value<T>(db: PGlite, expression: string, parameters: unknown[] = []) {
+  const result = await db.query<{ result: T }>(`select ${expression} as result`, parameters);
+  return result.rows[0].result;
+}
+
+type ProjectResult = { result: string; project_id?: string; status?: string };
+type CheckoutResult = { result: string; order_id?: string; stripe_session_id?: string };
+type Job = { id: string; stage: string; run_token: string; kind: string; progress: number; failures: number; state: unknown };
+
+function reserve(db: PGlite, id: string, { session = owner, hash = payloadHash, sessionLimit = 2, budget = 50, locale = "fr" } = {}) {
+  return value<ProjectResult>(db, "reserve_preview($1,$2,$3,$4,$5,$6,$7,18,$8,10,$9,500)", [
+    id, session, visitorIp, hash,
+    { locale, theme: "christmas", style: "classic", pets: [{ name: "Éclair", species: "dog", photoCount: 1 }] },
+    { ref: "anniversary" }, [{ pet_index: 0, position: 0, object_path: `${id}/photos/0.webp` }], sessionLimit, budget,
+  ]);
+}
+
+function activate(db: PGlite, project: string, session = owner) {
+  return value<boolean>(db, "activate_preview($1,$2)", [project, session]);
+}
+
+async function claim(db: PGlite, dailyLimit = 500) {
+  const result = await db.query<Job>("select * from claim_generation_jobs(1,1,45,$1,50)", [dailyLimit]);
+  return result.rows[0];
+}
+
+function finish(db: PGlite, job: Job, stage: string, preview: unknown = null, comic: unknown = null, delaySeconds = 0) {
+  return value<boolean>(db, "finish_generation_job($1,$2,$3,$4,35,$5,3,$6,$7)", [
+    job.id, job.run_token, stage, { provider_receipts: ["request-1"] }, delaySeconds, preview, comic,
+  ]);
+}
+
+async function completePreview(db: PGlite, project: string, locale = "fr") {
+  assert.equal((await reserve(db, project, { locale })).result, "reserved");
+  assert.equal(await activate(db, project), true);
+  assert.equal(await activate(db, project), true);
+  const job = await claim(db);
+  assert.equal(job.kind, "preview");
+  const result = {
+    title: "Éclair sauve Noël", intro: "L’aventure commence dans la neige.",
+    cover_path: `${project}/preview/cover.jpg`, character: { fur: "golden" },
+  };
+  assert.equal(await finish(db, job, "completed", result), true);
+  assert.equal(await finish(db, job, "completed", result), false);
+  const events = await db.query("select event_name, locale, attribution, properties from analytics_events where project_id = $1 order by id", [project]);
+  const eventContext = { locale, attribution: { ref: "anniversary" }, properties: { theme: "christmas", style: "classic" } };
+  assert.deepEqual(events.rows, [
+    { event_name: "preview_requested", ...eventContext }, { event_name: "preview_completed", ...eventContext },
+  ]);
+}
+
+function initialize(db: PGlite, order: string, project: string, email = "guest@example.test", currency = "eur") {
+  return value<CheckoutResult>(db, "initialize_checkout($1,$2,$3,'basic',$4,1999,$5,$6,now())", [
+    order, project, owner, email, currency,
+    [{ theme: "christmas", pages: 6, quality: "standard", estimated_cents: 150 }],
+  ]);
+}
+
+function event(db: PGlite, order: string, type: string, outcome: string, eventId: string, {
+  subtotal = 1999, total = 2099, tax = 100, refund = null, email = null, currency = "eur",
+}: { subtotal?: number | null; total?: number | null; tax?: number | null; refund?: number | null; email?: string | null; currency?: string } = {}) {
+  return value<string>(db, "record_stripe_event($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)", [
+    eventId, type, outcome, order, `cs_${order}`, `pi_${order}`, currency, subtotal, total, tax, refund, email,
+  ]);
+}
+
+test("the migration keeps PawStory tables, RPCs and storage private", async () => {
+  const db = await database();
+  try {
+    assert.equal(await value(db, "(select count(*)::int from pg_tables where schemaname = 'public' and not rowsecurity)"), 0);
+    assert.equal(await value(db, "has_table_privilege('authenticated','public.orders','SELECT')"), false);
+    assert.equal(await value(db, "has_table_privilege('anon','public.order_recovery_requests','INSERT')"), false);
+    assert.equal(await value(db, "has_function_privilege('anon','public.take_rate_limit(text,integer,integer)','EXECUTE')"), false);
+    assert.equal(await value(db, "has_function_privilege('authenticated','public.owner_metrics(timestamptz)','EXECUTE')"), false);
+    assert.equal(await value(db, "has_table_privilege('anon','public.owner_ad_spend','SELECT')"), false);
+    assert.equal(await value(db, "has_function_privilege('service_role','public.take_rate_limit(text,integer,integer)','EXECUTE')"), true);
+    assert.equal(await value(db, "(select public from storage.buckets where id = 'pawstory-private')"), false);
+    await db.exec("insert into storage.objects (bucket_id) values ('pawstory-private'), ('other-bucket'); set role anon;");
+    assert.deepEqual(await value(db, "(select array_agg(bucket_id) from storage.objects)"), ["other-bucket"]);
+    await assert.rejects(db.query("insert into storage.objects (bucket_id) values ('pawstory-private')"), /row-level security/);
+    await assert.rejects(db.query("select * from public.story_projects"), /permission denied/);
+    await db.exec("reset role; set role service_role;");
+    assert.equal(await value(db, "take_rate_limit('preview-ingress',2,3600)"), true);
+    assert.equal(await value(db, "take_rate_limit('preview-ingress',2,3600)"), true);
+    assert.equal(await value(db, "take_rate_limit('preview-ingress',2,3600)"), false);
+  } finally {
+    await db.close();
+  }
+});
+
+type Revenue = {
+  currency: string; gross_cents: number; tax_cents: number; refund_cents: number; fee_cents: number;
+  fee_known_orders: number; paid_orders: number; average_order_cents: number | null;
+  ad_spend_cents: number | null; estimated_contribution_cents: number | null;
+};
+type OwnerReport = {
+  visitors: number; landing_views: number; paid_orders: number; conversion_rate: number | null;
+  previews: number; previews_requested: number; ai_estimated_usd_cents: number; failed_jobs: number;
+  revenue: Revenue[]; countries: { value: string; currency: string; orders: number; gross_cents: number }[];
+  recent_failed_jobs: { id: string; can_retry: boolean }[];
+};
+
+test("founder metrics keep currency, fee coverage and consented visitor counts separate", async () => {
+  const db = await database();
+  try {
+    await db.exec("set role service_role;");
+    const usdProject = randomUUID();
+    const eurProject = randomUUID();
+    const usdOrder = randomUUID();
+    const eurOrder = randomUUID();
+    await completePreview(db, usdProject, "en");
+    await completePreview(db, eurProject);
+    await db.query("update story_projects set attribution = '{\"country\":\"US\",\"utm_source\":\"newsletter\"}' where id = $1", [usdProject]);
+    assert.equal((await initialize(db, usdOrder, usdProject, "usd@example.test", "usd")).result, "created");
+    assert.equal((await initialize(db, eurOrder, eurProject)).result, "created");
+    assert.equal(await event(db, usdOrder, "checkout.session.completed", "paid", "evt_usd", { currency: "usd", total: 2199, tax: 200 }), "paid");
+    assert.equal(await event(db, eurOrder, "checkout.session.completed", "paid", "evt_eur"), "paid");
+    await db.query("update orders set payment_fee_cents = 100 where id = $1", [usdOrder]);
+    await db.exec("insert into owner_ad_spend (spend_date, currency, amount_cents) values ((now() at time zone 'UTC')::date, 'usd', 90)");
+    await db.query("insert into analytics_events (event_name, session_hash) values ('landing_viewed',$1), ('landing_viewed',$1), ('landing_viewed',$2), ('landing_viewed',null)", [owner, "d".repeat(64)]);
+    await db.query("update generation_jobs set status = 'failed', state = '{\"llmPending\":true}', error_code = 'story_submission_unconfirmed' where project_id = $1 and kind = 'comic'", [eurProject]);
+
+    const report = await value<OwnerReport>(db, "owner_metrics()");
+    assert.equal(report.paid_orders, 2);
+    assert.equal(report.landing_views, 4);
+    assert.equal(report.visitors, 2);
+    assert.equal(report.conversion_rate, 0.5);
+    assert.equal(report.previews, 2);
+    assert.equal(report.previews_requested, 2);
+    assert.equal(report.ai_estimated_usd_cents, 6);
+    assert.equal(report.failed_jobs, 1);
+    assert.equal(report.recent_failed_jobs[0].can_retry, false);
+    assert.deepEqual(report.revenue, [
+      { currency: "eur", gross_cents: 2099, tax_cents: 100, refund_cents: 0, fee_cents: 0,
+        fee_known_orders: 0, average_order_cents: 2099, ad_spend_cents: null, paid_orders: 1, estimated_contribution_cents: null },
+      { currency: "usd", gross_cents: 2199, tax_cents: 200, refund_cents: 0, fee_cents: 100,
+        fee_known_orders: 1, average_order_cents: 2199, ad_spend_cents: 90, paid_orders: 1, estimated_contribution_cents: 1806 },
+    ]);
+    assert.ok(report.countries.some((entry) => entry.value === "US" && entry.currency === "usd"));
+    assert.doesNotMatch(JSON.stringify(report), /usd@example\.test|pet_images|provider_receipts/);
+
+    assert.equal(await event(db, usdOrder, "refund.created", "refunded", "evt_refund", { currency: "usd", total: 2199, tax: 200, refund: 100 }), "refunded");
+    const afterRefund = await value<OwnerReport>(db, "owner_metrics()");
+    assert.equal(afterRefund.revenue[1].estimated_contribution_cents, null);
+  } finally {
+    await db.close();
+  }
+});
+
+test("preview admission is idempotent, budgeted, owner-scoped and fenced by a lease", async () => {
+  const db = await database();
+  try {
+    await db.exec("set role service_role;");
+    const project = randomUUID();
+    assert.deepEqual(await reserve(db, project), { result: "reserved", project_id: project, status: "awaiting_upload" });
+    assert.equal((await reserve(db, project)).result, "existing");
+    assert.equal((await reserve(db, project, { hash: "d".repeat(64) })).result, "conflict");
+    assert.equal((await reserve(db, project, { session: "d".repeat(64) })).result, "conflict");
+    assert.equal((await reserve(db, randomUUID(), { sessionLimit: 1 })).result, "limited");
+    assert.equal((await reserve(db, randomUUID(), { budget: 20 })).result, "budget");
+    assert.equal(await activate(db, project, "d".repeat(64)), false);
+    assert.equal(await claim(db), undefined);
+    assert.equal((await initialize(db, randomUUID(), project)).result, "unavailable");
+    assert.equal(await activate(db, project), true);
+
+    const original = await claim(db);
+    assert.equal(original.kind, "preview");
+    assert.equal(await claim(db), undefined);
+    await db.query("update generation_jobs set lease_expires_at = now() - interval '1 minute' where id = $1", [original.id]);
+    const resumed = await claim(db);
+    assert.equal(resumed.id, original.id);
+    assert.notEqual(resumed.run_token, original.run_token);
+    assert.equal(await finish(db, original, "character"), false);
+    assert.equal(await finish(db, resumed, "character", null, null, 15), true);
+    const secondProject = randomUUID();
+    assert.equal((await reserve(db, secondProject)).result, "reserved");
+    assert.equal(await activate(db, secondProject), true);
+    assert.equal(await claim(db), undefined);
+    await db.query("update generation_jobs set available_at = now() where id = $1", [resumed.id]);
+    const checkpoint = await claim(db);
+    assert.equal(checkpoint.stage, "character");
+    assert.equal(checkpoint.progress, 35);
+    assert.deepEqual(checkpoint.state, { provider_receipts: ["request-1"] });
+    assert.equal(await value(db, "fail_generation_job($1,$2,'transient',true,0,3)", [checkpoint.id, checkpoint.run_token]), true);
+    const retry = await claim(db);
+    assert.equal(retry.failures, 1);
+    assert.equal(await value(db, "fail_generation_job($1,$2,'provider_permanent',false,0,3)", [retry.id, retry.run_token]), true);
+    assert.equal(await value(db, "(select status from previews where project_id = $1)", [project]), "failed");
+    assert.equal(await value(db, "retry_generation_job($1)", [retry.id]), true);
+    await db.query("update generation_jobs set available_at = now() + interval '10 seconds' where project_id = $1", [secondProject]);
+    const next = await claim(db);
+    assert.equal(next.stage, "character");
+    await db.query("update generation_jobs set state = '{\"llmPending\": true}'::jsonb where id = $1", [next.id]);
+    assert.equal(await value(db, "fail_generation_job($1,$2,'story_submission_unconfirmed',false,0,3)", [next.id, next.run_token]), true);
+    assert.equal(await value(db, "retry_generation_job($1)", [next.id]), false);
+  } finally {
+    await db.close();
+  }
+});
+
+test("a confirmed refund arriving before the paid event prevents a later generation job", async () => {
+  const db = await database();
+  try {
+    await db.exec("set role service_role;");
+    const project = randomUUID();
+    const order = randomUUID();
+    await completePreview(db, project);
+    assert.equal((await initialize(db, order, project)).result, "created");
+    assert.equal(await event(db, order, "checkout.session.completed", "pending", "evt_pending"), "pending");
+    assert.equal(await event(db, order, "refund.created", "refunded", "evt_refund_first", { refund: 2099 }), "refunded");
+    assert.equal(await event(db, order, "checkout.session.async_payment_succeeded", "paid", "evt_paid_late"), "ignored");
+    assert.equal(await value(db, "(select status from orders where id = $1)", [order]), "refunded");
+    assert.equal(await value(db, "(select tax_cents from payments where order_id = $1)", [order]), 100);
+    assert.equal(await value(db, "(select count(*)::int from generation_jobs where kind = 'comic')"), 0);
+    assert.equal((await initialize(db, randomUUID(), project)).result, "created");
+  } finally {
+    await db.close();
+  }
+});
+
+test("verified paid fulfillment is atomic, resumable and handles photo cleanup and refunds", async () => {
+  const db = await database();
+  try {
+    await db.exec("set role service_role;");
+    const project = randomUUID();
+    const order = randomUUID();
+    const other = randomUUID();
+    await completePreview(db, project);
+    assert.equal((await initialize(db, order, project)).result, "created");
+    assert.equal((await initialize(db, other, project)).order_id, order);
+    assert.equal((await initialize(db, other, project, "different@example.test")).result, "conflict");
+    assert.equal(await event(db, order, "checkout.session.completed", "pending", "evt_pending"), "pending");
+    assert.equal(await value(db, "(select count(*)::int from generation_jobs where kind = 'comic')"), 0);
+    assert.equal(await claim(db), undefined);
+    await assert.rejects(event(db, order, "checkout.session.async_payment_succeeded", "paid", "evt_paid", { subtotal: 123 }), /does not match/);
+    assert.equal(await event(db, order, "checkout.session.async_payment_succeeded", "paid", "evt_paid", { email: "actual@example.test" }), "paid");
+    assert.equal(await event(db, order, "checkout.session.async_payment_succeeded", "paid", "evt_paid"), "duplicate");
+    assert.equal(await event(db, order, "checkout.session.completed", "paid", "evt_paid2", { email: "stale@example.test" }), "ignored");
+    assert.equal(await value(db, "(select email from orders where id = $1)", [order]), "actual@example.test");
+    assert.equal(await value(db, "(select count(*)::int from generation_jobs where kind = 'comic')"), 1);
+    assert.equal(await value(db, "(select count(*)::int from analytics_events where event_name = 'purchase_completed')"), 1);
+    assert.equal(await value(db, "(select count(*)::int from referrals where order_id = $1)", [order]), 1);
+    assert.equal(await claim(db), undefined);
+    await db.query("update orders set confirmation_sent_at = now() where id = $1", [order]);
+    assert.equal(await claim(db, 100), undefined);
+    const job = await claim(db);
+    assert.equal(job.kind, "comic");
+
+    await db.query("update story_projects set photos_deletion_requested_at = now() where id = $1", [project]);
+    assert.equal((await db.query("select * from claim_photo_cleanup(10)")).rows.length, 0);
+    assert.equal(await event(db, order, "charge.refunded", "refunded", "evt_partial", { refund: 200 }), "refunded");
+    assert.equal(await value(db, "(select status from orders where id = $1)", [order]), "paid");
+    assert.equal(await event(db, order, "charge.refunded", "refunded", "evt_older", { refund: 199 }), "refunded");
+    assert.equal(await value(db, "(select refund_cents from orders where id = $1)", [order]), 200);
+
+    const comic = {
+      title: "Éclair sauve Noël", cover_path: `${project}/comic/cover.jpg`, pdf_path: `${project}/comic/comic.pdf`,
+      pages: Array.from({ length: 6 }, (_, i) => ({
+        number: i + 1, path: `${project}/comic/page-${i + 1}.jpg`, text: "La forêt était glacée.", dialogue: "À nous deux !",
+      })),
+    };
+    await assert.rejects(finish(db, job, "completed", null, { ...comic, pages: comic.pages.slice(1) }), /page entitlement/);
+    assert.equal(await finish(db, job, "completed", null, comic), true);
+    assert.equal(await value(db, "(select status from orders where id = $1)", [order]), "completed");
+    assert.equal(await value(db, "(select count(*)::int from generated_pages)"), 6);
+    assert.equal(await value(db, "(select count(*)::int from share_links)"), 0);
+
+    assert.deepEqual((await db.query("select * from claim_photo_cleanup(10)")).rows, [{ project_id: project, paths: [`${project}/photos/0.webp`] }]);
+    assert.equal((await db.query("select * from claim_photo_cleanup(10)")).rows.length, 0);
+    assert.equal(await value(db, "finish_photo_cleanup($1)", [project]), true);
+    assert.equal(await value(db, "(select count(*)::int from pet_images)"), 0);
+    assert.equal(await value(db, "(select count(*)::int from generated_pages)"), 6);
+
+    await db.query("insert into share_links (slug, order_id, order_item_id) select 'approved_artwork_sample', order_id, id from order_items where order_id = $1", [order]);
+    assert.equal(await event(db, order, "charge.refunded", "refunded", "evt_full", { refund: 2099 }), "refunded");
+    assert.equal(await value(db, "(select status from orders where id = $1)", [order]), "refunded");
+    assert.equal(await value(db, "(select status from payments where order_id = $1)", [order]), "refunded");
+    assert.equal(await value(db, "(select revoked_at is not null from share_links where order_id = $1)", [order]), true);
+    assert.equal(await event(db, order, "checkout.session.completed", "paid", "evt_late_paid"), "ignored");
+  } finally {
+    await db.close();
+  }
+});

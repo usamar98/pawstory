@@ -1,0 +1,389 @@
+import { z } from "zod";
+import { type ProjectInput, themes } from "../core";
+import { db, putPrivate, readPrivate, signPrivate } from "../server/db";
+import { projectSchema } from "../server/input";
+import { coverLayout, normalizeArtwork, panelLayout, renderArtwork, renderPdf, renderShare } from "./compose";
+import { type ArtQuality, GenerationError, imageEstimateCents, llmEstimateCents, openAiUsageCents } from "./config";
+import { imageProvider, referenceLinkSeconds } from "./images";
+import { type Character, type GenerationState, previewReferenceSchema, stateSchema } from "./schemas";
+import { illustrationPrompt, type LlmUsage, writePreview, writeStory } from "./story";
+
+export { GenerationError } from "./config";
+
+export type GenerationJob = {
+  id: string;
+  kind: "preview" | "comic";
+  project_id: string;
+  order_item_id: string | null;
+  stage: string;
+  state: unknown;
+  progress: number;
+  failures: number;
+  deadline_at: string;
+  run_token: string;
+  budget_cents: number;
+  estimated_cents: number;
+};
+
+export type JobAdvance = {
+  stage: string;
+  state: GenerationState;
+  progress: number;
+  delaySeconds?: number;
+  estimatedCents?: number;
+  preview?: { title: string; intro: string; cover_path: string; character: unknown };
+  comic?: {
+    title: string;
+    cover_path: string;
+    pdf_path: string;
+    pages: { number: number; path: string; text: string; dialogue: string }[];
+    share_square_path: string;
+    share_story_path: string;
+  };
+};
+
+const illustrationConcurrency = 4;
+const pageRenderBatch = 3;
+const coverKey = "cover";
+const jpeg = "image/jpeg";
+const panelKey = (page: number) => `page-${page}`;
+
+const itemSchema = z.object({
+  theme: z.enum(themes),
+  pages: z.number().int().min(1).max(12),
+  quality: z.enum(["premium", "standard"]),
+  order_id: z.string().uuid(),
+  dedication: z.string().max(240).nullable(),
+});
+
+type SourcePhoto = { pet_index: number; position: number; object_path: string };
+type IllustrationTask = { key: string; scene: string; cover: boolean };
+
+class Progress {
+  state: GenerationState;
+  private spend: number;
+
+  constructor(readonly job: GenerationJob) {
+    this.state = stateSchema.parse(job.state ?? {});
+    this.spend = job.estimated_cents + (this.state.spendOverageCents ?? 0);
+  }
+
+  async save(state: GenerationState, cost = 0, reconcile = false) {
+    const spend = Math.max(0, this.spend + cost);
+    if (cost > 0 && spend > this.job.budget_cents && !reconcile) throw new GenerationError("generation_budget_exhausted", false);
+    // Provider-reported cost can differ from the reservation. Retain the overage
+    // while keeping the database reservation ledger bounded and prevent new calls.
+    const charged = Math.min(spend, this.job.budget_cents);
+    const facts = { ...state, spendOverageCents: spend - charged || undefined };
+    const now = new Date().toISOString();
+    const { data, error } = await db().from("generation_jobs")
+      .update({ state: facts, estimated_cents: charged, updated_at: now })
+      .eq("id", this.job.id).eq("run_token", this.job.run_token).eq("status", "running")
+      .gt("deadline_at", now).gt("lease_expires_at", now).select("id").maybeSingle();
+    if (error) throw new GenerationError("generation_state_unavailable", true);
+    if (!data) throw new GenerationError("generation_lease_expired", true);
+    this.state = facts;
+    this.spend = spend;
+  }
+
+  next(stage: string, progress: number, delaySeconds = 0): JobAdvance {
+    return { stage, progress, state: this.state, delaySeconds };
+  }
+
+  async runLlm<T>(task: () => Promise<{ result: T; usage: LlmUsage }>, field: (result: T) => Partial<GenerationState>) {
+    if (this.state.llmPending) throw new GenerationError("story_submission_unconfirmed", false, true);
+    const reserve = llmEstimateCents(this.job.kind);
+    await this.save({ ...this.state, llmPending: true }, reserve);
+    let data: Awaited<ReturnType<typeof task>>;
+    try {
+      data = await task();
+    } catch (error) {
+      // Never automatically replay a potentially accepted request whose response was lost.
+      if (error instanceof GenerationError && !error.submissionUncertain) {
+        const rejected = ["story_provider_rejected", "generation_configuration"].includes(error.code);
+        await this.save({ ...this.state, llmPending: false }, rejected ? -reserve : 0);
+      }
+      throw error;
+    }
+    const { usage, result } = data;
+    const measured = usage.inputTokens || usage.outputTokens
+      ? openAiUsageCents(usage.inputTokens, usage.outputTokens)
+      : reserve;
+    await this.save({ ...this.state, ...field(result), llmPending: false, llmUsage: usage }, measured - reserve, true);
+  }
+}
+
+async function loadProject(id: string): Promise<ProjectInput> {
+  const { data, error } = await db().from("story_projects").select("input")
+    .eq("id", id).is("deletion_requested_at", null).is("deleted_at", null).maybeSingle();
+  if (error) throw new GenerationError("generation_state_unavailable", true);
+  if (!data) throw new GenerationError("project_unavailable", false);
+  return projectSchema.parse(data.input);
+}
+
+async function loadReferences(id: string, project: ProjectInput, all: boolean) {
+  const { data, error } = await db().from("pet_images").select("pet_index,position,object_path")
+    .eq("project_id", id).order("pet_index").order("position");
+  if (error) throw new GenerationError("generation_state_unavailable", true);
+  const photos = (data ?? []) as SourcePhoto[];
+  if (project.pets.some((pet, index) => photos.filter((image) => image.pet_index === index).length !== pet.photoCount)) {
+    throw new GenerationError("pet_reference_missing", false);
+  }
+  return Promise.all(photos.filter((photo) => all || photo.position === 0).map(async (photo) => ({
+    petIndex: photo.pet_index,
+    url: await signPrivate(photo.object_path, referenceLinkSeconds),
+  })));
+}
+
+async function loadPaidItem(job: GenerationJob) {
+  const conn = db();
+  const { data, error } = await conn.from("order_items").select("theme,pages,quality,dedication,order_id")
+    .eq("id", job.order_item_id!).maybeSingle();
+  if (error) throw new GenerationError("generation_state_unavailable", true);
+  if (!data) throw new GenerationError("order_not_paid", false);
+  const item = itemSchema.parse(data);
+  const order = await conn.from("orders").select("id").eq("id", item.order_id)
+    .eq("project_id", job.project_id).in("status", ["paid", "generating", "generation_failed"]).maybeSingle();
+  if (order.error) throw new GenerationError("generation_state_unavailable", true);
+  if (!order.data) throw new GenerationError("order_not_paid", false);
+  return item;
+}
+
+async function loadAcceptedPreview(id: string) {
+  const { data, error } = await db().from("previews").select("title,intro,character")
+    .eq("project_id", id).eq("status", "completed").maybeSingle();
+  if (error) throw new GenerationError("generation_state_unavailable", true);
+  if (!data || typeof data.title !== "string" || typeof data.intro !== "string") {
+    throw new GenerationError("pet_reference_missing", false);
+  }
+  return { title: data.title, intro: data.intro, ...previewReferenceSchema.parse(data.character) };
+}
+
+async function collectArtwork(progress: Progress, tasks: IllustrationTask[], quality: ArtQuality, prefix: string) {
+  const active = tasks.filter(({ key }) => {
+    const image = progress.state.illustrations[key];
+    return image?.receipt && !image.artPath;
+  });
+  if (!active.length) return;
+  const settled = await Promise.allSettled(active.map(async ({ key }) => {
+    const image = progress.state.illustrations[key];
+    const output = await imageProvider.retrieve(image.receipt!);
+    if (output.status === "waiting") return image;
+    if (output.status === "failed") {
+      if (output.canRetry && image.tried < 2) return { ...image, receipt: undefined };
+      throw new GenerationError("image_generation_failed", false);
+    }
+    const artPath = `${prefix}/${key}-art.jpg`;
+    const bytes = await normalizeArtwork(output.bytes, quality);
+    await putPrivate(artPath, bytes, jpeg);
+    return { ...image, artPath, providerUsage: output.usage };
+  }));
+  const illustrations = { ...progress.state.illustrations };
+  let firstError: unknown;
+  let costAdjustment = 0;
+  for (const [index, result] of settled.entries()) {
+    if (result.status === "fulfilled") {
+      const image = result.value;
+      illustrations[active[index].key] = image;
+      if (image.artPath && image.providerUsage && image.reservedCents) {
+        costAdjustment += Math.ceil(image.providerUsage.cost * 100) - image.reservedCents;
+      }
+    } else firstError ??= result.reason;
+  }
+  await progress.save({ ...progress.state, illustrations }, costAdjustment, true);
+  if (firstError) throw firstError;
+}
+
+async function queueArtwork({ progress, tasks, quality, project, characters, anchor, sameTheme }: {
+  progress: Progress;
+  tasks: IllustrationTask[];
+  quality: ArtQuality;
+  project: ProjectInput;
+  characters: Character[];
+  anchor?: string;
+  sameTheme: boolean;
+}) {
+  const current = progress.state.illustrations;
+  if (tasks.some(({ key }) => current[key]?.submissionPending)) {
+    throw new GenerationError("image_submission_unconfirmed", false, true);
+  }
+  const outstanding = tasks.filter(({ key }) => current[key]?.receipt && !current[key]?.artPath).length;
+  const selected = tasks.filter(({ key }) => !current[key]?.receipt && !current[key]?.artPath)
+    .slice(0, Math.max(0, illustrationConcurrency - outstanding));
+  if (!selected.length) return;
+  if (selected.some(({ key }) => (current[key]?.tried ?? 0) >= 2)) {
+    throw new GenerationError("image_generation_failed", false);
+  }
+  const refs = await loadReferences(progress.job.project_id, project, quality === "preview");
+  const urls = refs.map(({ url }) => url);
+  if (anchor) urls.push(await signPrivate(anchor, referenceLinkSeconds));
+  const illustrations = { ...current };
+  const unitCost = imageEstimateCents(quality);
+  for (const { key } of selected) {
+    const image = illustrations[key];
+    illustrations[key] = { ...image, submissionPending: true, reservedCents: unitCost, tried: (image?.tried ?? 0) + 1 };
+  }
+  await progress.save({ ...progress.state, illustrations }, selected.length * unitCost);
+  const referenceIndexes = refs.map(({ petIndex }) => petIndex);
+  const settled = await Promise.allSettled(selected.map(({ key, scene, cover }) => imageProvider.submit({
+    prompt: illustrationPrompt({ project, characters, referenceIndexes, scene, cover, hasAnchor: !!anchor, sameTheme }),
+    referenceUrls: urls,
+    quality,
+    aspectRatio: cover ? "3:4" : "4:3",
+    sceneKey: `${progress.job.id}/${key}`,
+  })));
+  const updated = { ...progress.state.illustrations };
+  let firstError: unknown;
+  let confirmedRejections = 0;
+  for (const [index, result] of settled.entries()) {
+    const key = selected[index].key;
+    const image = updated[key];
+    if (result.status === "fulfilled") {
+      const receipt = result.value;
+      updated[key] = { ...image, receipt, requestIds: [...(image.requestIds ?? []), receipt.request_id], submissionPending: false };
+    } else {
+      const failure = result.reason;
+      if (failure instanceof GenerationError && !failure.submissionUncertain) {
+        confirmedRejections += 1;
+        updated[key] = { ...image, submissionPending: false };
+      }
+      firstError ??= failure;
+    }
+  }
+  await progress.save({ ...progress.state, illustrations: updated }, -confirmedRejections * unitCost);
+  if (firstError) throw firstError;
+}
+
+async function advancePreview(progress: Progress, project: ProjectInput) {
+  const prefix = `${progress.job.project_id}/previews`;
+  const draft = progress.state.preview;
+  if (!draft) {
+    const refs = await loadReferences(progress.job.project_id, project, true);
+    await progress.runLlm(() => writePreview(project, refs), (preview) => ({ preview }));
+    return progress.next("illustrations", 30);
+  }
+  const cover = { key: coverKey, scene: draft.coverScene, cover: true };
+  await collectArtwork(progress, [cover], "preview", prefix);
+  const artPath = progress.state.illustrations[coverKey]?.artPath;
+  if (!artPath) {
+    await queueArtwork({ progress, tasks: [cover], quality: "preview", project, characters: draft.characters, sameTheme: true });
+    return progress.next("illustrations", 53, 12);
+  }
+  if (progress.job.stage !== "composing") return progress.next("composing", 85);
+  const coverPath = `${prefix}/cover.jpg`;
+  const bytes = await renderArtwork(coverLayout(draft.title, "", project.locale, true), await readPrivate(artPath), 900);
+  await putPrivate(coverPath, bytes, jpeg);
+  return {
+    ...progress.next("completed", 100),
+    preview: { title: draft.title, intro: draft.intro, cover_path: coverPath, character: { characters: draft.characters, art_path: artPath } },
+  };
+}
+
+async function advanceComic(progress: Progress, project: ProjectInput) {
+  const job = progress.job;
+  const prefix = `${job.project_id}/comics/${job.order_item_id}`;
+  const item = await loadPaidItem(job);
+  const quality = item.quality;
+  const story = progress.state.story;
+  if (!story) {
+    const preview = await loadAcceptedPreview(job.project_id);
+    const dedication = quality === "premium" ? item.dedication ?? project.dedication ?? "" : "";
+    await progress.runLlm(() => writeStory(project, preview, item.theme, item.pages, dedication), (story) => ({ story }));
+    return progress.next("illustrations", 15);
+  }
+  const coverTask: IllustrationTask = { key: coverKey, scene: story.coverScene, cover: true };
+  const cover = progress.state.illustrations[coverKey];
+  if (!cover?.artPath) {
+    await collectArtwork(progress, [coverTask], quality, prefix);
+    if (progress.state.illustrations[coverKey]?.artPath) return progress.next("illustrations", 19);
+    const preview = await loadAcceptedPreview(job.project_id);
+    await queueArtwork({ progress, tasks: [coverTask], quality, project, characters: story.characters, anchor: preview.art_path, sameTheme: item.theme === project.theme });
+    return progress.next("illustrations", 17, 12);
+  }
+  const panelTasks = story.pages.map(({ scene }, index) => ({ key: panelKey(index + 1), scene, cover: false }));
+  if (job.stage === "illustrations") {
+    await collectArtwork(progress, panelTasks, quality, prefix);
+    const complete = panelTasks.filter(({ key }) => progress.state.illustrations[key]?.artPath).length;
+    if (complete === panelTasks.length) return progress.next("composing", 75);
+    await queueArtwork({ progress, tasks: panelTasks, quality, project, characters: story.characters, anchor: cover.artPath, sameTheme: true });
+    return progress.next("illustrations", 20 + Math.floor(53 * complete / panelTasks.length), 12);
+  }
+  const allTasks = [coverTask, ...panelTasks];
+  if (job.stage === "composing") {
+    const outstanding = allTasks.filter(({ key }) => !progress.state.illustrations[key]?.pagePath);
+    const batch = outstanding.slice(0, pageRenderBatch);
+    const updates = await Promise.allSettled(batch.map(async ({ key, cover }) => {
+      const image = progress.state.illustrations[key];
+      if (!image?.artPath) throw new GenerationError("comic_art_incomplete", false);
+      const pageNumber = cover ? 0 : Number(key.replace("page-", ""));
+      const layout = cover ? coverLayout(story.title, story.subtitle, project.locale) : panelLayout(story.pages[pageNumber - 1], project.locale, pageNumber);
+      const artwork = await readPrivate(image.artPath);
+      const composed = await renderArtwork(layout, artwork, quality === "premium" ? 1536 : 960);
+      const pagePath = `${prefix}/${key}.jpg`;
+      await putPrivate(pagePath, composed, jpeg);
+      return { ...image, pagePath };
+    }));
+    const illustrations = { ...progress.state.illustrations };
+    let firstError: unknown;
+    for (const [index, result] of updates.entries()) {
+      if (result.status === "fulfilled") illustrations[batch[index].key] = result.value;
+      else firstError ??= result.reason;
+    }
+    await progress.save({ ...progress.state, illustrations });
+    if (firstError) throw firstError;
+    if (outstanding.length > batch.length) return progress.next("composing", 75 + Math.floor(15 * (allTasks.length - outstanding.length + batch.length) / allTasks.length));
+    return progress.next("pdf", 91);
+  }
+  if (job.stage !== "pdf") throw new GenerationError("comic_stage_invalid", false);
+  const files = progress.state.exports ?? {};
+  if (!files.pdf) {
+    const pdfPath = `${prefix}/comic.pdf`;
+    const pdf = await renderPdf(story, project.locale, quality, (page) => {
+      const path = progress.state.illustrations[page ? panelKey(page) : coverKey]?.artPath;
+      if (!path) throw new GenerationError("comic_art_incomplete", false);
+      return readPrivate(path);
+    });
+    await putPrivate(pdfPath, pdf, "application/pdf");
+    await progress.save({ ...progress.state, exports: { ...files, pdf: pdfPath } });
+    return progress.next("pdf", 96);
+  }
+  const art = await readPrivate(cover.artPath);
+  const square = `${prefix}/share-square.jpg`;
+  const storyShare = `${prefix}/share-story.jpg`;
+  await Promise.all([
+    renderShare(story.title, art, false).then((bytes) => putPrivate(square, bytes, jpeg)),
+    renderShare(story.title, art, true).then((bytes) => putPrivate(storyShare, bytes, jpeg)),
+  ]);
+  const coverPath = progress.state.illustrations[coverKey]?.pagePath;
+  if (!coverPath) throw new GenerationError("comic_art_incomplete", false);
+  return {
+    ...progress.next("completed", 100),
+    comic: {
+      title: story.title,
+      cover_path: coverPath,
+      pdf_path: files.pdf,
+      pages: story.pages.map(({ text, dialogue }, index) => {
+        const number = index + 1;
+        const path = progress.state.illustrations[panelKey(number)]?.pagePath;
+        if (!path) throw new GenerationError("comic_art_incomplete", false);
+        return { number, path, text, dialogue };
+      }),
+      share_square_path: square,
+      share_story_path: storyShare,
+    },
+  };
+}
+
+export async function advanceJob(job: GenerationJob): Promise<JobAdvance> {
+  if (Date.parse(job.deadline_at) <= Date.now()) throw new GenerationError("generation_timed_out", false);
+  try {
+    const progress = new Progress(job);
+    if (job.stage === "pending") return progress.next(job.kind === "preview" ? "character" : "story", 6);
+    const project = await loadProject(job.project_id);
+    if (job.kind === "preview") return await advancePreview(progress, project);
+    return await advanceComic(progress, project);
+  } catch (error) {
+    if (error instanceof z.ZodError) throw new GenerationError("generation_data_invalid", false);
+    throw error;
+  }
+}

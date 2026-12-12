@@ -1,0 +1,45 @@
+import { salesAvailability } from "@/lib/server/config";
+import { db, runtimeSettings, signPrivate } from "@/lib/server/db";
+import { getOwnedPreview } from "@/lib/server/preview";
+import { assertOrigin, errorResponse, noStore, privateRedirect, rateLimit, RequestError } from "@/lib/server/security";
+import { isLocale, tiers } from "@/lib/core";
+
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { id } = await params;
+    const item = await getOwnedPreview(id);
+    if (!item) throw new RequestError("notFound", 404);
+    if (new URL(request.url).searchParams.has("cover")) {
+      if (item.status !== "completed" || !item.cover_path) throw new RequestError("notFound", 404);
+      return privateRedirect(await signPrivate(item.cover_path));
+    }
+    const locale = item.project.locale as string;
+    if (!isLocale(locale)) throw new RequestError("notFound", 404);
+    const available = salesAvailability(locale);
+    if (item.status === "completed" && tiers.some((tier) => available[tier])) {
+      const controls = await runtimeSettings();
+      for (const tier of tiers) available[tier] = !controls.paused && available[tier]
+        && !controls.disabledTiers.includes(tier) && !item.project.photos_deleted_at && !item.project.photos_deletion_requested_at;
+    }
+    return noStore({
+      status: item.status, title: item.title, intro: item.intro, style: item.project.input.style,
+      theme: item.project.input.theme, petCount: item.project.input.pets.length, available,
+      removalRequested: Boolean(item.project.photos_deletion_requested_at || item.project.photos_deleted_at),
+      ...(item.status === "completed" && item.cover_path ? { cover: `/api/preview/${id}?cover` } : {}),
+    });
+  } catch (error) { return errorResponse(error); }
+}
+
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    assertOrigin(request);
+    const { id } = await params;
+    const item = await getOwnedPreview(id);
+    if (!item) throw new RequestError("notFound", 404);
+    await rateLimit(`photo-removal:${id}`, 3, 600);
+    const { error } = await db().from("story_projects").update({ photos_deletion_requested_at: new Date().toISOString() })
+      .eq("id", id).is("photos_deletion_requested_at", null);
+    if (error) throw error;
+    return noStore({ requested: true }, 202);
+  } catch (error) { return errorResponse(error); }
+}
