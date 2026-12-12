@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowDown, ArrowRight, ArrowUpRight, Check, Gift, ImagePlus, LockKeyhole, Mail, Palette, PawPrint, Plus, ShieldCheck } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Check, Gift, LockKeyhole, Mail, PawPrint, Plus, ShieldCheck } from "lucide-react";
 import { formatPrice, isLocale, isTierListed, plans, type Locale, type Style, type Theme, type Tier } from "../../lib/core";
 import { salesAvailability } from "../../lib/server/config";
 import { homeCopy } from "../../lib/marketing/home-copy";
@@ -15,7 +15,9 @@ import { StructuredData } from "../../components/marketing/structured-data";
 const themeOrder: Theme[] = ["christmas", "superhero", "secret-life"];
 const styleOrder: Style[] = ["classic", "cinematic", "watercolor"];
 const tierOrder: Tier[] = ["basic", "premium", "ultimate"];
-const stepIcons = [ImagePlus, Palette, Mail];
+const heroImage = "/art/pet-comic-hero.webp";
+const stripArt = ["christmas", "cinematic", "watercolor", "superhero", "secret-life", "classic"];
+const stepImages = ["/art/real-pet.webp", "/art/comic-pet.webp", "/art/hero-book.webp"];
 const trustIcons = [LockKeyhole, ShieldCheck, Mail];
 
 type PageProps = { params: Promise<{ locale: string }> };
@@ -30,8 +32,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title: copy.title,
     description: copy.description,
     pathForLocale: (variant) => `/${variant}`,
-    image: "/art/hero-book.webp",
-    imageAlt: copy.bookAlt,
+    image: heroImage,
+    imageAlt: copy.heroAlt,
   });
 }
 
@@ -42,33 +44,49 @@ export default async function HomePage({ params }: PageProps) {
   const createUrl = `/${locale}/create`;
 
   return (
-    <main id="main-content" className="ps-home">
+    <main id="main-content" className="ps-home ps-front">
       <StructuredData value={organizationSchema()} />
-      <ProductStructuredData locale={locale} name={copy.title} description={copy.description} image="/art/hero-book.webp" />
-      <section className="ps-hero ps-shell" aria-labelledby="ps-home-title">
-        <div className="ps-hero-content">
-          <h1 id="ps-home-title" className="ps-display">{copy.hero[0]} <em>{copy.hero[1]}</em></h1>
-          <p className="ps-hero-intro">{copy.intro}</p>
-          <div className="ps-actions">
-            <Link className="ps-button" href={createUrl}>{copy.create}<ArrowRight size={19} aria-hidden="true" /></Link>
-            <a className="ps-text-link" href="#examples">{copy.examples}<ArrowDown size={17} aria-hidden="true" /></a>
+      <ProductStructuredData locale={locale} name={copy.title} description={copy.description} image={heroImage} />
+      <div className="ps-opening">
+        <section className="ps-hero-panel" aria-labelledby="ps-home-title">
+          <div className="ps-hero ps-shell">
+            <div className="ps-hero-content">
+              <h1 id="ps-home-title" className="ps-display">{copy.hero[0]} <span>{copy.hero[1]}</span></h1>
+              <p className="ps-hero-intro">{copy.intro}</p>
+              <div className="ps-actions">
+                <Link className="ps-button" href={createUrl}>{copy.create}<ArrowRight size={19} aria-hidden="true" /></Link>
+                <a className="ps-text-link" href="#examples">{copy.examples}<ArrowDown size={17} aria-hidden="true" /></a>
+              </div>
+              <ul className="ps-hero-notes">
+                <li><Check size={16} aria-hidden="true" />{copy.free}</li>
+                <li><Check size={16} aria-hidden="true" />{copy.guest}</li>
+              </ul>
+            </div>
+            <figure className="ps-hero-art">
+              <Image src={heroImage} alt={copy.heroAlt} fill preload sizes="(max-width: 819px) 94vw, (max-width: 1350px) 53vw, 672px" />
+              <figcaption className="ps-example-label"><BookOpen size={15} aria-hidden="true" />{copy.example}</figcaption>
+            </figure>
           </div>
-          <ul className="ps-hero-notes">
-            <li><Check size={16} aria-hidden="true" />{copy.free}</li>
-            <li><Check size={16} aria-hidden="true" />{copy.guest}</li>
-          </ul>
-        </div>
-        <div className="ps-hero-art">
-          <figure className="ps-book-frame">
-            <Image src="/art/hero-book.webp" alt={copy.bookAlt} fill preload sizes="(max-width: 899px) 94vw, (max-width: 1250px) 53vw, 640px" className="ps-book-image" />
-            <figcaption className="ps-example-label">{copy.example}</figcaption>
-          </figure>
-          <div className="ps-hero-pair">
-            <figure><div><Image src="/art/real-pet.webp" alt="" fill sizes="120px" /></div><figcaption>{copy.photo}</figcaption></figure>
-            <ArrowRight size={21} className="ps-pair-arrow" aria-hidden="true" />
-            <figure><div><Image src="/art/comic-pet.webp" alt="" fill sizes="120px" /></div><figcaption>{copy.illustration}</figcaption></figure>
+        </section>
+        <figure className="ps-example-strip" aria-hidden="true">
+          <div className="ps-strip-images">
+            {stripArt.map((art) => (
+              <div key={art}>
+                <Image src={`/art/${art}.webp`} alt="" fill sizes="(max-width: 599px) 33vw, (max-width: 1536px) 17vw, 260px" />
+              </div>
+            ))}
           </div>
+          <figcaption className="ps-example-label">{copy.exampleArt}</figcaption>
+        </figure>
+      </div>
+      <div className="ps-sticky-create"><Link className="ps-button" href={createUrl}>{copy.create}<ArrowRight size={19} aria-hidden="true" /></Link></div>
+
+      <section className="ps-transform ps-shell ps-block" aria-labelledby="ps-transform-title">
+        <div>
+          <h2 id="ps-transform-title" className="ps-display">{copy.transform.title}</h2>
+          <p>{copy.transform.body}</p>
         </div>
+        <Compare before={copy.transform.before} after={copy.transform.after} label={copy.transform.slider} example={copy.example} />
       </section>
 
       <section id="examples" className="ps-gallery ps-block" aria-labelledby="ps-gallery-title">
@@ -103,39 +121,35 @@ export default async function HomePage({ params }: PageProps) {
 
       <section className="ps-season-wrap ps-shell" aria-labelledby="ps-season-title">
         <div className="ps-season">
+          <figure className="ps-season-image">
+            <Image src="/art/christmas.webp" alt={copy.themes.christmas.alt} fill sizes="(max-width: 759px) 92vw, 660px" />
+            <figcaption className="ps-example-label">{copy.example}</figcaption>
+          </figure>
           <div className="ps-season-content">
             <Gift size={27} aria-hidden="true" />
             <h2 id="ps-season-title" className="ps-display">{copy.seasonal.title}</h2>
             <p>{copy.seasonal.body}</p>
             <Link className="ps-button ps-button-light" href={`${createUrl}?theme=christmas`}>{copy.seasonal.cta}<ArrowRight size={19} aria-hidden="true" /></Link>
           </div>
-          <figure className="ps-season-image">
-            <Image src="/art/christmas.webp" alt={copy.themes.christmas.alt} fill sizes="(max-width: 759px) 92vw, 540px" />
-            <figcaption className="ps-example-label">{copy.example}</figcaption>
-          </figure>
         </div>
       </section>
 
       <section id="how-it-works" className="ps-shell ps-block ps-process" aria-labelledby="ps-process-title">
-        <div className="ps-process-gallery">
-          <h2 className="ps-display">{copy.transform.title}</h2>
-          <p>{copy.transform.body}</p>
-          <Compare before={copy.transform.before} after={copy.transform.after} label={copy.transform.slider} example={copy.example} />
-        </div>
-        <div className="ps-process-steps">
+        <header className="ps-section-head">
           <h2 id="ps-process-title" className="ps-display">{copy.processTitle}</h2>
-          <ol className="ps-steps">
-            {copy.steps.map((step, index) => {
-              const Icon = stepIcons[index];
-              return (
-                <li key={step.title}>
-                  <span className="ps-step-icon"><Icon size={23} aria-hidden="true" /></span>
-                  <div><h3>{step.title}</h3><p>{step.body}</p></div>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
+        </header>
+        <ol className="ps-steps ps-three-col">
+          {copy.steps.map((step, index) => (
+            <li key={step.title}>
+              <div className="ps-step-image">
+                <Image src={stepImages[index]} alt="" fill sizes="(max-width: 599px) 92vw, (max-width: 950px) 31vw, 394px" />
+                <span className="ps-example-label">{copy.example}</span>
+              </div>
+              <h3>{step.title}</h3>
+              <p>{step.body}</p>
+            </li>
+          ))}
+        </ol>
       </section>
 
       <section id="styles" className="ps-styles ps-block" aria-labelledby="ps-styles-title">
@@ -203,7 +217,6 @@ export default async function HomePage({ params }: PageProps) {
         <h2>{copy.landingLinks}</h2>
         <ul>{landingIntents.map((intent) => <li key={intent}><Link href={landingPath(locale, intent)}>{landingCopy[locale][intent].title}</Link></li>)}</ul>
       </nav>
-      <div className="ps-sticky-create"><Link className="ps-button" href={createUrl}>{copy.create}<ArrowRight size={19} aria-hidden="true" /></Link></div>
     </main>
   );
 }
