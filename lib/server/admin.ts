@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { themes, tiers, type Theme, type Tier } from "@/lib/core";
+import { themes, tiers, type ActiveTheme, type Tier } from "@/lib/core";
 import { hashAdminPassword, maxAdminPasswordInputLength, meetsAdminPasswordLength, normalizeAdminPassword, verifyAdminPassword } from "./admin-password";
 import { oneDay, privateServicesReady, setting, workerLimits } from "./config";
 import { db, rpc } from "./db";
@@ -288,7 +288,7 @@ export async function loadOwnerSettings() {
 
 export async function loadOwnerThemes() {
   const { data, error } = await db().from("story_templates").select("id,enabled").in("id", themes).order("id")
-    .overrideTypes<{ id: Theme; enabled: boolean }[], { merge: false }>();
+    .overrideTypes<{ id: ActiveTheme; enabled: boolean }[], { merge: false }>();
   if (error) throw error;
   return data;
 }

@@ -1,12 +1,12 @@
 # PawStory
 
-PawStory turns a cat or dog into the hero of a personalized digital comic. Customers can choose a Christmas, superhero, or secret-life adventure and see a free watermarked cover before buying. The storefront, creation studio, checkout handoff, order reader, download interface, policies, and transactional emails support English, German, French, Brazilian Portuguese, and Mexican Spanish.
+PawStory turns a cat or dog into the hero of a personalized digital comic. Customers can choose a superhero or secret-life adventure and see a free watermarked cover before buying. The storefront, creation studio, checkout handoff, order reader, download interface, policies, and transactional emails support English, German, French, Brazilian Portuguese, and Mexican Spanish.
 
 The code is ready for provider configuration. The checkout and preview switches default to off. A credential-free build shows the storefront, examples, and creation steps and leaves generation and payment disabled.
 
 ## What is included
 
-- A responsive storefront with original fictional examples, a before-and-after slider, three launch themes, three illustration styles, and localized purchase-intent pages.
+- A responsive storefront with original fictional examples, a before-and-after slider, two story themes, three illustration styles, and localized purchase-intent pages.
 - Private uploads for one or two pets, up to three photos total. The browser compresses the images. The server verifies and re-encodes them before private storage.
 - A reference-based OpenAI and fal pipeline that creates a cover first, then generates paid stories, illustrations, selectable-text PDFs, web pages, and social images. Stripe Checkout and Supabase-backed job leases connect the stages.
 - Guest checkout, localized emails, expiring recovery links, private downloads, and an opt-in public cover link that can be revoked.
@@ -83,7 +83,7 @@ Set tax treatment and checkout disclosures with your merchant adviser before ena
 1. Import the source into Vercel, select Node.js 22, and configure the environment from [.env.example](.env.example). Use the exact HTTPS origin as `NEXT_PUBLIC_APP_URL`. Set `NEXT_PUBLIC_BRAND_NAME` when you settle on the brand. The build uses Webpack for Windows sandbox compatibility.
 2. Deploy on Vercel Pro or Enterprise for the included minute cron in [vercel.json](vercel.json). Vercel sends the `CRON_SECRET` bearer value to `/api/cron`. A different hosted scheduler can call the same endpoint every minute if you remove the Vercel schedule and confirm the host’s function time limit. Check an authenticated cron run and monitor its failures. [Vercel cron limits](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing)
 3. On a hosted test deployment, enable previews and use Stripe test-mode credentials with `ENABLE_CHECKOUT=true`. Create a cover from your own photos and complete a Basic and a Premium test order. Verify email recovery from a fresh browser, paid job progress after closing the tab, the PDF and reader, a revoked public link, upload erasure, behavior under duplicate webhook delivery, and a partial and full test refund. Run a delayed test payment if you intend to offer delayed methods.
-4. Review provider invoices, rendering quality, locale copy, and end-to-end latency. Confirm compliance and the live Stripe price and webhook settings before enabling live checkout. Keep the Ultimate bundle disabled until its margin and delivery time are validated.
+4. Review provider invoices, rendering quality, locale copy, and end-to-end latency. Confirm compliance and the live Stripe price and webhook settings before enabling live checkout. The Ultimate bundle stays hidden until three distinct themes are available. Validate its margin and delivery time before enabling it.
 
 ## Estimated generation costs
 

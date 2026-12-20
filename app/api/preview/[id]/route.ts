@@ -22,8 +22,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const adminOrderId = admin ? await getAdminTestOrderId(id, admin.email) : undefined;
     if (item.status === "completed" && tiers.some((tier) => available[tier])) {
       const controls = await runtimeSettings();
-      for (const tier of tiers) available[tier] = !controls.paused && available[tier]
-        && !controls.disabledTiers.includes(tier) && !item.project.photos_deleted_at && !item.project.photos_deletion_requested_at;
+      for (const tier of tiers) available[tier] = item.canOrder && !controls.paused && available[tier]
+        && !controls.disabledTiers.includes(tier);
     }
     return noStore({
       status: item.status, title: item.title, intro: item.intro, style: item.project.input.style,

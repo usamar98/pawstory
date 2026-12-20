@@ -1,7 +1,7 @@
-import type { Locale, Theme } from "../core";
+import type { ActiveTheme, Locale } from "../core";
 import { locales } from "../core";
 
-export const landingIntents = ["cat", "dog", "christmas", "memorial", "superhero"] as const;
+export const landingIntents = ["cat", "dog", "memorial", "superhero"] as const;
 export type LandingIntent = (typeof landingIntents)[number];
 
 type Detail = { title: string; body: string };
@@ -15,10 +15,9 @@ type Landing = {
   question: Detail;
 };
 
-export const landingArt: Record<LandingIntent, { image: string; theme?: Theme }> = {
+export const landingArt: Record<LandingIntent, { image: string; theme?: ActiveTheme }> = {
   cat: { image: "/art/secret-life.webp", theme: "secret-life" },
   dog: { image: "/art/comic-pet.webp" },
-  christmas: { image: "/art/christmas.webp", theme: "christmas" },
   memorial: { image: "/art/watercolor.webp" },
   superhero: { image: "/art/superhero.webp", theme: "superhero" },
 };
@@ -36,15 +35,8 @@ export const landingCopy: Record<Locale, Record<LandingIntent, Landing>> = {
       slug: "personalized-dog-comic", title: "Personalized Dog Comic",
       headline: "Your dog finally gets the starring role",
       description: "Turn your dog’s photos, favorite walk, and signature tail wag into a comic adventure made just for them.",
-      details: [{ title: "Start with the details you’d recognize anywhere", body: "A white blaze, one ear that won’t stand up, a favorite squeaky toy. Choose a clear portrait and tell us a little about your dog’s personality. We use the photos as illustration references and your stories as inspiration for the plot." }, { title: "Pick the kind of trouble they’d get into", body: "An enthusiastic doorbell detective might suit a Christmas mystery. A fearless friend who greets the mail carrier every day might be a neighborhood superhero. Choose the theme that feels right and see an illustrated cover before you pay for the book." }],
+      details: [{ title: "Start with the details you’d recognize anywhere", body: "A white blaze, one ear that won’t stand up, a favorite squeaky toy. Choose a clear portrait and tell us a little about your dog’s personality. We use the photos as illustration references and your stories as inspiration for the plot." }, { title: "Pick the kind of trouble they’d get into", body: "A dog who races to the doorbell might secretly be running the neighborhood watch. A fearless friend who greets the mail carrier every day might be a neighborhood superhero. Choose the theme that feels right and see an illustrated cover before you pay for the book." }],
       question: { title: "Can I use a photo from my phone?", body: "Yes. Pick a well-lit JPG, PNG, or WebP where you can see their face clearly. A second photo from the side can help show their markings." },
-    },
-    christmas: {
-      slug: "christmas-pet-gift", title: "Personalized Christmas Gift for Pet Lovers",
-      headline: "A Christmas adventure with their pet on the cover",
-      description: "Make a personalized Christmas comic for someone who talks about their cat or dog like family. See the illustrated cover before you buy.",
-      details: [{ title: "Put the family favorite in a Christmas story", body: "In Christmas Adventure, there’s a festive mystery waiting for a very particular pet. Tell us about the midnight snack they’re always after or how they react when the decorations come out. Their name and little habits make the story feel like yours." }, { title: "A digital gift you can send or print", body: "Order with your own email address so you can control the surprise. Share the finished PDF, or print it yourself to slip into a card. Choose Premium to include a dedication in the book. Leave time for personalized illustrations to be made after payment." }],
-      question: { title: "Can I use a photo of somebody else’s pet?", body: "Yes, with permission to use the photo. Use an image where the animal’s face and coloring are visible." },
     },
     memorial: {
       slug: "pet-memorial-book", title: "Illustrated Pet Memorial Book",
@@ -73,15 +65,8 @@ export const landingCopy: Record<Locale, Record<LandingIntent, Landing>> = {
       slug: "personalisierter-hunde-comic", title: "Personalisierter Hunde-Comic",
       headline: "Endlich spielt dein Hund die Hauptrolle",
       description: "Mach aus einem Lieblingsfoto, der vertrauten Gassirunde und den besonderen Eigenheiten deines Hundes ein illustriertes Abenteuer.",
-      details: [{ title: "Vom Schlappohr bis zum Lieblingsspielzeug", body: "Eine Blesse, ein Knickohr oder der alte Ball, den dein Hund überallhin mitnimmt: Genau solche Dinge machen ihn unverwechselbar. Lade ein gut erkennbares Foto hoch und erzähl uns von einer Gewohnheit, die typisch für ihn ist." }, { title: "Welches Abenteuer hätte er selbst gewählt?", body: "Ein aufmerksamer Wachhund könnte einen Weihnachtsfall lösen. Ein neugieriger Draufgänger hilft als Superheld der Nachbarschaft. Wähle die Richtung und schau dir das persönliche Cover kostenlos an, bevor du den digitalen Comic kaufst." }],
+      details: [{ title: "Vom Schlappohr bis zum Lieblingsspielzeug", body: "Eine Blesse, ein Knickohr oder der alte Ball, den dein Hund überallhin mitnimmt: Genau solche Dinge machen ihn unverwechselbar. Lade ein gut erkennbares Foto hoch und erzähl uns von einer Gewohnheit, die typisch für ihn ist." }, { title: "Welches Abenteuer hätte er selbst gewählt?", body: "Ein aufmerksamer Wachhund führt vielleicht ein geheimes Doppelleben, sobald du das Haus verlässt. Ein neugieriger Draufgänger hilft als Superheld der Nachbarschaft. Wähle die Richtung und schau dir das persönliche Cover kostenlos an, bevor du den digitalen Comic kaufst." }],
       question: { title: "Reicht ein Handyfoto?", body: "Ja. Ein helles, scharfes JPG, PNG oder WebP mit gut erkennbarem Gesicht reicht aus. Eine Seitenansicht hilft, wenn Fellzeichnung oder Ohren besonders auffallen." },
-    },
-    christmas: {
-      slug: "weihnachtsgeschenk-tierliebhaber", title: "Personalisiertes Weihnachtsgeschenk für Tierliebhaber",
-      headline: "Zu Weihnachten kommt ihr Liebling aufs Cover",
-      description: "Gestalte einen Weihnachtscomic für jemanden, dessen Katze oder Hund zur Familie gehört. Das persönliche Cover siehst du vor dem Kauf.",
-      details: [{ title: "Ein Weihnachtsabenteuer für ein ganz besonderes Tier", body: "Ein verschwundener Stern und verschneite Dächer warten auf eine tierische Spürnase. Vielleicht jagt der Hund jede Schleife oder die Katze nimmt den Tannenbaum besonders genau unter die Lupe. Mit einem solchen Detail wird aus einem Weihnachtsmärchen ihre Geschichte." }, { title: "Digital verschenken oder selbst ausdrucken", body: "Bestelle mit deiner eigenen E-Mail-Adresse, damit die Überraschung bei dir landet. Du kannst das fertige PDF verschicken oder selbst ausdrucken und in eine Karte legen. Premium enthält Platz für deine Widmung. Plane nach dem Kauf Zeit für die individuellen Illustrationen ein." }],
-      question: { title: "Darf ich das Foto des Beschenkten verwenden?", body: "Verwende ein Foto, für das du die nötige Erlaubnis hast. Gesicht und Fellzeichnung sollten darauf gut zu erkennen sein." },
     },
     memorial: {
       slug: "erinnerungsbuch-haustier", title: "Illustriertes Erinnerungsbuch für dein Haustier",
@@ -110,15 +95,8 @@ export const landingCopy: Record<Locale, Record<LandingIntent, Landing>> = {
       slug: "bd-personnalisee-chien", title: "BD personnalisée pour votre chien",
       headline: "Votre chien mérite sa propre BD d’aventure",
       description: "Transformez les photos, la promenade préférée et la joie de vivre de votre chien en une histoire illustrée sur mesure.",
-      details: [{ title: "Les petits détails qui le rendent unique", body: "L’oreille qui retombe, la tache blanche sur le museau, ou la balle qu’il rapporte fièrement à chaque promenade. Un portrait bien éclairé aide à guider le dessin. Ses manies et ses jeux favoris donnent des pistes pour l’histoire." }, { title: "Une mission à sa mesure", body: "Un chien curieux pourrait partir à la recherche d’une étoile de Noël. Un compagnon qui connaît tous les voisins ferait un super-héros très convaincant. Choisissez son univers, puis découvrez son visage sur la couverture avant l’achat." }],
+      details: [{ title: "Les petits détails qui le rendent unique", body: "L’oreille qui retombe, la tache blanche sur le museau, ou la balle qu’il rapporte fièrement à chaque promenade. Un portrait bien éclairé aide à guider le dessin. Ses manies et ses jeux favoris donnent des pistes pour l’histoire." }, { title: "Une mission à sa mesure", body: "Un chien curieux pourrait mener une double vie dès que vous fermez la porte. Un compagnon qui connaît tous les voisins ferait un super-héros très convaincant. Choisissez son univers, puis découvrez son visage sur la couverture avant l’achat." }],
       question: { title: "Une photo prise avec mon téléphone suffit-elle ?", body: "Oui, choisissez un JPG, PNG ou WebP clair, où ses yeux et son museau sont visibles. Un deuxième angle aide à montrer les marques sur le flanc." },
-    },
-    christmas: {
-      slug: "cadeau-noel-animal", title: "Cadeau de Noël personnalisé pour un amoureux des animaux",
-      headline: "Cette année, son compagnon est la vedette de Noël",
-      description: "Offrez une BD de Noël avec son chat ou son chien en couverture. Découvrez l’illustration personnalisée gratuitement avant de commander.",
-      details: [{ title: "Un conte de Noël avec un petit détail bien à lui", body: "Une étoile a disparu, les toits sont blancs, et quelqu’un doit mener l’enquête. Le chat qui adore sauter dans les rubans ou le chien qui guette les gourmands dans la cuisine a toutes les chances d’être le héros idéal." }, { title: "Gardez la surprise jusqu’au bon moment", body: "Indiquez votre adresse à la commande. Vous pourrez ensuite envoyer le fichier ou l’imprimer vous-même pour le glisser sous le sapin. Avec Premium, quelques mots personnels peuvent figurer dans la BD. Prévoyez du temps pour la création après le paiement." }],
-      question: { title: "Puis-je partir d’une photo que l’on m’a envoyée ?", body: "Oui, si vous avez l’autorisation de l’utiliser. Privilégiez un portrait où le pelage et le regard sont bien visibles." },
     },
     memorial: {
       slug: "livre-souvenir-animal", title: "Livre souvenir illustré pour un animal",
@@ -147,15 +125,8 @@ export const landingCopy: Record<Locale, Record<LandingIntent, Landing>> = {
       slug: "quadrinhos-personalizados-pet", title: "Quadrinhos personalizados para pet",
       headline: "Seu melhor amigo merece um gibi só dele",
       description: "Crie quadrinhos personalizados com fotos do seu pet, o passeio favorito dele e a mania que faz todo mundo rir.",
-      details: [{ title: "O focinho, o olhar e até aquela orelha torta", body: "Escolha uma foto nítida com luz boa. Se as manchas ou a orelha aparecem melhor de lado, inclua uma foto desse ângulo. As imagens ajudam a guiar o desenho. O brinquedo preferido ou a brincadeira de todo dia pode inspirar o rumo da história." }, { title: "Que aventura combina mais com ele?", body: "Um cachorro curioso pode investigar o sumiço da estrela de Natal. O valente da rua pode salvar os vizinhos. E um pet que adora saquear a cozinha tem tudo para estrelar uma missão secreta. Depois de escolher, veja a capa grátis." }],
+      details: [{ title: "O focinho, o olhar e até aquela orelha torta", body: "Escolha uma foto nítida com luz boa. Se as manchas ou a orelha aparecem melhor de lado, inclua uma foto desse ângulo. As imagens ajudam a guiar o desenho. O brinquedo preferido ou a brincadeira de todo dia pode inspirar o rumo da história." }, { title: "Que aventura combina mais com ele?", body: "O valente da rua pode salvar os vizinhos. Já um pet que adora saquear a cozinha tem tudo para estrelar uma missão secreta. Depois de escolher, veja a capa grátis." }],
       question: { title: "Também dá para fazer com gato?", body: "Sim. Os temas aceitam cães e gatos. Prepare pelo menos uma foto em que o rosto do seu companheiro esteja bem visível." },
-    },
-    christmas: {
-      slug: "presente-de-natal-para-quem-ama-pets", title: "Presente de Natal personalizado para quem ama pets",
-      headline: "Neste Natal, coloque o pet da família na capa",
-      description: "Surpreenda quem trata o cachorro ou gato como parte da família. Monte uma aventura de Natal e confira a capa personalizada de graça.",
-      details: [{ title: "A estrela sumiu. Quem vai investigar?", body: "Um pet que ama caixa de presente ou não larga os enfeites tem tudo para salvar o Natal. Conte o detalhe que só a família conhece e escolha fotos que você tenha permissão de usar. A história parte dessas informações para transformar o pet no protagonista." }, { title: "Entregue o presente do seu jeito", body: "Use seu próprio e-mail para receber a história sem estragar a surpresa. Quando o PDF estiver pronto, você pode enviar pelo celular ou imprimir para entregar junto com um cartão. O Premium inclui uma dedicatória. Reserve um tempo para a criação depois que pagar." }],
-      question: { title: "O gibi chega impresso?", body: "Você recebe um arquivo digital por e-mail. Se quiser entregar em papel, pode imprimir o PDF por conta própria." },
     },
     memorial: {
       slug: "livro-de-memorias-do-pet", title: "Livro de memórias ilustrado para o pet",
@@ -186,13 +157,6 @@ export const landingCopy: Record<Locale, Record<LandingIntent, Landing>> = {
       description: "Regala una aventura ilustrada con su perro en la portada, a partir de sus fotos y esa anécdota que todo el mundo conoce.",
       details: [{ title: "Que se reconozca desde la portada", body: "Usa un retrato claro del perro para mostrar sus manchas, su hocico y sus orejas. Una foto de lado puede ayudar si tiene un patrón de pelo especial. Cuéntanos también cómo pide salir o qué hace con su juguete favorito. Esos detalles hacen que la historia se sienta cercana." }, { title: "Entrega una historia que solo podría ser suya", body: "Pide el cómic con tu propio correo para conservar la sorpresa. Después puedes compartir el PDF o imprimirlo por tu cuenta. Con Premium, agrega unas palabras para la persona que recibirá el regalo." }],
       question: { title: "¿Puedo usar una foto del perro de otra persona?", body: "Sí, si tienes permiso para utilizarla. Elige un retrato bien iluminado y evita las fotos borrosas o donde salga muy lejos." },
-    },
-    christmas: {
-      slug: "regalo-navideno-amantes-mascotas", title: "Regalo de Navidad personalizado para amantes de las mascotas",
-      headline: "La aventura de Navidad que su mascota protagoniza",
-      description: "Sorprende a alguien que adora a su perro o gato con un cómic navideño hecho a su medida. La portada se puede ver gratis.",
-      details: [{ title: "El misterio navideño necesita un detective peludo", body: "Se perdió la estrella y hay pistas entre los regalos. El gato que se esconde en las cajas y el perro que cuida el arbolito podrían ser los detectives perfectos. Comparte una manía del animal para que la aventura tenga un detalle de casa." }, { title: "Tú decides cuándo dar la sorpresa", body: "Compra con tu correo y espera el enlace seguro. Cuando el cómic esté listo, manda el PDF o imprímelo para acompañar otro regalo. El paquete Premium incluye una dedicatoria. Reserva tiempo para que se ilustren las páginas después de pagar." }],
-      question: { title: "¿Van a enviar un libro físico?", body: "El regalo se entrega por correo como cómic digital con PDF. Si lo quieres en papel, puedes imprimir el archivo por tu cuenta." },
     },
     memorial: {
       slug: "libro-recuerdos-mascota", title: "Libro ilustrado de recuerdos de tu mascota",

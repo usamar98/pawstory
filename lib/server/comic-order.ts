@@ -12,7 +12,7 @@ export async function prepareComicOrder(
   { projectId, tier, dedication }: { projectId: string; tier: Tier; dedication?: string },
 ) {
   const preview = await getOwnedPreview(projectId);
-  if (preview?.status !== "completed" || preview.project.photos_deleted_at || preview.project.photos_deletion_requested_at) {
+  if (preview?.status !== "completed" || !preview.canOrder) {
     throw new RequestError("notFound", 404);
   }
   const input = projectSchema.parse(preview.project.input);
@@ -27,7 +27,7 @@ export async function prepareComicOrder(
   if (budget * plan.stories > Math.min(packageLimitCents(tier), controls.dailyAi)) {
     throw new RequestError(mode === "admin-test" ? "adminBudget" : "unavailable", 503);
   }
-  const selectedThemes = plan.stories === 1 ? [input.theme] : [...themes];
+  const selectedThemes = [input.theme, ...themes.filter((theme) => theme !== input.theme)].slice(0, plan.stories);
   const { data, error } = await db().from("story_templates").select("id").in("id", selectedThemes).eq("enabled", true);
   if (error) throw error;
   if (data.length !== selectedThemes.length) throw new RequestError("unavailable", 503);

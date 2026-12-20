@@ -1,4 +1,4 @@
-import type { Locale, Style, Theme } from "../core";
+import type { ActiveTheme, Locale, Style } from "../core";
 
 type Feature = { title: string; body: string };
 type ThemeCopy = Feature & { sample: string; alt: string };
@@ -21,8 +21,7 @@ type HomeCopy = {
   galleryTitle: string;
   galleryIntro: string;
   choose: string;
-  themes: Record<Theme, ThemeCopy>;
-  seasonal: Feature & { cta: string };
+  themes: Record<ActiveTheme, ThemeCopy>;
   processTitle: string;
   steps: [Feature, Feature, Feature];
   transform: Feature & { slider: string; before: string; after: string };
@@ -64,11 +63,9 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     example: "Example", galleryTitle: "What adventure suits your pet?",
     galleryIntro: "Take a look at the stories we can make from your pet’s quirks and favorite things.", choose: "Choose this story",
     themes: {
-      christmas: { title: "Christmas Adventure", sample: "The Missing Christmas Star", body: "Snowy rooftops, missing presents, and one very good pet on the case.", alt: "Illustrated example of a pet setting off on a snowy Christmas adventure" },
       superhero: { title: "My Pet Is a Superhero", sample: "Captain Corgi Saves the Day", body: "Your pet puts on a cape and becomes the neighborhood’s smallest, bravest hero.", alt: "Colorful sample comic artwork of a pet superhero" },
       "secret-life": { title: "The Secret Life of My Pet", sample: "The Great Snack Heist", body: "Find out what your little troublemaker gets up to while the house is empty.", alt: "Sample illustration of a pet on a secret mission at home" },
     },
-    seasonal: { title: "A Christmas adventure starring their pet", body: "Give their favorite four-legged friend a starring role this Christmas. Start with a photo you have permission to use and turn their pet’s funniest habit into part of the story.", cta: "Make a Christmas Comic" },
     processTitle: "From camera roll to comic book",
     steps: [
       { title: "Add your pet’s photos", body: "Choose one to three sharp photos. A close-up helps us capture the little details that make them yours." },
@@ -91,7 +88,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     faq: [
       { title: "Will the comic look like my pet?", body: "We use your own photos to guide the illustrations, including the colors, ears, and markings. Artwork is AI-assisted and stylized. The free cover lets you see how your pet comes out before you decide to buy." },
       { title: "What photos work best?", body: "Use a sharp JPG, PNG, or WebP taken in good light. Include a clear view of your cat or dog’s face. A second angle helps if your pet has distinctive patches or markings." },
-      { title: "What exactly will I receive?", body: "Your order includes a personalized digital comic and a downloadable PDF. Premium and the gift bundle include a personal dedication and additional sharing images. Physical printing and shipping aren’t included." },
+      { title: "What exactly will I receive?", body: "Your order includes a personalized digital comic and a downloadable PDF. Premium includes a personal dedication and additional sharing images. Physical printing and shipping aren’t included." },
       { title: "Do I have to stay on the site?", body: "After confirmed payment, we make your illustrations and assemble the pages. You can close this tab. Use the secure link in your email to return to your order, check progress, and download the PDF when it’s ready." },
       { title: "Can I make one as a gift?", body: "Yes. Order with your own email and share the finished PDF with the recipient. Make sure you have permission to use the photographs. Premium includes a dedication for a personal note." },
       { title: "Who can see the pet photos I upload?", body: "Your photos are stored privately and used to make your comic. A public sharing page only appears if you choose to publish an illustration. It contains the artwork you approve and keeps the original photos private." },
@@ -115,11 +112,9 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     example: "Beispiel", galleryTitle: "Welches Abenteuer passt zu deinem Tier?",
     galleryIntro: "Entdecke, welche Geschichten aus den Eigenheiten und Lieblingsbeschäftigungen deines Tiers entstehen können.", choose: "Diese Geschichte wählen",
     themes: {
-      christmas: { title: "Weihnachtsabenteuer", sample: "Der verschwundene Weihnachtsstern", body: "Verschneite Dächer, verschwundene Geschenke und ein Spürnäschen auf heißer Fährte.", alt: "Beispielillustration eines Haustiers in einem verschneiten Weihnachtsabenteuer" },
       superhero: { title: "Mein Tier hat Superkräfte", sample: "Captain Corgi rettet den Tag", body: "Mit einem Umhang und einer großen Portion Mut rettet dein Tier die Nachbarschaft.", alt: "Farbenfrohe Comiczeichnung eines tierischen Superhelden" },
       "secret-life": { title: "Das geheime Leben meines Tiers", sample: "Der große Leckerli-Coup", body: "Was macht dein kleiner Wirbelwind eigentlich, wenn niemand zu Hause ist?", alt: "Beispielillustration eines Haustiers auf geheimer Mission zu Hause" },
     },
-    seasonal: { title: "Ein Weihnachtsgeschenk, das nur einmal existiert", body: "Schenke einem Tiermenschen eine Geschichte mit seinem Liebling in der Hauptrolle. Ein Foto, das du verwenden darfst, und eine typische Marotte reichen für den Anfang.", cta: "Weihnachtscomic gestalten" },
     processTitle: "Vom Lieblingsfoto zum eigenen Comic",
     steps: [
       { title: "Tierfotos hochladen", body: "Wähle ein bis drei scharfe Bilder. Auf einer Nahaufnahme lassen sich Fellzeichnung und Gesicht gut erkennen." },
@@ -141,7 +136,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     faqTitle: "Häufige Fragen", faq: [
       { title: "Erkenne ich mein Tier im Comic wieder?", body: "Wir nutzen deine Fotos als Vorlage für Fellfarben, Ohren und besondere Merkmale. Die Illustrationen entstehen mit KI-Unterstützung. In der kostenlosen Covervorschau siehst du vor dem Kauf, wie die Figur aussieht." },
       { title: "Welche Fotos eignen sich am besten?", body: "Ein gut belichtetes Bild im JPG-, PNG- oder WebP-Format eignet sich am besten. Das Gesicht sollte scharf zu sehen sein. Ein Foto aus einer anderen Perspektive hilft bei besonderen Fellzeichnungen." },
-      { title: "Was bekomme ich nach dem Kauf?", body: "Du erhältst deinen personalisierten Online-Comic und ein PDF zum Herunterladen. Premium und das Geschenkpaket enthalten eine Widmung und separate Bilder zum Teilen. Druck und Versand sind nicht enthalten." },
+      { title: "Was bekomme ich nach dem Kauf?", body: "Du erhältst deinen personalisierten Online-Comic und ein PDF zum Herunterladen. Premium enthält eine Widmung und separate Bilder zum Teilen. Druck und Versand sind nicht enthalten." },
       { title: "Muss ich auf der Seite bleiben?", body: "Nach bestätigter Zahlung erstellen wir deinen Comic. Du kannst die Seite schließen und später über den sicheren E-Mail-Link den Stand prüfen und das fertige PDF herunterladen." },
       { title: "Kann ich den Comic verschenken?", body: "Ja. Bestelle mit deiner eigenen E-Mail-Adresse und verschenke das fertige PDF. Achte darauf, dass du die Fotos verwenden darfst. Mit Premium kannst du eine persönliche Widmung hinzufügen." },
       { title: "Wer sieht meine hochgeladenen Fotos?", body: "Wir speichern deine Fotos privat und verwenden sie zur Erstellung deines Comics. Du entscheidest selbst, ob du eine freigegebene Illustration über eine öffentliche Seite teilen möchtest. Die Originalfotos bleiben privat." },
@@ -163,13 +158,11 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     ],
     exampleArt: "Exemples d’illustrations",
     example: "Exemple", galleryTitle: "Quelle histoire lui ressemble ?",
-    galleryIntro: "Imaginez votre compagnon en héros du quartier, en détective de Noël ou en petit filou.", choose: "Choisir cette aventure",
+    galleryIntro: "Imaginez votre compagnon en héros du quartier ou en petit filou qui mène une double vie.", choose: "Choisir cette aventure",
     themes: {
-      christmas: { title: "Une aventure de Noël", sample: "L’Étoile de Noël disparue", body: "Des toits enneigés, des cadeaux introuvables et un détective à quatre pattes.", alt: "Exemple de BD où un animal part à l’aventure dans un décor de Noël enneigé" },
       superhero: { title: "Mon animal a des super-pouvoirs", sample: "Capitaine Corgi à la rescousse", body: "Avec une cape et beaucoup de courage, votre compagnon vient en aide à tout le quartier.", alt: "Illustration colorée d’un animal en super-héros" },
       "secret-life": { title: "La vie secrète de mon animal", sample: "Le Casse des croquettes", body: "Que fait votre petit filou quand la maison est vide ? L’enquête commence.", alt: "Exemple d’illustration d’un animal en mission secrète dans une maison" },
     },
-    seasonal: { title: "Un cadeau de Noël qu’on ne trouvera sous aucun autre sapin", body: "Offrez à un amoureux des animaux une histoire dont son compagnon est la vedette. Partez d’une photo que vous avez le droit d’utiliser et glissez une petite manie dans le récit.", cta: "Créer une BD de Noël" },
     processTitle: "De votre galerie photos à la BD",
     steps: [
       { title: "Ajoutez ses photos", body: "Choisissez une à trois images nettes. Un portrait de près permet de bien voir le museau et les marques du pelage." },
@@ -191,7 +184,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     faqTitle: "Vos questions, nos réponses", faq: [
       { title: "Est-ce que je reconnaîtrai vraiment mon animal ?", body: "Ses photos guident les illustrations, notamment pour la couleur du pelage, les oreilles et les marques distinctives. La création est assistée par IA. La couverture gratuite vous permet de juger du résultat avant l’achat." },
       { title: "Quelles photos dois-je choisir ?", body: "Privilégiez une photo JPG, PNG ou WebP bien éclairée, avec un visage net. Un deuxième angle peut aider à reproduire les taches particulières du pelage." },
-      { title: "Que vais-je recevoir ?", body: "Votre commande comprend la BD personnalisée en ligne et un PDF à télécharger. Premium et le coffret ajoutent une dédicace et des images à partager. Aucune impression ni livraison postale n’est prévue." },
+      { title: "Que vais-je recevoir ?", body: "Votre commande comprend la BD personnalisée en ligne et un PDF à télécharger. Avec Premium, vous recevez aussi une dédicace et des images à partager. Aucune impression ni livraison postale n’est prévue." },
       { title: "Dois-je garder la page ouverte ?", body: "La création démarre après confirmation du paiement. Vous pouvez fermer la page. Le lien sécurisé reçu par e-mail vous permet de suivre la commande et de télécharger le PDF une fois prêt." },
       { title: "Puis-je offrir une BD ?", body: "Oui, commandez avec votre adresse e-mail puis offrez le PDF. Assurez-vous de pouvoir utiliser les photos de départ. Avec Premium, ajoutez une dédicace en quelques mots." },
       { title: "Qui peut voir mes photos ?", body: "Les photos sont conservées dans un espace privé pour créer votre BD. Une page publique n’est créée que si vous décidez de partager l’illustration de votre choix. Les photos d’origine restent privées." },
@@ -213,13 +206,11 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     ],
     exampleArt: "Exemplos de ilustração",
     example: "Exemplo", galleryTitle: "Qual aventura tem a cara do seu pet?",
-    galleryIntro: "Da missão secreta na sala até a aventura de Natal, cada história tem espaço para as manias dele.", choose: "Escolher essa história",
+    galleryIntro: "Herói da vizinhança ou mestre das missões secretas em casa? Escolha a história que combina com as manias do seu pet.", choose: "Escolher essa história",
     themes: {
-      christmas: { title: "Aventura de Natal", sample: "A Estrela de Natal Sumiu", body: "Telhados nevados, presentes sumidos e um detetive de quatro patas atrás de pistas.", alt: "Exemplo de quadrinho com um pet em uma aventura de Natal na neve" },
       superhero: { title: "Meu Pet é um Super-Herói", sample: "Capitão Corgi Salva o Dia", body: "Com uma capa e coragem de sobra, seu pet salva o dia na vizinhança.", alt: "Ilustração colorida em quadrinhos de um pet super-herói" },
       "secret-life": { title: "A Vida Secreta do Meu Pet", sample: "O Grande Roubo dos Petiscos", body: "Será que a casa fica mesmo em silêncio quando você sai? Seu pet tem outros planos.", alt: "Exemplo de ilustração de um pet em missão secreta dentro de casa" },
     },
-    seasonal: { title: "Um presente de Natal com o jeitinho dele", body: "Surpreenda quem ama pet com uma aventura estrelada pelo companheiro de quatro patas. Escolha uma foto que você possa usar e conte aquela mania que faz todo mundo rir.", cta: "Criar um gibi de Natal" },
     processTitle: "Da galeria do celular para o gibi",
     steps: [
       { title: "Envie as fotos do seu pet", body: "Separe de uma a três fotos nítidas. Um retrato de perto ajuda a mostrar as manchinhas, o focinho e o olhar." },
@@ -241,7 +232,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     faqTitle: "Perguntas frequentes", faq: [
       { title: "Meu pet vai ficar parecido com o desenho?", body: "As fotos servem de referência para a cor do pelo, o formato das orelhas e as marcas. As ilustrações estilizadas são feitas com auxílio de IA. Você pode conferir a capa grátis antes de comprar." },
       { title: "Quais fotos posso enviar?", body: "Use uma foto JPG, PNG ou WebP, em boa luz e com o rosto do seu cachorro ou gato em foco. Uma segunda foto de outro ângulo ajuda a mostrar as marquinhas dele." },
-      { title: "O que vou receber?", body: "Seu pedido inclui um gibi digital e o PDF para baixar. O Premium e o Pacote Presente incluem dedicatória e imagens extras para compartilhar. Impressão e entrega física não estão incluídas." },
+      { title: "O que vou receber?", body: "Seu pedido inclui um gibi digital e o PDF para baixar. O Premium inclui dedicatória e imagens extras para compartilhar. Impressão e entrega física não estão incluídas." },
       { title: "Preciso ficar com a página aberta?", body: "Depois que o pagamento for confirmado, a gente prepara as ilustrações e monta as páginas. Você pode sair e voltar pelo link seguro que chega por e-mail. Quando ficar pronto, é só baixar o PDF." },
       { title: "Posso fazer um gibi de presente?", body: "Sim. Use seu e-mail na compra e mande o PDF pronto para a pessoa. Confira se você tem permissão para usar as fotos. Com o Premium, dá para incluir uma dedicatória." },
       { title: "Quem pode ver as fotos que eu enviar?", body: "As fotos ficam em um espaço privado e servem para criar seu gibi. Uma página pública só é criada se você decidir compartilhar um desenho. As fotos originais continuam privadas." },
@@ -265,11 +256,9 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     example: "Ejemplo", galleryTitle: "¿Qué aventura le queda mejor?",
     galleryIntro: "Elige una historia con espacio para sus gustos, sus talentos y esa travesura que siempre vuelves a contar.", choose: "Elegir esta historia",
     themes: {
-      christmas: { title: "Aventura de Navidad", sample: "La Estrella de Navidad Perdida", body: "Tejados nevados, regalos extraviados y un detective peludo buscando pistas.", alt: "Cómic de ejemplo con una mascota en un paisaje navideño nevado" },
       superhero: { title: "Mi Mascota es un Superhéroe", sample: "Capitán Corgi al Rescate", body: "Una capa y mucho valor para salvar a los amigos de la colonia.", alt: "Ilustración colorida de una mascota con una capa de superhéroe" },
       "secret-life": { title: "La Vida Secreta de Mi Mascota", sample: "El Gran Robo de las Croquetas", body: "Descubre qué planea tu pequeño travieso cuando se queda solo en casa.", alt: "Ilustración de ejemplo de una mascota en una misión secreta en casa" },
     },
-    seasonal: { title: "Un regalo de Navidad con su nombre y sus travesuras", body: "Sorprende a alguien que adora a su mascota. Solo necesitas una foto que tengas permiso de usar y un detalle muy suyo para empezar su aventura navideña.", cta: "Crear un cómic de Navidad" },
     processTitle: "De tus fotos a su propio cómic",
     steps: [
       { title: "Sube sus fotos", body: "Elige de una a tres fotos claras. Un retrato de cerca ayuda a ver sus ojos, sus orejas y las marcas de su pelaje." },
@@ -291,7 +280,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     faqTitle: "Preguntas frecuentes", faq: [
       { title: "¿Voy a reconocer a mi mascota en el cómic?", body: "Las fotos guían el color del pelo, la forma de las orejas y las marcas distintivas. Los dibujos tienen un estilo propio y se crean con ayuda de IA. Puedes revisar la portada gratis antes de decidirte." },
       { title: "¿Qué fotos funcionan mejor?", body: "Sube una foto JPG, PNG o WebP bien iluminada, con la cara de tu perro o gato en foco. Un segundo ángulo ayuda si tiene manchas o marcas particulares." },
-      { title: "¿Qué incluye mi compra?", body: "Recibes un cómic digital y un PDF para descargar. Premium y el Paquete de Regalo incluyen dedicatoria e imágenes extra para compartir. La impresión y el envío físico no están incluidos." },
+      { title: "¿Qué incluye mi compra?", body: "Recibes un cómic digital y un PDF para descargar. Premium incluye dedicatoria e imágenes extra para compartir. La impresión y el envío físico no están incluidos." },
       { title: "¿Tengo que esperar en la página?", body: "Empezamos a ilustrar y armar las páginas cuando se confirma el pago. Puedes cerrar la pestaña. Con el enlace seguro que llega por correo puedes revisar el avance y descargar el PDF cuando esté listo." },
       { title: "¿Puedo hacerlo para regalar?", body: "Claro. Haz el pedido con tu correo y regala el PDF terminado. Recuerda usar fotos para las que tengas permiso. Premium te deja agregar unas palabras con una dedicatoria." },
       { title: "¿Quién puede ver mis fotos?", body: "Guardamos tus fotos en un espacio privado y las usamos para hacer tu cómic. La página pública solo se crea si decides compartir una ilustración. Las fotos originales se quedan privadas." },

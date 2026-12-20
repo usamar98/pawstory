@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Camera, CircleCheck, CloudUpload, LockKeyhole, PawPrint, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { formatPrice, isId, isTierListed, plans, styles, themes, tiers, traits, type Locale, type PetInput, type ProjectInput, type Style, type Theme, type Tier } from "@/lib/core";
+import { formatPrice, isId, isTierListed, plans, styles, themes, tiers, traits, type ActiveTheme, type Locale, type PetInput, type ProjectInput, type Style, type Theme, type Tier } from "@/lib/core";
 import { errorText, phrase, styleName, themeName, traitName, type PhraseKey } from "@/lib/messages";
 import { browserAttribution, rememberAttribution, track } from "@/lib/client/analytics";
 import { compressPhoto, photoTypes } from "@/lib/client/photos";
@@ -38,7 +38,7 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
   const [step, setStep] = useState(0);
   const [pets, setPets] = useState<PetDraft[]>([emptyPet()]);
   const [permission, setPermission] = useState(false);
-  const [theme, setTheme] = useState<Theme>("christmas");
+  const [theme, setTheme] = useState<ActiveTheme>(themes[0]);
   const [style, setStyle] = useState<Style>("classic");
   const [tier, setTier] = useState<Tier>("premium");
   const [project, setProject] = useState<string>();
@@ -367,7 +367,7 @@ function ArtOption({ choice, label, note, name, selected, onSelect }: {
 }) {
   return <label className="studio-option art">
     <input type="radio" name={name} value={choice} checked={selected} onChange={onSelect}/>
-    <span className="studio-option-art"><Image src={`/art/${choice}.webp`} alt="" fill sizes="(max-width: 600px) 46vw, 320px"/></span>
+    <span className="studio-option-art"><Image src={`/art/${choice}.webp`} alt="" fill sizes={name === "adventure" ? "(max-width: 1024px) 48vw, 485px" : "(max-width: 600px) 46vw, 320px"}/></span>
     <span className="studio-option-label">{label}<span className="studio-option-note">{note}</span></span>
   </label>;
 }

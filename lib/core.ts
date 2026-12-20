@@ -21,8 +21,11 @@ export function preferredLocale(language: string): Locale | undefined {
 export const brandName = process.env.NEXT_PUBLIC_BRAND_NAME?.trim() || "PawStory";
 export const siteUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://pawstory.example").replace(/\/+$/, "");
 
-export const themes = ["christmas", "superhero", "secret-life"] as const;
-export type Theme = (typeof themes)[number];
+export const themes = ["superhero", "secret-life"] as const;
+export type ActiveTheme = (typeof themes)[number];
+// Existing orders and queued jobs can still reference a retired adventure.
+export const storedThemes = [...themes, "christmas"] as const;
+export type Theme = (typeof storedThemes)[number];
 export const styles = ["classic", "cinematic", "watercolor"] as const;
 export type Style = (typeof styles)[number];
 export const traits = ["brave", "lazy", "playful", "mischievous", "curious", "loyal", "adventurous", "dramatic", "sleepy", "foodie"] as const;
@@ -78,5 +81,5 @@ export function formatPrice(locale: Locale, tier: Tier) {
 }
 
 export function isTierListed(tier: Tier) {
-  return tier !== "ultimate" || process.env.NEXT_PUBLIC_ENABLE_ULTIMATE === "true";
+  return plans[tier].stories <= themes.length && (tier !== "ultimate" || process.env.NEXT_PUBLIC_ENABLE_ULTIMATE === "true");
 }

@@ -15,7 +15,7 @@ test("only the signed-in admin who owns a preview can start and open a test with
   const orderId = randomUUID();
   const owner = randomToken();
   const env = {
-    ADMIN_EMAILS: credential.email, NEXT_PUBLIC_SUPABASE_URL: "https://db.invalid",
+    ADMIN_EMAILS: credential.email, NEXT_PUBLIC_SUPABASE_URL: "https://db.invalid", NEXT_PUBLIC_ENABLE_ULTIMATE: "true",
     SUPABASE_SERVICE_ROLE_KEY: "test", SESSION_SECRET: "s".repeat(44), ENABLE_CHECKOUT: "false",
     OPENAI_API_KEY: "fixture", FAL_KEY: "fixture", FAL_IMAGE_MODEL: "fixture", CRON_SECRET: "fixture",
   };
@@ -32,7 +32,7 @@ test("only the signed-in admin who owns a preview can start and open a test with
   const orderCalls: Record<string, unknown>[] = [];
   const project = {
     id: projectId, session_hash: tokenHash(owner), locale: "en",
-    input: { locale: "en", theme: "christmas", style: "classic", pets: [{ name: "Jolly", species: "dog", traits: [], photoCount: 1 }] },
+    input: { locale: "en", theme: "superhero", style: "classic", pets: [{ name: "Jolly", species: "dog", traits: [], photoCount: 1 }] },
   };
   t.mock.method(globalThis, "fetch", async (input: URL | RequestInfo, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input);
@@ -45,7 +45,7 @@ test("only the signed-in admin who owns a preview can start and open a test with
         return Response.json(!filter.has("session_hash") || filter.get("session_hash") === `eq.${project.session_hash}` ? [project] : []);
       case "/rest/v1/previews": return Response.json([{ status: "completed", title: "Jolly" }]);
       case "/rest/v1/app_settings": return Response.json({ generation_paused: false, disabled_tiers: [] });
-      case "/rest/v1/story_templates": return Response.json([{ id: "christmas" }]);
+      case "/rest/v1/story_templates": return Response.json([{ id: "superhero" }]);
       case "/rest/v1/orders":
         if (filter.has("project_id")) {
           assert.equal(filter.get("email"), `eq.${credential.email}`);
@@ -80,10 +80,17 @@ test("only the signed-in admin who owns a preview can start and open a test with
   jar.set("pawstory_session", randomToken());
   assert.equal((await start()).status, 404);
   jar.set("pawstory_session", owner);
+  project.input.theme = "christmas";
+  const retired = await preview();
+  assert.equal(retired.title, "Jolly");
+  assert.deepEqual(retired.available, { basic: false, premium: false, ultimate: false });
+  assert.equal((await start()).status, 404);
+  project.input.theme = "superhero";
+  assert.equal((await start({ tier: "ultimate" })).status, 503);
   assert.equal(orderCalls.length, 0);
   const admin = await preview();
   assert.equal(admin.adminTest, true);
-  assert.equal(admin.available.premium, true);
+  assert.deepEqual(admin.available, { basic: true, premium: true, ultimate: false });
   assert.deepEqual(await (await start()).json(), { url: `/en/orders/${orderId}` });
   assert.equal(orderCalls.length, 1);
   assert.equal(orderCalls[0].p_admin_email, credential.email);

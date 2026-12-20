@@ -1,7 +1,7 @@
 import "server-only";
 import sharp from "sharp";
 import { z } from "zod";
-import { locales, styles, themes, tiers, traits } from "@/lib/core";
+import { locales, storedThemes, styles, themes, tiers, traits } from "@/lib/core";
 import { RequestError } from "./security";
 
 const text = (length: number) => z.string().trim().max(length).optional();
@@ -19,6 +19,7 @@ export const projectSchema = z.object({
   pets: z.array(petSchema).min(1).max(2).refine((pets) => pets.reduce((count, pet) => count + pet.photoCount, 0) <= 3),
   dedication: text(200),
 });
+export const storedProjectSchema = projectSchema.extend({ theme: z.enum(storedThemes) });
 export const checkoutSchema = z.object({
   projectId: z.uuid(), tier: z.enum(tiers), email: z.email().max(254).transform((email) => email.toLowerCase()),
   consent: z.literal(true), dedication: text(200),

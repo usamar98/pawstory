@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowDown, ArrowRight, ArrowUpRight, Check, Gift, LockKeyhole, Mail, PawPrint, Plus, ShieldCheck } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, Check, LockKeyhole, Mail, PawPrint, Plus, ShieldCheck } from "lucide-react";
 import { Hardcover } from "@/components/book";
 import { SampleBook } from "@/components/marketing/sample-book";
-import { formatPrice, isLocale, isTierListed, plans, type Locale, type Style, type Theme, type Tier } from "../../lib/core";
+import { formatPrice, isLocale, isTierListed, plans, themes, type Locale, type Style, type Tier } from "../../lib/core";
 import { salesAvailability } from "../../lib/server/config";
 import { homeCopy } from "../../lib/marketing/home-copy";
 import { landingCopy, landingIntents, landingPath } from "../../lib/marketing/landings";
@@ -14,11 +14,10 @@ import { Compare } from "../../components/marketing/compare";
 import { ProductStructuredData } from "../../components/marketing/product-structured-data";
 import { StructuredData } from "../../components/marketing/structured-data";
 
-const themeOrder: Theme[] = ["christmas", "superhero", "secret-life"];
 const styleOrder: Style[] = ["classic", "cinematic", "watercolor"];
 const tierOrder: Tier[] = ["basic", "premium", "ultimate"];
 const heroImage = "/art/pet-comic-hero.webp";
-const stripArt = ["christmas", "cinematic", "watercolor", "superhero", "secret-life", "classic"];
+const stripArt = ["comic-pet", "cinematic", "watercolor", "superhero", "secret-life", "classic"];
 const stepImages = ["/art/real-pet.webp", "/art/comic-pet.webp", "/art/hero-book.webp"];
 const trustIcons = [LockKeyhole, ShieldCheck, Mail];
 
@@ -94,15 +93,15 @@ export default async function HomePage({ params }: PageProps) {
             <h2 id="ps-gallery-title" className="ps-display">{copy.galleryTitle}</h2>
             <p>{copy.galleryIntro}</p>
           </header>
-          <div className="ps-three-col ps-theme-grid">
-            {themeOrder.map((theme) => {
+          <div className="ps-theme-grid">
+            {themes.map((theme) => {
               const story = copy.themes[theme];
               return (
                 <article className="ps-theme-card" key={theme}>
                   <Link href={`${createUrl}?theme=${theme}`}>
                     <div className={`ps-theme-image ps-theme-${theme}`}>
                       <Hardcover>
-                        <Image src={`/art/${theme}.webp`} alt={story.alt} fill sizes="(max-width: 599px) 60vw, (max-width: 1150px) 20vw, 235px" />
+                        <Image src={`/art/${theme}.webp`} alt={story.alt} fill sizes="(max-width: 599px) 60vw, (max-width: 940px) 28vw, 260px" />
                         <span className="ps-book-title">{story.sample}</span>
                       </Hardcover>
                     </div>
@@ -116,21 +115,6 @@ export default async function HomePage({ params }: PageProps) {
                 </article>
               );
             })}
-          </div>
-        </div>
-      </section>
-
-      <section className="ps-season-wrap ps-shell" aria-labelledby="ps-season-title">
-        <div className="ps-season">
-          <figure className="ps-season-image">
-            <Image src="/art/christmas.webp" alt={copy.themes.christmas.alt} fill sizes="(max-width: 759px) 92vw, 660px" />
-            <figcaption className="ps-example-label">{copy.example}</figcaption>
-          </figure>
-          <div className="ps-season-content">
-            <Gift size={27} aria-hidden="true" />
-            <h2 id="ps-season-title" className="ps-display">{copy.seasonal.title}</h2>
-            <p>{copy.seasonal.body}</p>
-            <Link className="ps-button ps-button-light" href={`${createUrl}?theme=christmas`}>{copy.seasonal.cta}<ArrowRight size={19} aria-hidden="true" /></Link>
           </div>
         </div>
       </section>

@@ -163,7 +163,7 @@ a { color: inherit; }
   min-height: 44px; border: 1px solid #cdb6a0; padding: 7px 12px; border-radius: 999px; background: var(--paper); font-size: .88rem;
 }
 .studio-chip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-dark); border-color: var(--accent); font-weight: 700; }
-.studio-options { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; border: 0; padding: 0; margin: 0; }
+.studio-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; border: 0; padding: 0; margin: 0; }
 .studio-option {
   position: relative; display: block; padding: 0; border: 1px solid var(--line); background: var(--paper); border-radius: 13px; overflow: hidden;
 }

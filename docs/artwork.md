@@ -14,10 +14,6 @@ Use case: photorealistic-natural. A portrait of Milo, an adorable real copper-re
 
 Use case: illustration-story. Illustrated portrait of Milo, a copper-red Pembroke Welsh corgi with a slim centered white stripe running forehead to muzzle, white muzzle and chest, large upright ears and dark brown eyes, happy expression. Front pose on all four feet with paws visible, red superhero cape and subtle indigo mask with eyes showing. Thick navy line work, colored shapes and light vintage print grain, cinematic comic burst with butter yellow and coral, rich cobalt accents. Premium children's indie comic style, cheerful and plucky, no frightened expression. Vertical 4:5 crop with all of face and ears well inside center, no text or logos, no watermark.
 
-## christmas.webp
-
-Use case: illustration-story. Vertical 4:5 retail illustrated storybook cover art WITHOUT text, for an original premium holiday pet comic. A ginger tabby cat with fluffy cream bib sitting with a glowing paper star in snowy evergreen woods, a tiny red scarf, holly-red berries below and a warmly lit tiny cabin in the distance, night-blue and deep forest-green shadows framing a golden glow. Curated hand-drawn shapes, grainy colored pencil and printed gouache texture. Beautiful premium independent children's publishing. Hero and star in central safe area for cropping. No letters, no title, no border, no watermark.
-
 ## superhero.webp
 
 Use case: illustration-story. Vertical 4:5 premium original pet comic cover art, no lettering. A plucky copper Pembroke Welsh corgi with white face stripe and tall ears, tiny red cape against a dark navy silhouette of neighborhood rooftops, standing on a rooftop parapet at sunset. Exciting original American four-color comic linework and expressive radial halftone, apricot yellow sky and deep coral, saturation balanced with ink. Beautiful graphic shapes and strong central composition. No words, no brands, no watermark.

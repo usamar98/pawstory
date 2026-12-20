@@ -1,4 +1,5 @@
 import "server-only";
+import { themes } from "@/lib/core";
 import { db } from "./db";
 import { isId, session } from "./security";
 
@@ -13,5 +14,6 @@ export async function getOwnedPreview(id: string) {
   const { data: preview, error: previewError } = await db().from("previews").select("status,title,intro,cover_path")
     .eq("project_id", id).maybeSingle();
   if (previewError) throw previewError;
-  return preview ? { ...preview, project } : null;
+  const canOrder = themes.includes(project.input.theme) && !project.photos_deleted_at && !project.photos_deletion_requested_at;
+  return preview ? { ...preview, project, canOrder } : null;
 }

@@ -4,7 +4,7 @@ import sharp from "sharp";
 import Stripe from "stripe";
 import { POST as preview } from "../app/api/preview/route";
 import { GET as order } from "../app/api/orders/[id]/route";
-import { normalizePhoto, projectSchema } from "../lib/server/input";
+import { normalizePhoto, projectSchema, storedProjectSchema } from "../lib/server/input";
 import { stripeEvent } from "../lib/server/stripe";
 
 test("preserves uploaded pet orientation and strips photo metadata during server re-encoding", async () => {
@@ -24,7 +24,18 @@ test("rejects misleading MIME types, undersized references, and more than three 
   await assert.rejects(normalizePhoto(text), { message: "photoInvalid" });
   await assert.rejects(normalizePhoto(new File([new Uint8Array(tiny)], "tiny.png", { type: "image/png" })), { message: "photoInvalid" });
   const pet = { name: "Lúa", species: "cat", traits: ["curious"], photoCount: 2 };
-  assert.equal(projectSchema.safeParse({ locale: "es", theme: "christmas", style: "watercolor", pets: [pet, pet] }).success, false);
+  assert.equal(projectSchema.safeParse({ locale: "es", theme: "superhero", style: "watercolor", pets: [pet, pet] }).success, false);
+});
+
+test("only new adventures are accepted for previews, while existing jobs retain their original theme", () => {
+  const project = { locale: "en", style: "classic", pets: [{ name: "Milo", species: "dog", traits: [], photoCount: 1 }] };
+  for (const theme of ["superhero", "secret-life"]) {
+    assert.equal(projectSchema.safeParse({ ...project, theme }).success, true);
+  }
+  const retired = { ...project, theme: "christmas" };
+  assert.equal(projectSchema.safeParse(retired).success, false);
+  assert.deepEqual(storedProjectSchema.parse(retired), retired);
+  assert.equal(storedProjectSchema.safeParse({ ...project, theme: "unknown" }).success, false);
 });
 
 test("validates Stripe's raw webhook signature and rejects mutation and replay outside the timestamp window", () => {

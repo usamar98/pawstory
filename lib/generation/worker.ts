@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { type ProjectInput, themes } from "../core";
+import { type ProjectInput, storedThemes } from "../core";
 import { db, putPrivate, readPrivate, signPrivate } from "../server/db";
-import { projectSchema } from "../server/input";
+import { storedProjectSchema } from "../server/input";
 import { coverLayout, normalizeArtwork, panelLayout, renderArtwork, renderPdf, renderShare } from "./compose";
 import { type ArtQuality, GenerationError, imageEstimateCents, llmEstimateCents, openAiUsageCents } from "./config";
 import { imageProvider, referenceLinkSeconds } from "./images";
@@ -49,7 +49,7 @@ const jpeg = "image/jpeg";
 const panelKey = (page: number) => `page-${page}`;
 
 const itemSchema = z.object({
-  theme: z.enum(themes),
+  theme: z.enum(storedThemes),
   pages: z.number().int().min(1).max(12),
   quality: z.enum(["premium", "standard"]),
   order_id: z.string().uuid(),
@@ -118,7 +118,7 @@ async function loadProject(id: string): Promise<ProjectInput> {
     .eq("id", id).is("deletion_requested_at", null).is("deleted_at", null).maybeSingle();
   if (error) throw new GenerationError("generation_state_unavailable", true);
   if (!data) throw new GenerationError("project_unavailable", false);
-  return projectSchema.parse(data.input);
+  return storedProjectSchema.parse(data.input);
 }
 
 async function loadReferences(id: string, project: ProjectInput, all: boolean) {

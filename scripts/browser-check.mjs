@@ -71,6 +71,9 @@ try {
     assert.equal(await page.getByRole("heading", { level: 1 }).count(), 1);
     assert.match(await page.locator('link[rel="canonical"]').getAttribute("href") ?? "", new RegExp(`/${locale}$`));
     assert.equal(await page.locator('link[rel="alternate"][hreflang]').count(), 6);
+    assert.doesNotMatch(await page.locator("main").innerHTML(), /christmas|weihnacht|no[eë]l|\bnatal\b|navid/i);
+    assert.deepEqual(await page.locator(".ps-theme-grid a").evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
+      [`/${locale}/create?theme=superhero`, `/${locale}/create?theme=secret-life`]);
     await checkFit(page);
   }
   await page.goto(`${origin}/en`);
@@ -122,7 +125,7 @@ try {
   await phone.getByRole("dialog").getByText(/tiny squeak/).waitFor();
   await phone.getByRole("button", { name: "Close book" }).click();
 
-  const wizard = await phone.goto(`${origin}/en/create?theme=superhero&style=watercolor`);
+  const wizard = await phone.goto(`${origin}/en/create?theme=christmas&style=watercolor`);
   assert.equal(wizard?.ok(), true);
   assert.match(await phone.locator('meta[name="robots"]').getAttribute("content") ?? "", /noindex/);
   await phone.getByRole("heading", { name: "Start with a photo" }).waitFor();
@@ -139,7 +142,12 @@ try {
   await phone.getByRole("button", { name: "Playful" }).click();
   await phone.getByRole("button", { name: "Continue" }).click();
   assert.equal(await phone.getByRole("radio", { name: /my pet is a superhero/i }).isChecked(), true);
+  assert.equal(await phone.getByRole("radio").count(), 2);
+  await phone.getByRole("radio", { name: /the secret life of my pet/i }).check();
+  await checkFit(phone);
+  await phone.screenshot({ path: path.join(output, "pawstory-adventures.png") });
   await phone.getByRole("button", { name: "Continue" }).click();
+  assert.equal(await phone.getByRole("radio").count(), 3);
   assert.equal(await phone.getByRole("radio", { name: /watercolor storybook/i }).isChecked(), true);
   assert.equal(await phone.getByRole("button", { name: "Create my free preview" }).isDisabled(), true);
   await checkFit(phone);
