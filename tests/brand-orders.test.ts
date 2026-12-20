@@ -23,7 +23,7 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     CRON_SECRET: "fixture", ENABLE_CHECKOUT: "true", ENABLE_PREVIEWS: "true", STRIPE_SECRET_KEY: "sk_test_fixture",
     STRIPE_WEBHOOK_SECRET: "fixture", NEXT_PUBLIC_ENABLE_ULTIMATE: "false", STRIPE_AUTOMATIC_TAX: "false",
     EMAIL_FROM: "Old name <verified@example.invalid>", SUPPORT_EMAIL: "help@example.invalid",
-    RESEND_API_KEY: "fixture", MERCHANT_NAME: "fixture", MERCHANT_ADDRESS: "fixture",
+    RESEND_API_KEY: "fixture", MERCHANT_NAME: "", MERCHANT_ADDRESS: "",
   };
   for (const [key, value] of Object.entries(config)) {
     const old = process.env[key];
@@ -138,6 +138,13 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     projectId, email, tier: checkoutTier, consent: true, ...extra,
   }));
 
+  // Seller disclosures are optional for Checkout. Customer support remains required.
+  delete process.env.MERCHANT_NAME;
+  delete process.env.MERCHANT_ADDRESS;
+  delete process.env.SUPPORT_EMAIL;
+  assert.deepEqual(salesAvailability("en"), { basic: false, premium: false, ultimate: false });
+  assert.equal((await purchase(siteUrl)).status, 503);
+  process.env.SUPPORT_EMAIL = config.SUPPORT_EMAIL;
   assert.deepEqual(salesAvailability("en"), { basic: true, premium: true, ultimate: false });
   assert.equal((await purchase(siteUrl, { tier: "ultimate" })).status, 503);
   for (const field of ["amount", "currency", "locale", "price", "price_data", "unit_amount"]) {

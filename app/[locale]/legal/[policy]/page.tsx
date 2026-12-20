@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, ChevronRight } from "lucide-react";
 import { brandName, isLocale } from "../../../../lib/core";
+import { phrase } from "../../../../lib/messages";
 import { CookiePreferences } from "../../../../components/marketing/cookie-preferences";
 import { StructuredData } from "../../../../components/marketing/structured-data";
 import { homeCopy } from "../../../../lib/marketing/home-copy";
@@ -50,6 +51,7 @@ export default async function LegalDocumentPage({ params }: PageProps) {
   const merchant = process.env.MERCHANT_NAME?.trim();
   const address = process.env.MERCHANT_ADDRESS?.trim();
   const support = process.env.SUPPORT_EMAIL?.trim();
+  const contactHeading = merchant || address ? copy.merchant : phrase(locale, "contact");
 
   return (
     <main id="main-content" className="ps-home ps-legal">
@@ -67,12 +69,12 @@ export default async function LegalDocumentPage({ params }: PageProps) {
           {document.sections.map(([title, body]) => <section key={title}><h2>{title}</h2><p>{body}</p></section>)}
           {page === "privacy" && <section><h2>{copy.processors}</h2><ul className="ps-providers">{providers.map(([name, url]) => <li key={name}><a href={url}>{name}</a></li>)}</ul></section>}
           <section>
-            <h2>{copy.merchant}</h2>
-            {(merchant || support) && <address>{merchant && <strong>{merchant}</strong>}{address && <span>{address}</span>}{support && <a href={`mailto:${support}`}>{support}</a>}</address>}
+            <h2>{contactHeading}</h2>
+            {(merchant || address || support) && <address>{merchant && <strong>{merchant}</strong>}{address && <span>{address}</span>}{support && <a href={`mailto:${support}`}>{support}</a>}</address>}
             {!support && <p>{copy.soon}</p>}
           </section>
         </article>
-        <nav className="ps-legal-nav" aria-label={copy.merchant}>
+        <nav className="ps-legal-nav" aria-label={contactHeading}>
           {legalPages.filter((target) => target !== page).map((target) => <Link key={target} href={`/${locale}/legal/${target}`}>{copy[target].title}</Link>)}
         </nav>
       </div>

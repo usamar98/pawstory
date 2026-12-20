@@ -54,7 +54,7 @@ Set `PAWSTORY_BROWSER_PATH` if an installed Chrome is needed. Run `node scripts/
 
 ### Existing pricing blocker
 
-Both Basic and Premium displayed “Currently unavailable” on all five live storefronts before the rebrand. Inspect `salesAvailability` and `previewEnabled` in `lib/server/config.ts` and compare the production flags, active URL, Supabase, session and generation configuration, Stripe secret key, webhook secret, Resend key, sender, support and merchant details. Review founder pauses and disabled tiers for order admission. The page alone cannot identify a missing setting. The storefront shows an order availability notice when both plans are offline. It links to examples and offers a free cover only if preview generation is configured. The server sends the corresponding amount and currency from `lib/core.ts` directly to Checkout.
+Both Basic and Premium displayed “Currently unavailable” on all five live storefronts before the rebrand. Inspect `salesAvailability` and `previewEnabled` in `lib/server/config.ts` and compare the production flags, active URL, Supabase, session and generation configuration, Stripe secret key, webhook secret, Resend key, sender and support email. Public seller details are separate from these checkout requirements. Review founder pauses and disabled tiers for order admission. The page alone cannot identify a missing setting. The storefront shows an order availability notice when both plans are offline. It links to examples and offers a free cover only if preview generation is configured. The server sends the corresponding amount and currency from `lib/core.ts` directly to Checkout.
 
 ### Intentional compatibility names
 
