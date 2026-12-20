@@ -7,7 +7,7 @@ import { StructuredData } from "@/components/marketing/structured-data";
 import { VideoMaker } from "@/components/studio/video-maker";
 import { brandName, isLocale, languageTags } from "@/lib/core";
 import { phrase } from "@/lib/messages";
-import { breadcrumbSchema, marketingMetadata, publicUrl, publisherId } from "@/lib/marketing/seo";
+import { breadcrumbSchema, marketingMetadata, pageSchema, publicUrl, publisherId } from "@/lib/marketing/seo";
 import { moviePath, sampleDate, sampleMovie, samplePoster, videoCopy } from "@/lib/marketing/video-copy";
 import { editorText } from "@/lib/marketing/video-editor";
 
@@ -30,12 +30,15 @@ export default async function MoviePage({ params }: Props) {
   const url = publicUrl(moviePath(locale));
   const text = editorText(locale);
   return <main className="ps-home movie-page" id="main-content">
+    <StructuredData value={pageSchema({
+      locale, path: moviePath(locale), title: copy.title, description: copy.description, image: samplePoster, app: true,
+    })} />
     <StructuredData value={breadcrumbSchema(locale, phrase(locale, "video"), moviePath(locale))} />
     <StructuredData value={{
       "@context": "https://schema.org", "@type": "WebApplication", "@id": url + "#app",
       publisher: { "@id": publisherId },
       url, name: copy.title, description: copy.description, inLanguage: languageTags[locale],
-      applicationCategory: "MultimediaApplication", operatingSystem: "Web",
+      applicationCategory: "MultimediaApplication", operatingSystem: "Web", isAccessibleForFree: true,
       offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
       video: {
         "@type": "VideoObject", "@id": url + "#milo", publisher: { "@id": publisherId },

@@ -9,17 +9,17 @@ import { SampleVideo } from "@/components/marketing/sample-video";
 import { moviePath, videoCopy } from "@/lib/marketing/video-copy";
 import { phrase } from "@/lib/messages";
 import { formatPrice, isLocale, isTierListed, plans, themes, type Locale, type Style, type Tier } from "../../lib/core";
-import { salesAvailability } from "../../lib/server/config";
+import { previewEnabled, salesAvailability } from "../../lib/server/config";
 import { homeCopy } from "../../lib/marketing/home-copy";
 import { landingCopy, landingIntents, landingPath } from "../../lib/marketing/landings";
-import { marketingMetadata, organizationSchema, websiteSchema } from "../../lib/marketing/seo";
+import { marketingMetadata, organizationSchema, pageSchema, websiteSchema } from "../../lib/marketing/seo";
 import { Compare } from "../../components/marketing/compare";
 import { ProductStructuredData } from "../../components/marketing/product-structured-data";
 import { StructuredData } from "../../components/marketing/structured-data";
 
 const styleOrder: Style[] = ["classic", "cinematic", "watercolor"];
 const tierOrder: Tier[] = ["basic", "premium", "ultimate"];
-const heroImage = "/art/pet-comic-hero.webp";
+const heroImage = "/art/superhero.webp";
 const stripArt = ["birthday", "space-explorer", "superhero", "pirate-treasure", "the-day-i-found-you", "secret-life"];
 const stepImages = ["/art/real-pet.webp", "/art/comic-pet.webp", "/art/hero-book.webp"];
 const trustIcons = [LockKeyhole, ShieldCheck, Mail];
@@ -52,7 +52,10 @@ export default async function HomePage({ params }: PageProps) {
     <main id="main-content" className="ps-home ps-front">
       <StructuredData value={websiteSchema()} />
       <StructuredData value={organizationSchema()} />
-      <ProductStructuredData locale={locale} name={copy.title} description={copy.description} image={heroImage} />
+      <StructuredData value={pageSchema({
+        locale, path: `/${locale}`, title: copy.title, description: copy.description, image: heroImage,
+      })} />
+      <ProductStructuredData path={`/${locale}`} locale={locale} name={copy.title} description={copy.description} image={heroImage} />
       <div className="ps-opening">
         <section className="ps-hero-panel" aria-labelledby="ps-home-title">
           <div className="ps-hero ps-shell">
@@ -223,21 +226,22 @@ export default async function HomePage({ params }: PageProps) {
 function Pricing({ locale }: { locale: Locale }) {
   const copy = homeCopy[locale];
   const purchasable = salesAvailability(locale);
+  const acceptingOrders = Object.values(purchasable).some(Boolean);
   const hasBundle = isTierListed("ultimate");
 
   return (
     <section id="pricing" className="ps-pricing ps-shell ps-block" aria-labelledby="ps-pricing-title">
       <header className="ps-section-head">
         <h2 id="ps-pricing-title" className="ps-display">{copy.pricingTitle}</h2>
-        <p>{copy.pricingIntro}</p>
+        <p>{acceptingOrders ? copy.pricingIntro : copy.ordersPaused}</p>
       </header>
       <div className={`ps-price-grid${hasBundle ? " ps-price-grid-three" : ""}`}>
         {tierOrder.map((tier, index) => {
           if (!isTierListed(tier)) return null;
           const plan = plans[tier];
           return (
-            <article className={`ps-plan${tier === "premium" ? " ps-plan-featured" : ""}`} key={tier}>
-              {tier === "premium" && <p className="ps-plan-tag">{copy.planTag}</p>}
+            <article className={`ps-plan${tier === "premium" && purchasable[tier] ? " ps-plan-featured" : ""}`} key={tier}>
+              {tier === "premium" && purchasable[tier] && <p className="ps-plan-tag">{copy.planTag}</p>}
               <h3>{copy.planNames[index]}</h3>
               <p className="ps-plan-description">{copy.planDescriptions[index]}</p>
               <p className="ps-price"><strong>{formatPrice(locale, tier)}</strong><span>{copy.priceUnit}</span></p>
@@ -249,7 +253,12 @@ function Pricing({ locale }: { locale: Locale }) {
           );
         })}
       </div>
-      <p className="ps-tax-note">{copy.tax}</p>
+      {acceptingOrders ? <p className="ps-tax-note">{copy.tax}</p> : (
+        <div className="ps-actions ps-pricing-options">
+          {previewEnabled() && <Link className="ps-button" href={`/${locale}/create`}>{copy.available}<ArrowRight size={18} aria-hidden="true" /></Link>}
+          <a className="ps-button ps-button-outline" href="#examples">{copy.examples}</a>
+        </div>
+      )}
     </section>
   );
 }

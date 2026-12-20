@@ -114,6 +114,11 @@ try {
       adventures.map((theme) => `/${locale}/create?theme=${theme}`));
     assert.equal(await page.locator(".ps-theme-grid .book-jacket").count(), 6);
     assert.equal(await page.locator(`.ps-hero a[href="/${locale}/pet-video-maker"]`).count(), 1);
+    const comicAnswers = page.locator("#faq details");
+    await comicAnswers.nth(1).locator("summary").click();
+    const answer = comicAnswers.nth(1).locator("p");
+    assert.ok(await answer.isVisible());
+    assert.match(await answer.innerText(), /6.+12.+PDF/);
     await checkFit(page);
     await page.goto(`${origin}/${locale}/pet-video-maker`);
     assert.equal(await page.locator("html").getAttribute("lang"), lang);
@@ -137,6 +142,13 @@ try {
     assert.equal(await page.locator(".movie-music option").count(), 3);
     await checkFit(page);
   }
+  await page.goto(`${origin}/en/personalized-dog-comic`);
+  await page.locator(".site-language select").selectOption("de");
+  await page.waitForURL(`${origin}/de/personalisierter-hunde-comic`);
+  await page.locator(".ps-landing-question a").waitFor();
+  assert.equal(await page.locator(".ps-landing-question a").getAttribute("href"), "/de#pricing");
+  await page.locator(".site-language select").selectOption("en");
+  await page.waitForURL(`${origin}/en/personalized-dog-comic`);
   await page.goto(`${origin}/en`);
   await page.evaluate(() => document.fonts.ready);
   await page.locator(".ps-opening img").evaluateAll((images) => Promise.all(images.map((image) => image.decode())));

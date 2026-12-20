@@ -32,6 +32,7 @@ export function marketingMetadata({ locale, title, description, pathForLocale, i
   return {
     title: { absolute: fullTitle },
     description,
+    ...(process.env.VERCEL_ENV !== "preview" && { robots: { "max-image-preview": "large" as const } }),
     alternates: { canonical, languages: languageAlternates(pathForLocale) },
     openGraph: {
       type: "website",
@@ -72,10 +73,34 @@ export function websiteSchema() {
   };
 }
 
+export function pageSchema({ locale, path, title, description, image, contact, app }: {
+  locale: Locale;
+  path: string;
+  title: string;
+  description: string;
+  image?: string;
+  contact?: boolean;
+  app?: boolean;
+}) {
+  const url = publicUrl(path);
+  return {
+    "@context": "https://schema.org",
+    "@type": contact ? "ContactPage" : "WebPage",
+    "@id": url + "#webpage",
+    url, name: title, description,
+    inLanguage: languageTags[locale],
+    isPartOf: { "@id": publicUrl("/#website") },
+    publisher: { "@id": publisherId, "@type": "Organization", name: brandName },
+    ...(image && { primaryImageOfPage: { "@type": "ImageObject", contentUrl: publicUrl(image) } }),
+    ...(path !== "/" + locale && { breadcrumb: { "@id": url + "#breadcrumb" } }),
+    ...(app && { mainEntity: { "@id": url + "#app" }, video: { "@id": url + "#milo" } }),
+  };
+}
+
 export function breadcrumbSchema(locale: Locale, name: string, path: string) {
   return {
     "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
+    "@type": "BreadcrumbList", "@id": publicUrl(path) + "#breadcrumb",
     itemListElement: [
       { "@type": "ListItem", position: 1, name: brandName, item: publicUrl(`/${locale}`) },
       { "@type": "ListItem", position: 2, name, item: publicUrl(path) },

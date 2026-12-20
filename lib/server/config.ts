@@ -1,4 +1,5 @@
 import "server-only";
+import { apexOrigin, previousOrigin } from "@/lib/brand";
 import { isTierListed, marketPricing, siteUrl, tiers, type Locale, type Tier } from "@/lib/core";
 
 export const oneDay = 86_400;
@@ -27,7 +28,10 @@ export function hasDatabase() {
 }
 
 function hasProductionUrl() {
-  return setting("NEXT_PUBLIC_APP_URL").replace(/\/$/, "") === siteUrl;
+  // Existing deployments may still identify the same project by a verified alias.
+  // This is a readiness check only. Generated links always use the canonical site.
+  const configured = setting("NEXT_PUBLIC_APP_URL").replace(/\/$/, "");
+  return [siteUrl, previousOrigin, apexOrigin].includes(configured);
 }
 
 export function privateServicesReady() {

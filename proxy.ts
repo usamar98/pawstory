@@ -14,7 +14,7 @@ export function proxy(request: NextRequest) {
     return response;
   }
   const response = NextResponse.next();
-  // Do not index aliases while waiting for DNS, or any preview deployment.
+  // Only the production hostname can be indexed. Private routes have separate noindex headers.
   if (preview || request.nextUrl.origin !== siteUrl) response.headers.set("X-Robots-Tag", "noindex, nofollow");
   return response;
 }

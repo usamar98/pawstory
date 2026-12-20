@@ -1,0 +1,47 @@
+import { brandName, publicUrl } from "@/lib/brand";
+import { languageNames, locales, plans } from "@/lib/core";
+import { landingCopy, landingIntents, landingPath } from "@/lib/marketing/landings";
+import { moviePath, videoCopy } from "@/lib/marketing/video-copy";
+
+export const dynamic = "force-static";
+
+// A plain-text directory of public sources. Keep prices and availability on
+// the localized pages where they can be checked alongside the offer.
+export function GET() {
+  const lines = [
+    `# ${brandName}`,
+    "",
+    "> Personalized digital comics and AI videos made from dog or cat photos.",
+    "",
+    "## Comics",
+    "",
+    "The illustrated cover preview is free. Use one to three photos total, including at least one per pet.",
+    `Basic includes ${plans.basic.pages} illustrated pages for one pet. Premium includes ${plans.premium.pages} pages for up to two pets. Both include an online comic and a downloadable PDF.`,
+    "Check the local pricing section for current availability. Printed books and shipping are not offered.",
+    "",
+    ...landingIntents.map(intent => {
+      const label = landingCopy.en[intent].title;
+      const note = intent === "memorial" ? " (planned theme, unavailable for purchase)" : "";
+      return `- [${label}](${publicUrl(landingPath("en", intent))})${note}`;
+    }),
+    "",
+    "## AI pet videos",
+    "",
+    videoCopy.en.description,
+    "Daily limits apply. Longer videos can take multiple days. Resume in the same browser.",
+    "",
+    "## Languages and local pricing",
+    "",
+    ...locales.map(locale => {
+      const home = publicUrl("/" + locale);
+      return `- [${languageNames[locale]}](${home}) · [Comics](${home}#pricing) · [${videoCopy[locale].title}](${publicUrl(moviePath(locale))})`;
+    }),
+    "",
+    "## Policies and help",
+    "",
+    ...["privacy", "terms", "refunds", "contact"].map(page =>
+      `- [${page[0].toUpperCase() + page.slice(1)}](${publicUrl("/en/legal/" + page)})`),
+    "",
+  ];
+  return new Response(lines.join("\n"), { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+}

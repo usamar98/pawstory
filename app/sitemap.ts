@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { locales, themes } from "../lib/core";
+import { locales, styles, themes } from "../lib/core";
 import { moviePath, sampleDate, sampleMovie, samplePoster, videoCopy } from "../lib/marketing/video-copy";
 import { landingArt, landingIntents, landingPath } from "../lib/marketing/landings";
 import { legalPages } from "../lib/marketing/legal";
@@ -8,11 +8,13 @@ import { languageAlternates, publicUrl } from "../lib/marketing/seo";
 export default function sitemap(): MetadataRoute.Sitemap {
   const articleEntries = landingIntents.map((intent) => ({
     path: (locale: (typeof locales)[number]) => landingPath(locale, intent),
-    images: [publicUrl(landingArt[intent].image)],
+    images: [publicUrl(landingArt[intent].image), ...(intent === "dog" ? [publicUrl("/art/real-pet.webp")] : [])],
   }));
   const legalEntries = legalPages.map((page) => ({ path: (locale: (typeof locales)[number]) => `/${locale}/legal/${page}` }));
+  const homeImages = [...themes, ...styles, "real-pet", "comic-pet", "hero-book", "milo-coast"]
+    .map((id) => publicUrl(`/art/${id}.webp`));
   const sections = [
-    { path: (locale: (typeof locales)[number]) => `/${locale}`, images: [publicUrl("/art/hero-book.webp"), ...themes.map((id) => publicUrl(`/art/${id}.webp`))] },
+    { path: (locale: (typeof locales)[number]) => `/${locale}`, images: [...homeImages, publicUrl(samplePoster)] },
     { path: moviePath, images: [publicUrl(samplePoster)] },
     ...articleEntries, ...legalEntries,
   ];

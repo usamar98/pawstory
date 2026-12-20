@@ -1,7 +1,6 @@
-import { previousOrigin, productionOrigin, siteUrl, wwwOrigin } from "./brand";
+import { apexOrigin, previousOrigin, siteUrl } from "./brand";
 import { isLocale } from "./core";
-import { findIntent } from "./marketing/landings";
-import { legalPages } from "./marketing/legal";
+import { findIntent, legalPages } from "./marketing/landing-paths";
 
 export function rootLocation(cookie: string | null, query: string) {
   const pref = cookie?.match(/(?:^|;\s*)pawstory_locale=([a-z-]+)(?:;|$)/)?.[1];
@@ -10,7 +9,7 @@ export function rootLocation(cookie: string | null, query: string) {
 
 function isPublicPath(url: URL) {
   const { pathname, searchParams } = url;
-  if (pathname === "/sitemap.xml" || /^\/(art|video|music)\/[\w.-]+$/.test(pathname)) return true;
+  if (pathname === "/sitemap.xml" || pathname === "/llms.txt" || /^\/(art|video|music)\/[\w.-]+$/.test(pathname)) return true;
   const [, locale, slug, policy, ...rest] = pathname.split("/");
   if (!isLocale(locale) || rest.length) return false;
   if (slug === "legal") return legalPages.some((page) => page === policy);
@@ -21,12 +20,12 @@ function isPublicPath(url: URL) {
   return slug === "create" && !searchParams.has("preview");
 }
 
-export function domainDestination(request: Request, active: string = siteUrl) {
-  if (active !== productionOrigin || !["GET", "HEAD"].includes(request.method)) return null;
+export function domainDestination(request: Request) {
+  if (!["GET", "HEAD"].includes(request.method)) return null;
   const url = new URL(request.url);
-  if (url.origin !== previousOrigin && url.origin !== wwwOrigin) return null;
-  if (url.pathname === "/") return productionOrigin + rootLocation(request.headers.get("cookie"), url.search);
+  if (url.origin !== previousOrigin && url.origin !== apexOrigin) return null;
+  if (url.pathname === "/") return siteUrl + rootLocation(request.headers.get("cookie"), url.search);
   if (!isPublicPath(url)) return null;
   // Appending the raw search preserves encoded values, duplicate keys and attribution.
-  return productionOrigin + url.pathname + url.search;
+  return siteUrl + url.pathname + url.search;
 }

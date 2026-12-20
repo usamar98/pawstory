@@ -9,7 +9,8 @@ import { ProductStructuredData } from "../../../components/marketing/product-str
 import { StructuredData } from "../../../components/marketing/structured-data";
 import { homeCopy } from "../../../lib/marketing/home-copy";
 import { findIntent, landingArt, landingCopy, landingIntents, landingParams, landingPath } from "../../../lib/marketing/landings";
-import { breadcrumbSchema, marketingMetadata } from "../../../lib/marketing/seo";
+import { breadcrumbSchema, marketingMetadata, pageSchema } from "../../../lib/marketing/seo";
+import { moviePath, videoCopy } from "../../../lib/marketing/video-copy";
 import { salesAvailability } from "../../../lib/server/config";
 
 type PageProps = { params: Promise<{ locale: string; slug: string }> };
@@ -54,8 +55,11 @@ export default async function LandingPage({ params }: PageProps) {
 
   return (
     <main id="main-content" className="ps-home ps-landing">
+      <StructuredData value={pageSchema({
+        locale, path: landingPath(locale, intent), title: landing.title, description: landing.description, image: art.image,
+      })} />
       <StructuredData value={breadcrumbSchema(locale, landing.title, landingPath(locale, intent))} />
-      {!isMemorial && <ProductStructuredData locale={locale} name={landing.title} description={landing.description} image={art.image} theme={art.theme} />}
+      {!isMemorial && <ProductStructuredData path={landingPath(locale, intent)} locale={locale} name={landing.title} description={landing.description} image={art.image} theme={art.theme} />}
       <div className="ps-shell">
         <div className="ps-breadcrumb"><Link href={`/${locale}`}>{brandName}</Link><ChevronRight size={17} aria-hidden="true" /><span aria-current="page">{landing.title}</span></div>
         <section className="ps-landing-hero" aria-labelledby="ps-landing-title">
@@ -82,6 +86,9 @@ export default async function LandingPage({ params }: PageProps) {
         <section className="ps-landing-question">
           <h2 className="ps-display">{landing.question.title}</h2>
           <p>{landing.question.body}</p>
+          {!isMemorial && (
+            <p><Link className="ps-text-link" href={`/${locale}#pricing`}>{copy.pricingTitle}<ArrowRight size={16} aria-hidden="true" /></Link></p>
+          )}
         </section>
         {!isMemorial && Object.values(available).some(Boolean) && (
           <section className="ps-landing-prices">
@@ -100,7 +107,9 @@ export default async function LandingPage({ params }: PageProps) {
       </section>
       <nav className="ps-shell ps-intents" aria-label={copy.landingLinks}>
         <h2>{copy.landingLinks}</h2>
-        <ul>{landingIntents.filter((target) => target !== intent).map((target) => <li key={target}><Link href={landingPath(locale, target)}>{landingCopy[locale][target].title}<ArrowUpRight size={15} aria-hidden="true" /></Link></li>)}</ul>
+        <ul>{landingIntents.filter((target) => target !== intent).map((target) => <li key={target}><Link href={landingPath(locale, target)}>{landingCopy[locale][target].title}<ArrowUpRight size={15} aria-hidden="true" /></Link></li>)}
+          <li><Link href={moviePath(locale)}>{videoCopy[locale].title}<ArrowUpRight size={15} aria-hidden="true" /></Link></li>
+        </ul>
       </nav>
     </main>
   );

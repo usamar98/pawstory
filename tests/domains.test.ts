@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { NextRequest } from "next/server";
-import { brandName, previousOrigin, productionOrigin, publicOrigin, publicUrl, sessionOrigin, siteUrl, wwwOrigin } from "../lib/brand";
+import { apexOrigin, brandName, previousOrigin, publicUrl, sessionOrigin, siteUrl } from "../lib/brand";
 import { domainDestination, rootLocation } from "../lib/domain-routing";
 import { locales } from "../lib/core";
+import { languagePath } from "../lib/marketing/landing-paths";
+import { GET as directory } from "../app/llms.txt/route";
+import { videoEnabled } from "../lib/server/config";
 import { landingIntents, landingPath } from "../lib/marketing/landings";
 import { legalPages } from "../lib/marketing/legal";
 import { moviePath } from "../lib/marketing/video-copy";
@@ -12,17 +15,15 @@ import { proxy } from "../proxy";
 import robots from "../app/robots";
 import sitemap from "../app/sitemap";
 
-test("the brand is fixed and the domain switch requires both explicit settings", () => {
+test("production links always point at the verified www address and sessions stay host-bound", () => {
   assert.equal(brandName, "MyPawStory");
-  for (const bad of [undefined, "", "http://mypawstory.app", productionOrigin + ".invalid",
-    productionOrigin + "@bad.invalid", productionOrigin + "/de", wwwOrigin, "https://preview.vercel.app", "http://localhost:3000"]) {
-    assert.equal(publicOrigin(bad, true), previousOrigin);
+  assert.equal(siteUrl, "https://www.mypawstory.app");
+  assert.equal(publicUrl("/en"), siteUrl + "/en");
+  assert.equal(sessionOrigin(previousOrigin), previousOrigin);
+  assert.equal(sessionOrigin(siteUrl), siteUrl);
+  for (const other of [apexOrigin, "https://bad.invalid", previousOrigin + ".invalid", "https://preview.vercel.app"]) {
+    assert.equal(sessionOrigin(other), siteUrl);
   }
-  assert.equal(publicOrigin(productionOrigin, false), previousOrigin);
-  assert.equal(publicOrigin(productionOrigin + "/", true), productionOrigin);
-  assert.equal(sessionOrigin("https://bad.invalid", productionOrigin), productionOrigin);
-  assert.equal(sessionOrigin(previousOrigin, productionOrigin), previousOrigin);
-  assert.equal(sessionOrigin(productionOrigin, previousOrigin), previousOrigin);
   for (const path of ["//bad.invalid", "https://bad.invalid", "/\\bad.invalid", "/\t/bad.invalid"]) {
     assert.throws(() => publicUrl(path));
   }
@@ -30,35 +31,34 @@ test("the brand is fixed and the domain switch requires both explicit settings",
 
 test("public GET/HEAD redirects point straight to the localized destination, preserving the original query", () => {
   const query = "?utm_source=meta&fbclid=test&name=A%2BB%20C&key=%2F&key=one+two&next=https%3A%2F%2Fbad.invalid";
-  const pages = locales.flatMap(locale => [
+  const pages = ["/sitemap.xml", "/llms.txt", ...locales.flatMap(locale => [
     "/" + locale, moviePath(locale), ...landingIntents.map(intent => landingPath(locale, intent)),
     ...legalPages.map(page => "/" + locale + "/legal/" + page),
     "/" + locale + "/create",
-  ]);
-  for (const from of [previousOrigin, wwwOrigin]) for (const method of ["GET", "HEAD"]) {
+  ])];
+  for (const from of [previousOrigin, apexOrigin]) for (const method of ["GET", "HEAD"]) {
     for (const path of pages) {
       const req = new Request(from + path + query, { method });
-      assert.equal(domainDestination(req, previousOrigin), null);
-      assert.equal(domainDestination(req, productionOrigin), productionOrigin + path + query);
-      assert.equal(domainDestination(new Request(productionOrigin + path), productionOrigin), null);
+      assert.equal(domainDestination(req), siteUrl + path + query);
+      assert.equal(domainDestination(new Request(siteUrl + path)), null);
     }
   }
   assert.equal(rootLocation("pawstory_locale=it", query), "/en" + query);
   const request = new Request(previousOrigin + "/" + query, { headers: { cookie: "a=1; pawstory_locale=pt-br" } });
   assert.equal(root(request).headers.get("location"), "/pt-br" + query);
-  assert.equal(domainDestination(request, productionOrigin), productionOrigin + "/pt-br" + query);
+  assert.equal(domainDestination(request), siteUrl + "/pt-br" + query);
 });
 
 test("callbacks, private sessions, saved drafts, uploads, unavailable routes and unrelated hosts stay in place", () => {
   for (const path of ["/api/webhooks/stripe", "/api/orders/id/asset?download", "/en/recover", "/en/orders/id",
     "/en/admin", "/en/create?preview=x", "/en/pet-video-maker?resume=1", "/api/share/existing", "/fr/share/id",
     "/auth/callback", "/en/unknown", "/_next/static/file.js", "/robots.txt"]) {
-    assert.equal(domainDestination(new Request(previousOrigin + path), productionOrigin), null);
+    assert.equal(domainDestination(new Request(previousOrigin + path)), null);
   }
   for (const host of ["https://preview.vercel.app", "https://bad.invalid", "http://localhost:3000"]) {
-    assert.equal(domainDestination(new Request(host + "/en"), productionOrigin), null);
+    assert.equal(domainDestination(new Request(host + "/en")), null);
   }
-  assert.equal(domainDestination(new Request(wwwOrigin + "/en", { method: "POST" }), productionOrigin), null);
+  assert.equal(domainDestination(new Request(apexOrigin + "/en", { method: "POST" })), null);
   const preview = proxy(new NextRequest("https://preview.vercel.app/en"));
   assert.match(preview.headers.get("x-robots-tag") ?? "", /noindex/);
   const current = proxy(new NextRequest(siteUrl + "/en"));
@@ -66,9 +66,9 @@ test("callbacks, private sessions, saved drafts, uploads, unavailable routes and
   if (process.env.VERCEL_ENV !== "preview") assert.equal(current.headers.get("x-robots-tag"), null);
   const path = "/de/personalisierter-hunde-comic?utm_source=meta&fbclid=test";
   const old = proxy(new NextRequest(previousOrigin + path));
-  if (siteUrl === productionOrigin && process.env.VERCEL_ENV !== "preview") {
+  if (process.env.VERCEL_ENV !== "preview") {
     assert.equal(old.status, 308);
-    assert.equal(old.headers.get("location"), productionOrigin + path);
+    assert.equal(old.headers.get("location"), siteUrl + path);
   } else assert.equal(old.headers.get("location"), null);
 });
 
@@ -89,4 +89,46 @@ test("robots matches private paths and leaves all 55 localized pages and share a
   }
   assert.ok(rules[0].allow?.includes("/api/share/"));
   assert.equal(denies("/video/milo-30.mp4"), false);
+});
+
+test("language changes retain every localized topic and safe public choices", () => {
+  for (const from of locales) for (const to of locales) for (const topic of landingIntents) {
+    const url = new URL(landingPath(from, topic), siteUrl);
+    assert.equal(languagePath(from, to, url), landingPath(to, topic));
+  }
+  for (const [input, expected] of [
+    ["/en#pricing", "/de#pricing"], ["/en/legal/privacy", "/de/legal/privacy"],
+    ["/en/recover#private", "/de/recover"], ["/en/create?preview=abc", "/de/create"],
+    ["/en/create?theme=superhero&style=classic&tier=basic&secret=abc", "/de/create?theme=superhero&style=classic&tier=basic"],
+    ["/en/create?theme=invalid&tier=unknown&style=other", "/de/create"],
+    ["/en/pet-video-maker?resume=1", "/de/pet-video-maker"],
+  ]) assert.equal(languagePath("en", "de", new URL(input, siteUrl)), expected);
+});
+
+test("the machine-readable guide only links to canonical public pages", async () => {
+  const response = directory();
+  assert.match(response.headers.get("Content-Type") ?? "", /^text\/plain/);
+  const links = [...(await response.text()).matchAll(/\]\(([^)]+)\)/g)].map(match => match[1].split("#")[0]);
+  const listed = new Set(sitemap().map(entry => entry.url));
+  for (const page of links) assert.ok(listed.has(page), page);
+  for (const locale of locales) {
+    assert.ok(links.includes(siteUrl + "/" + locale));
+    assert.ok(links.includes(siteUrl + moviePath(locale)));
+  }
+});
+
+test("only configured MyPawStory hosts can enable providers during the move", t => {
+  const env = { ...process.env };
+  t.after(() => { process.env = env; });
+  process.env = { ...env, ENABLE_VIDEOS: "true", NEXT_PUBLIC_SUPABASE_URL: "https://db.invalid",
+    SUPABASE_SERVICE_ROLE_KEY: "fixture", SESSION_SECRET: "x".repeat(43), FAL_KEY: "fixture" };
+  for (const origin of [siteUrl, previousOrigin, apexOrigin]) {
+    process.env.NEXT_PUBLIC_APP_URL = origin;
+    assert.equal(videoEnabled(), true);
+    assert.equal(publicUrl("/en"), siteUrl + "/en");
+  }
+  for (const invalid of ["", siteUrl + ".invalid", siteUrl + "/en", "https://preview.vercel.app", siteUrl + "@bad.invalid"]) {
+    process.env.NEXT_PUBLIC_APP_URL = invalid;
+    assert.equal(videoEnabled(), false);
+  }
 });

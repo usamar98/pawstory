@@ -1,16 +1,9 @@
-// The wordmark is fixed, including on deployments with an obsolete brand override.
-// Only the verified production build may switch customer links and canonical URLs.
+// Production terminates HTTPS at www. The bare domain already redirects there
+// at Vercel, so no request header or legacy build setting can invert this.
 export const brandName = "MyPawStory";
-export const productionOrigin = "https://mypawstory.app";
-export const wwwOrigin = "https://www.mypawstory.app";
+export const siteUrl = "https://www.mypawstory.app";
+export const apexOrigin = "https://mypawstory.app";
 export const previousOrigin = "https://pawstory-eosin.vercel.app";
-
-export function publicOrigin(configured: string | undefined, verified: boolean) {
-  const value = configured?.trim().replace(/\/$/, "");
-  return value === productionOrigin && verified ? productionOrigin : previousOrigin;
-}
-
-export const siteUrl = publicOrigin(process.env.NEXT_PUBLIC_APP_URL, process.env.NEXT_PUBLIC_DOMAIN_VERIFIED === "true");
 
 export function publicUrl(path: string) {
   if (!path.startsWith("/") || path.startsWith("//") || /[\\\r\n\t]/.test(path)) {
@@ -23,9 +16,6 @@ export function publicUrl(path: string) {
 
 // An existing checkout must come back to the host with the user's HttpOnly cookie.
 // A request can select an allowlisted origin, but never supply a destination URL.
-export function sessionOrigin(requestOrigin: string, active: string = siteUrl) {
-  if (active === productionOrigin && (requestOrigin === previousOrigin || requestOrigin === wwwOrigin)) {
-    return requestOrigin === previousOrigin ? previousOrigin : wwwOrigin;
-  }
-  return active;
+export function sessionOrigin(requestOrigin: string) {
+  return requestOrigin === previousOrigin ? previousOrigin : siteUrl;
 }

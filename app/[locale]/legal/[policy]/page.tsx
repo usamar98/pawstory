@@ -7,7 +7,7 @@ import { CookiePreferences } from "../../../../components/marketing/cookie-prefe
 import { StructuredData } from "../../../../components/marketing/structured-data";
 import { homeCopy } from "../../../../lib/marketing/home-copy";
 import { legalCopy, legalPages, type LegalPage } from "../../../../lib/marketing/legal";
-import { breadcrumbSchema, marketingMetadata } from "../../../../lib/marketing/seo";
+import { breadcrumbSchema, marketingMetadata, pageSchema } from "../../../../lib/marketing/seo";
 
 const providers = [
   ["Vercel", "https://vercel.com/legal/privacy-notice"],
@@ -53,6 +53,9 @@ export default async function LegalDocumentPage({ params }: PageProps) {
 
   return (
     <main id="main-content" className="ps-home ps-legal">
+      <StructuredData value={pageSchema({
+        locale, path: `/${locale}/legal/${page}`, title: document.title, description: document.intro, contact: page === "contact",
+      })} />
       <StructuredData value={breadcrumbSchema(locale, document.title, `/${locale}/legal/${page}`)} />
       <div className="ps-shell ps-legal-shell">
         <div className="ps-breadcrumb"><Link href={`/${locale}`}>{brandName}</Link><ChevronRight size={17} aria-hidden="true" /><span aria-current="page">{document.title}</span></div>

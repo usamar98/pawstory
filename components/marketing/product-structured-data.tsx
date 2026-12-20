@@ -4,8 +4,9 @@ import { publicUrl } from "../../lib/marketing/seo";
 import { salesAvailability } from "../../lib/server/config";
 import { StructuredData } from "./structured-data";
 
-export function ProductStructuredData({ locale, name, description, image, theme }: {
+export function ProductStructuredData({ locale, path, name, description, image, theme }: {
   locale: Locale;
+  path: string;
   name: string;
   description: string;
   image: string;
@@ -29,7 +30,8 @@ export function ProductStructuredData({ locale, name, description, image, theme 
   if (offers.length === 0) return null;
   return <StructuredData value={{
     "@context": "https://schema.org",
-    "@type": "Product",
+    "@type": "Product", "@id": publicUrl(path) + "#comic",
+    mainEntityOfPage: { "@id": publicUrl(path) + "#webpage" },
     name,
     description,
     image: publicUrl(image),

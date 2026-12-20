@@ -298,6 +298,7 @@ body:has(#page-content > .ps-front) {
 .ps-plan li svg { color: var(--ps-accent); flex: none; margin-top: .04rem; }
 .ps-plan .ps-button, .ps-plan-unavailable { margin-top: auto; width: 100%; }
 .ps-plan-unavailable { min-height: 3.25rem; display: grid; place-items: center; padding: .65rem; border: 1px solid var(--ps-line); border-radius: .6rem; color: var(--ps-muted); background: var(--ps-paper); font-size: .9rem; text-align: center; }
+.ps-actions.ps-pricing-options { justify-content: center; margin-top: 1.35rem; }
 .ps-tax-note { text-align: center; color: var(--ps-muted); margin-top: 1.05rem; font-size: .86rem; }
 
 .ps-faq { background: #f8ebdd; border-block: 1px solid #efddcd; }

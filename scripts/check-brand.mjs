@@ -1,13 +1,12 @@
 // Reads the actual Next.js output by default. --live only issues public GET/HEAD
-// requests against the two permitted production origins and never follows redirects.
+// requests against the verified MyPawStory origins and never follows redirects.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import sharp from "sharp";
 import { tsImport } from "tsx/esm/api";
 
-const { brandName, previousOrigin, productionOrigin } = await tsImport("../lib/brand.ts", import.meta.url);
+const { brandName, previousOrigin, apexOrigin, siteUrl: host } = await tsImport("../lib/brand.ts", import.meta.url);
 const live = process.argv.includes("--live");
-const host = process.argv.includes("--apex") ? productionOrigin : previousOrigin;
 const languages = ["en", "de-DE", "fr-FR", "pt-BR", "es-MX"];
 const locales = ["en", "de", "fr", "pt-br", "es"];
 const rows = [
@@ -22,20 +21,19 @@ const paths = rows.map(row => row.map((suffix, i) => "/" + locales[i] + (suffix 
 const output = ".next/server/app";
 const oldBrand = /\bPaw[ ._-]?Story\b(?![-_:.](?:session|consent|order|locale|admin|video|next|attribution|cookie))|MyMyPawStory|https?:\/\/(?:www\.)?(?:pawstory\.(?:app|com|example)|mypawstory\.com)\b/i;
 function checkNames(text, path) {
-  // While staged, allow the exact active origin in links, never the old display name.
-  const copy = host === previousOrigin ? text.replaceAll(previousOrigin + "/", "/") : text;
-  assert.equal(oldBrand.exec(copy)?.[0], undefined, "Unexpected branding on " + path);
-  if (host === productionOrigin) assert.ok(!text.includes(previousOrigin), "Old URL on " + path);
+  assert.equal(oldBrand.exec(text)?.[0], undefined, "Unexpected branding on " + path);
+  for (const alias of [previousOrigin, apexOrigin]) assert.ok(!text.includes(alias), "Alias URL on " + path);
 }
-async function request(path, status = 200, options = {}) {
+async function request(path, status = 200, options = {}, origin = host) {
+  assert.ok([host, previousOrigin, apexOrigin].includes(origin));
   assert.ok(path.startsWith("/") && !path.startsWith("//"));
   for (let attempt = 0; ; attempt++) {
     let response;
     try {
-      response = await fetch(host + path, { redirect: "manual", signal: AbortSignal.timeout(25000), ...options });
+      response = await fetch(origin + path, { redirect: "manual", signal: AbortSignal.timeout(25000), ...options });
     } catch (error) {
       // A stale keep-alive connection can close mid-crawl. Retry only failed reads.
-      if (attempt >= 2 || !["ECONNRESET", "UND_ERR_SOCKET"].includes(error.cause?.code)) throw error;
+      if (attempt >= 2 || (error.name !== "TimeoutError" && !["ECONNRESET", "UND_ERR_SOCKET", "UND_ERR_CONNECT_TIMEOUT"].includes(error.cause?.code))) throw error;
       await new Promise(resolve => setTimeout(resolve, (attempt + 1) * 500));
       continue;
     }
@@ -44,11 +42,12 @@ async function request(path, status = 200, options = {}) {
   }
 }
 async function body(path) {
-  const isFile = ["/sitemap.xml", "/robots.txt"].includes(path);
+  const isFile = ["/sitemap.xml", "/robots.txt", "/llms.txt"].includes(path);
   if (!live) return readFile(output + path + (isFile ? ".body" : ".html"), "utf8");
   const response = await request(path);
-  if (!isFile) assert.doesNotMatch(response.headers.get("x-robots-tag") ?? "", /noindex/i);
-  else if (path.endsWith(".txt")) assert.match(response.headers.get("content-type"), /^text\/plain/);
+  assert.doesNotMatch(response.headers.get("x-robots-tag") ?? "", /noindex/i, path);
+  if (path.endsWith(".xml")) assert.match(response.headers.get("content-type"), /xml/);
+  if (path.endsWith(".txt")) assert.match(response.headers.get("content-type"), /^text\/plain/);
   return response.text();
 }
 function tags(html, pattern) {
@@ -63,15 +62,22 @@ function one(items, key) {
 }
 const sitemap = await body("/sitemap.xml");
 const robots = await body("/robots.txt");
-checkNames(sitemap + robots, "crawler files");
+const guide = await body("/llms.txt");
+checkNames(sitemap + robots + guide, "crawler files");
 assert.ok(robots.includes("Sitemap: " + host + "/sitemap.xml"));
+const media = new Set();
 for (const [,loc] of sitemap.matchAll(/<(?:loc|image:loc|video:content_loc|video:thumbnail_loc)>([^<]+)/g)) {
-  assert.equal(new URL(loc).origin, host);
+  const url = new URL(loc);
+  assert.equal(url.origin, host);
+  assert.equal(url.search + url.hash, "");
+  if (/^\/(art|video)\//.test(url.pathname)) media.add(url.pathname);
 }
 const xmlPages = new Map([...sitemap.matchAll(/<url>\s*<loc>([^<]+)<\/loc>([\s\S]*?)<\/url>/g)].map(([,loc,xml]) => [loc,xml]));
 assert.equal(xmlPages.size, 55);
 assert.equal((sitemap.match(/<loc>/g) ?? []).length, 55);
 assert.equal((sitemap.match(/<video:duration>30<\/video:duration>/g) ?? []).length, 5);
+for (const [,link] of guide.matchAll(/\]\(([^)]+)\)/g)) assert.ok(xmlPages.has(link.split("#")[0]), link);
+const linkedPages = new Set();
 const social = new Set();
 const alternateMap = entries => Object.fromEntries(entries.map(t => [t.hreflang, t.href]));
 for (const row of paths) {
@@ -81,6 +87,14 @@ for (const row of paths) {
     const url = host + path;
     const html = await body(path);
     checkNames(html, path);
+    assert.equal((html.match(/<h1[ >]/gi) ?? []).length, 1, path);
+    for (const {href} of tags(html, /<a [^>]*>/g)) {
+      if (!href?.startsWith("/") || href.startsWith("//")) continue;
+      const destination = new URL(href, host);
+      if (/^\/[^/]+\/(create|recover)$/.test(destination.pathname)) continue;
+      assert.ok(xmlPages.has(host + destination.pathname), path + " links to " + href);
+      linkedPages.add(host + destination.pathname);
+    }
     const xml = xmlPages.get(url);
     assert.ok(xml, path);
     assert.equal(one(tags(html, /<html [^>]*>/gi), path + " html").lang, languages[i], path);
@@ -97,6 +111,7 @@ for (const row of paths) {
     assert.equal(title.split(brandName).length, 2);
     if (path === "/en") assert.equal(title, "Personalized Pet Comics &amp; AI Pet Videos | MyPawStory");
     assert.doesNotMatch(values("robots").join(" "), /noindex/);
+    assert.match(meta("robots"), /max-image-preview:large/);
     assert.equal(meta("og:site_name"), brandName);
     assert.equal(meta("og:type"), "website");
     assert.equal(meta("og:url"), url);
@@ -113,7 +128,13 @@ for (const row of paths) {
     assert.equal(image.origin, host);
     social.add(image.pathname);
     const data = [...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>(.*?)<\/script>/gs)].map(m => JSON.parse(m[1]));
-    assert.ok(data.length);
+    const page = one(data.filter(item => ["WebPage", "ContactPage"].includes(item["@type"])), path + " page schema");
+    assert.equal(page.url, url);
+    assert.equal(page.inLanguage, languages[i]);
+    assert.equal(page.isPartOf["@id"], host + "/#website");
+    assert.equal(page.publisher["@id"], host + "/#organization");
+    if (page.primaryImageOfPage) assert.ok(xml.includes(page.primaryImageOfPage.contentUrl));
+    if (row !== paths[0]) assert.equal(page.breadcrumb["@id"], url + "#breadcrumb");
     for (const entity of data) for (const [,link] of JSON.stringify(entity).matchAll(/"(https?:[^"]+)"/g)) {
       assert.ok(link === "https://schema.org" || link.startsWith(host + "/"), path);
     }
@@ -134,6 +155,17 @@ for (const row of paths) {
       assert.ok(xml.includes(movie.contentUrl));
     }
   }));
+}
+assert.deepEqual(linkedPages, new Set(xmlPages.keys()), "Every public page has an internal link");
+for (const path of media) {
+  assert.match(path, /^\/(art|video)\/[\w-]+\.(webp|mp4)$/);
+  if (live) {
+    const response = await request(path, 200, { method: "HEAD" });
+    assert.match(response.headers.get("content-type"), /^(image|video)\//);
+    assert.doesNotMatch(response.headers.get("x-robots-tag") ?? "", /noindex/);
+  } else {
+    assert.ok((await readFile("public" + path)).length > 0);
+  }
 }
 assert.equal(social.size, 11);
 for (const path of social) {
@@ -157,6 +189,14 @@ for (const locale of locales) {
 }
 console.log(host, "55 public pages, reciprocal alternates, JSON-LD, robots, 10 private pages and 11 social images passed");
 if (live) {
+  for (const alias of [previousOrigin, apexOrigin]) {
+    for (const path of ["/sitemap.xml", "/en", "/de/personalisierter-hunde-comic?utm_source=meta&fbclid=test"]) {
+      const response = await request(path, 308, { method: "HEAD" }, alias);
+      assert.equal(response.headers.get("location"), host + path);
+    }
+  }
+  const legacy = await request("/en/create?preview=saved", 200, {}, previousOrigin);
+  assert.match(legacy.headers.get("x-robots-tag") ?? "", /noindex/i);
   for (const [cookie, target] of [["","en"],["pawstory_locale=de","de"]]) {
     const root = await request("/?utm_source=meta", 307, { headers: { cookie } });
     assert.equal(new URL(root.headers.get("location"),host).href, host + "/" + target + "?utm_source=meta");

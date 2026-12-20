@@ -1,6 +1,7 @@
 import type { Locale } from "../core";
 
-export const legalPages = ["privacy", "terms", "refunds", "cookies", "contact"] as const;
+import { legalPages } from "./landing-paths";
+export { legalPages };
 export type LegalPage = (typeof legalPages)[number];
 
 type LegalDocument = { title: string; intro: string; sections: [string, string][] };
