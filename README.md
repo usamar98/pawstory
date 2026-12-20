@@ -71,7 +71,7 @@ Tests use the normal generation worker, `FAL_IMAGE_MODEL`, OpenAI and the config
 
 ## Configure Stripe Checkout
 
-Create a one-time Stripe Price for each enabled plan and currency. Use separate Price objects for these market prices. Germany and France share the EUR prices. Map Price IDs through `STRIPE_PRICE_<TIER>_<CURRENCY>` from [.env.example](.env.example).
+Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` for the same Stripe environment. Keep `STRIPE_AUTOMATIC_TAX=false` unless Stripe Tax is configured. Checkout creates a single [inline price](https://docs.stripe.com/products-prices/manage-prices#inline-pricing) using the saved preview’s locale and selected package. No catalog setup is required. The amounts in `marketPricing` in [lib/core.ts](lib/core.ts) drive the storefront, order and Checkout Session. Germany and France share the EUR prices.
 
 | Plan | USD | EUR | BRL | MXN |
 | --- | ---: | ---: | ---: | ---: |
@@ -89,7 +89,7 @@ Register the HTTPS webhook destination `/api/webhooks/stripe`. Set `STRIPE_SECRE
 - `refund.updated`
 - `charge.updated` for payment fees when the settlement currency matches the order currency
 
-Checkout localizes the interface and fixes the selected market currency. The server checks the Price amount and currency before creating a session, and verified webhook delivery controls entitlement. Use independent test and live credentials and Price IDs. [Stripe Checkout fulfillment](https://docs.stripe.com/checkout/fulfillment.md?ui=full-page) · [Stripe webhook signatures](https://docs.stripe.com/webhooks/signature)
+Checkout rejects client-supplied pricing. The signed webhook checks the payment against the saved order before fulfillment. Keep separate test and live credentials. Existing Checkout Sessions can still be resumed. After deploying this version, remove any legacy per-currency Price ID settings. Keep the Stripe products and prices for historical payments. [Stripe Checkout fulfillment](https://docs.stripe.com/checkout/fulfillment.md?ui=full-page) · [Stripe webhook signatures](https://docs.stripe.com/webhooks/signature)
 
 Set tax treatment and checkout disclosures with your merchant adviser before enabling live sales. Provide your business name, address, and support email. Configure Stripe Tax registrations and the digital product tax category if you enable `STRIPE_AUTOMATIC_TAX`. Run a test checkout in every market offered and confirm the displayed and charged total. Review the localized policy templates and immediate-delivery consent with qualified counsel. [Stripe Tax on products and prices](https://docs.stripe.com/tax/products-prices-tax-codes-tax-behavior) · [EU Consumer Rights Directive](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A02011L0083-20260927)
 
@@ -98,7 +98,7 @@ Set tax treatment and checkout disclosures with your merchant adviser before ena
 1. Import the source into Vercel, select Node.js 22, and configure the environment from [.env.example](.env.example). Use `NEXT_PUBLIC_APP_URL=https://www.mypawstory.app`. The display name and verified public origin are fixed in `lib/brand.ts`. The build uses Webpack for Windows sandbox compatibility.
 2. Deploy on Vercel Pro or Enterprise for the included minute cron in [vercel.json](vercel.json). Vercel sends the `CRON_SECRET` bearer value to `/api/cron`. A different hosted scheduler can call the same endpoint every minute if you remove the Vercel schedule and confirm the host’s function time limit. Check an authenticated cron run and monitor its failures. [Vercel cron limits](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing)
 3. On a hosted test deployment, enable previews and use Stripe test-mode credentials with `ENABLE_CHECKOUT=true`. Create a cover from your own photos and complete a Basic and a Premium test order. Verify email recovery from a fresh browser, paid job progress after closing the tab, the PDF and reader, a revoked public link, upload erasure, behavior under duplicate webhook delivery, and a partial and full test refund. Run a delayed test payment if you intend to offer delayed methods.
-4. Review provider invoices, rendering quality, locale copy, and end-to-end latency. Confirm compliance and the live Stripe price and webhook settings before enabling live checkout. The Ultimate bundle remains opt-in and includes the selected adventure plus two other distinct adventures in catalog order. Validate its margin and delivery time before enabling it.
+4. Review provider invoices, rendering quality, locale copy, and end-to-end latency. Confirm compliance and the live checkout totals and webhook settings before enabling live checkout. The Ultimate bundle remains opt-in and includes the selected adventure plus two other distinct adventures in catalog order. Validate its margin and delivery time before enabling it.
 
 ## Estimated generation costs
 

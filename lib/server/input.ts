@@ -20,7 +20,7 @@ export const projectSchema = z.object({
   dedication: text(200),
 });
 export const storedProjectSchema = projectSchema.extend({ theme: z.enum(storedThemes) });
-export const checkoutSchema = z.object({
+export const checkoutSchema = z.strictObject({
   projectId: z.uuid(), tier: z.enum(tiers), email: z.email().max(254).transform((email) => email.toLowerCase()),
   consent: z.literal(true), dedication: text(200),
 });

@@ -104,7 +104,6 @@ const words = {
   previewFailed: ["We couldn’t finish your cover. You can try another preview.","Dein Cover konnte nicht fertiggestellt werden. Du kannst eine neue Vorschau versuchen.","La couverture n’a pas pu être terminée. Vous pouvez créer un autre aperçu.","Não conseguimos finalizar a capa. Você pode tentar outra prévia.","No pudimos terminar tu portada. Puedes intentar otra vista previa."],
   planPets: ["Choose Premium for two pets.","Wähle Premium für zwei Tiere.","Pour deux animaux, choisissez Premium.","Escolha Premium para dois pets.","Elige Premium para dos mascotas."],
   checkoutActive: ["A checkout is already open for this preview. Complete it or let it expire before switching packages.","Für diese Vorschau ist bereits ein Bezahlvorgang offen. Schließe ihn ab oder warte, bis er abläuft.","Un paiement est déjà ouvert pour cet aperçu. Terminez-le ou attendez son expiration pour changer de formule.","Já existe um pagamento aberto para esta prévia. Conclua-o ou aguarde a expiração para trocar de pacote.","Ya hay un pago abierto para esta vista previa. Complétalo o espera a que venza para cambiar de paquete."],
-  priceChanged: ["This price is being updated. Try again later.","Dieser Preis wird gerade aktualisiert. Versuche es später erneut.","Ce tarif est en cours de mise à jour. Réessayez plus tard.","Este preço está sendo atualizado. Tente mais tarde.","Este precio se está actualizando. Intenta más tarde."],
   orderTitle: ["Your comic order","Deine Comic-Bestellung","Votre commande de BD","Seu pedido de quadrinhos","Tu pedido de cómic"],
   awaitingPayment: ["Waiting for payment confirmation","Wir warten auf die Zahlungsbestätigung","En attente de confirmation du paiement","Aguardando a confirmação do pagamento","Esperando la confirmación del pago"],
   checkpointNote: ["You can close this page. We’ll email your private link once your comic is ready.","Du kannst diese Seite schließen. Sobald dein Comic fertig ist, senden wir dir einen privaten Link.","Vous pouvez fermer cette page. Votre lien privé arrivera par e-mail quand la BD sera prête.","Você pode fechar esta página. Enviaremos o link privado quando seus quadrinhos estiverem prontos.","Puedes cerrar esta página. Te enviaremos el enlace privado cuando tu cómic esté listo."],
@@ -179,6 +178,6 @@ export const traitName = (locale: Locale, trait: string) => traitWords[trait]?.[
 
 export function errorText(locale: Locale, code: string) {
   const known: PhraseKey[] = ["invalid","unavailable","photoInvalid","photoMissing","photoLimit","limited","conflict",
-    "notFound","unauthorized","network","previewFailed","planPets","checkoutActive","priceChanged","adminRequired","adminBudget","adminUnavailable"];
+    "notFound","unauthorized","network","previewFailed","planPets","checkoutActive","adminRequired","adminBudget","adminUnavailable"];
   return phrase(locale, known.includes(code as PhraseKey) ? code as PhraseKey : "unavailable");
 }

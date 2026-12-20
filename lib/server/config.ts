@@ -60,16 +60,14 @@ export function splitAiBudget(total: number) {
   return { dailyAi: total - dailyVideos * videoCents, dailyVideos };
 }
 
-export function stripePriceId(locale: Locale, tier: Tier) {
-  const { currency } = marketPricing[locale];
-  return setting(`STRIPE_PRICE_${tier.toUpperCase()}_${currency.toUpperCase()}`);
-}
-
 export function salesAvailability(locale: Locale): Record<Tier, boolean> {
   const ready = previewEnabled() && setting("ENABLE_CHECKOUT") === "true"
     && ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "FAL_IMAGE_MODEL", "RESEND_API_KEY",
       "EMAIL_FROM", "MERCHANT_NAME", "MERCHANT_ADDRESS", "SUPPORT_EMAIL"].every((name) => Boolean(setting(name)));
-  return Object.fromEntries(tiers.map((tier) => [tier, ready && isTierListed(tier) && stripePriceId(locale, tier).startsWith("price_")])) as Record<Tier, boolean>;
+  const market = marketPricing[locale];
+  return Object.fromEntries(tiers.map((tier) => [
+    tier, ready && isTierListed(tier) && Number.isSafeInteger(market[tier]) && market[tier] > 0,
+  ])) as Record<Tier, boolean>;
 }
 
 export function adminComicAvailability(): Record<Tier, boolean> {

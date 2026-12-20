@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import headers from "next/headers";
+import type Stripe from "stripe";
 import { previousOrigin, siteUrl } from "../lib/brand";
-import { locales, type Locale } from "../lib/core";
+import { locales, marketPricing, themes, tiers, type Locale } from "../lib/core";
+import { phrase } from "../lib/messages";
+import { salesAvailability } from "../lib/server/config";
 import { sendOrderEmail, senderAddress } from "../lib/server/email";
 import { randomToken, tokenHash } from "../lib/server/security";
 import { stripeClient } from "../lib/server/stripe";
@@ -18,7 +21,7 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     SUPABASE_SERVICE_ROLE_KEY: "fixture", SESSION_SECRET: "s".repeat(44),
     OPENAI_API_KEY: "fixture", FAL_KEY: "fixture", FAL_PREVIEW_MODEL: "fixture", FAL_IMAGE_MODEL: "fixture",
     CRON_SECRET: "fixture", ENABLE_CHECKOUT: "true", ENABLE_PREVIEWS: "true", STRIPE_SECRET_KEY: "sk_test_fixture",
-    STRIPE_WEBHOOK_SECRET: "fixture", STRIPE_PRICE_BASIC_USD: "price_fixture",
+    STRIPE_WEBHOOK_SECRET: "fixture", NEXT_PUBLIC_ENABLE_ULTIMATE: "false", STRIPE_AUTOMATIC_TAX: "false",
     EMAIL_FROM: "Old name <verified@example.invalid>", SUPPORT_EMAIL: "help@example.invalid",
     RESEND_API_KEY: "fixture", MERCHANT_NAME: "fixture", MERCHANT_ADDRESS: "fixture",
   };
@@ -42,6 +45,10 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
   const order = { id, email, locale: "en" as Locale, consent_at: new Date().toISOString(), total_cents: null, subtotal_cents: 1999, currency: "usd" };
   const art = { id: item, status: "completed", cover_path: projectId + "/cover.jpg", pdf_path: projectId + "/order.pdf" };
   let revoked = false;
+  let previewLocale: Locale = "en";
+  let checkoutTier = "basic";
+  let resume = false;
+  const initialized: { p_tier: string; p_currency: string; p_subtotal_cents: number }[] = [];
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const req = new Request(input, init);
     const url = new URL(req.url);
@@ -77,13 +84,16 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
         return Response.json([{ ...order, status: "completed", project_id: projectId }]);
       case "/rest/v1/order_items": return Response.json([art]);
       case "/rest/v1/story_projects": return Response.json([{
-        id: projectId, session_hash: tokenHash(owner), locale: "en",
-        input: { locale: "en", theme: "superhero", style: "classic", pets: [{ name: "Jolly", species: "dog", traits: [], photoCount: 1 }] },
+        id: projectId, session_hash: tokenHash(owner), locale: previewLocale,
+        input: { locale: previewLocale, theme: "superhero", style: "classic", pets: [{ name: "Jolly", species: "dog", traits: [], photoCount: 1 }] },
       }]);
       case "/rest/v1/previews": return Response.json([{ status: "completed", title: "Jolly" }]);
       case "/rest/v1/app_settings": return Response.json({ generation_paused: false, disabled_tiers: [] });
-      case "/rest/v1/story_templates": return Response.json([{ id: "superhero" }]);
-      case "/rest/v1/rpc/initialize_checkout": return Response.json({ result: "created", order_id: id });
+      case "/rest/v1/story_templates": return Response.json(themes.slice(0, checkoutTier === "ultimate" ? 3 : 1).map(id => ({ id })));
+      case "/rest/v1/rpc/initialize_checkout":
+        initialized.push(await req.json());
+        return Response.json(resume ? { result: "existing", order_id: id, stripe_session_id: "cs_existing" }
+          : { result: "created", order_id: id });
       case "/rest/v1/share_links":
         assert.equal(filter.get("revoked_at"), "is.null");
         return Response.json(revoked ? [] : [{ order_id: id, order_item_id: item }]);
@@ -117,17 +127,56 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
 
   jar.set("pawstory_session", owner);
   const stripe = stripeClient();
-  t.mock.method(stripe.prices, "retrieve", async () => ({
-    active: true, type: "one_time", unit_amount: 1999, currency: "usd", billing_scheme: "per_unit",
-  }));
-  const returns: string[] = [];
-  t.mock.method(stripe.checkout.sessions, "create", async (data: {success_url: string; cancel_url: string}) => {
-    returns.push(data.success_url, data.cancel_url);
+
+  const sessions: Stripe.Checkout.SessionCreateParams[] = [];
+  const lookup = t.mock.method(stripe.prices, "retrieve", async () => assert.fail("Unexpected Stripe catalog request"));
+  t.mock.method(stripe.checkout.sessions, "create", async (data: Stripe.Checkout.SessionCreateParams) => {
+    sessions.push(data);
     return { id: "cs_test_mock", url: "https://checkout.invalid/session" };
   });
-  for (const origin of new Set([siteUrl, previousOrigin])) {
-    const result = await checkout(post(origin, "/api/checkout", { projectId, email, tier: "basic", consent: true }));
-    assert.equal(result.status, 200);
-    assert.deepEqual(returns.splice(0), [origin + "/en/orders/" + id, origin + "/en/create?preview=" + projectId]);
+  const purchase = (origin: string, extra = {}) => checkout(post(origin, "/api/checkout", {
+    projectId, email, tier: checkoutTier, consent: true, ...extra,
+  }));
+
+  assert.deepEqual(salesAvailability("en"), { basic: true, premium: true, ultimate: false });
+  assert.equal((await purchase(siteUrl, { tier: "ultimate" })).status, 503);
+  for (const field of ["amount", "currency", "locale", "price", "price_data", "unit_amount"]) {
+    assert.equal((await purchase(siteUrl, { [field]: 1 })).status, 422);
   }
+  assert.equal(initialized.length, 0);
+  assert.equal(sessions.length, 0);
+
+  process.env.NEXT_PUBLIC_ENABLE_ULTIMATE = "true";
+  for (const locale of locales) for (const tier of tiers) {
+    previewLocale = locale;
+    checkoutTier = tier;
+    const market = marketPricing[locale];
+    const origin = locale === "en" && tier === "basic" ? previousOrigin : siteUrl;
+    const result = await purchase(origin);
+    assert.equal(result.status, 200, locale + "/" + tier);
+    const saved = initialized.shift()!;
+    const session = sessions.shift()!;
+    assert.equal(saved.p_tier, tier);
+    assert.equal(saved.p_subtotal_cents, market[tier]);
+    assert.equal(saved.p_currency, market.currency);
+    assert.equal(session.mode, "payment");
+    assert.deepEqual(session.line_items, [{
+      quantity: 1, price_data: {
+        currency: saved.p_currency, unit_amount: saved.p_subtotal_cents,
+        product_data: { name: `MyPawStory · ${phrase(locale, tier)}` },
+      },
+    }]);
+    assert.equal(session.success_url, origin + "/" + locale + "/orders/" + id);
+    assert.equal(session.cancel_url, origin + "/" + locale + "/create?preview=" + projectId);
+    assert.equal(session.metadata?.order_id, id);
+    assert.equal(session.adaptive_pricing?.enabled, false);
+  }
+  resume = true;
+  t.mock.method(stripe.checkout.sessions, "retrieve", async (sessionId: string) => {
+    assert.equal(sessionId, "cs_existing");
+    return { status: "open", url: "https://checkout.invalid/saved" };
+  });
+  assert.deepEqual(await (await purchase(siteUrl)).json(), { url: "https://checkout.invalid/saved" });
+  assert.equal(sessions.length, 0);
+  assert.equal(lookup.mock.callCount(), 0);
 });
