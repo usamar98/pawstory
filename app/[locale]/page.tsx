@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "@/components/marketing/store-link";
 import { notFound } from "next/navigation";
-import { ArrowDown, ArrowRight, ArrowUpRight, Check, Clapperboard, Film, LockKeyhole, Mail, PawPrint, Plus, ShieldCheck } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Check, Clapperboard, Film, LockKeyhole, Mail, PawPrint, Plus, ShieldCheck } from "lucide-react";
 import { AdventureCover } from "@/components/adventure-cover";
 import { CreatorLinks } from "@/components/site-chrome";
 import { SampleBook } from "@/components/marketing/sample-book";
+import { SampleReader } from "@/components/marketing/sample-reader";
+import { miloComic, miloPage } from "@/lib/marketing/milo";
 import { SampleVideo } from "@/components/marketing/sample-video";
 import { moviePath, videoCopy } from "@/lib/marketing/video-copy";
 import { phrase } from "@/lib/messages";
@@ -47,6 +49,7 @@ export default async function HomePage({ params }: PageProps) {
   const copy = homeCopy[locale];
   const createUrl = `/${locale}/create`;
   const video = videoCopy[locale];
+  const comic = miloComic[locale];
 
   return (
     <main id="main-content" className="ps-home ps-front">
@@ -87,19 +90,38 @@ export default async function HomePage({ params }: PageProps) {
       </div>
       <div className="ps-sticky-create"><CreatorLinks locale={locale} /></div>
 
-      <section className="ps-shell movie-spotlight" aria-labelledby="movie-title" id="video">
-        <div className="movie-story">
-          <span className="movie-kicker"><Clapperboard size={20} aria-hidden="true" />{phrase(locale, "video")}</span>
-          <h2 id="movie-title" className="ps-display">{video.headline}</h2>
-          <p>{video.pitch}</p>
-          <Link className="ps-button ps-button-light" href={moviePath(locale)}>{video.cta}<ArrowRight size={19} aria-hidden="true"/></Link>
-        </div>
-        <div className="movie-stage">
-          <Image src="/art/real-pet.webp" alt="" width={190} height={238} />
-          <Image src="/art/milo-coast.webp" alt="" width={190} height={238} />
-          <SampleVideo locale={locale} />
-        </div>
-      </section>
+      <div className="ps-shell ps-showcase" id="video">
+        <section className="ps-showcase-card movie-spotlight" aria-labelledby="movie-title">
+          <header>
+            <span className="showcase-kicker"><Clapperboard size={19} aria-hidden="true" />{phrase(locale, "video")}</span>
+            <h2 id="movie-title" className="ps-display">{video.sampleTitle}</h2>
+            <p>{video.pitch}</p>
+          </header>
+          <div className="movie-stage">
+            <Image src="/art/real-pet.webp" alt="" width={190} height={238} sizes="200px" />
+            <Image src="/art/milo-coast.webp" alt="" width={190} height={238} sizes="200px" />
+            <SampleVideo locale={locale} compact />
+          </div>
+          <Link className="ps-button ps-button-light" href={moviePath(locale)}>{video.cta}<ArrowRight size={19} aria-hidden="true" /></Link>
+        </section>
+        <section className="ps-showcase-card comic-spotlight" aria-labelledby="comic-title">
+          <header>
+            <span className="showcase-kicker"><BookOpen size={19} aria-hidden="true" />{comic.label}</span>
+            <h2 id="comic-title" className="ps-display">{comic.title}</h2>
+            <p>{comic.intro}</p>
+          </header>
+          <SampleReader
+            pages={comic.pages.map(([caption, dialogue], index) => ({
+              src: miloPage(locale, index + 1), alt: `${phrase(locale, "page")} ${index + 1}. ${caption} “${dialogue}”`,
+            }))}
+            labels={{
+              title: comic.title, expand: comic.expand, close: phrase(locale, "closeBook"),
+              previous: phrase(locale, "prevPage"), next: phrase(locale, "nextPage"), page: phrase(locale, "page"),
+            }}
+          />
+          <Link className="ps-button" href={createUrl}>{phrase(locale, "create")}<ArrowRight size={19} aria-hidden="true" /></Link>
+        </section>
+      </div>
 
       <section className="ps-transform ps-shell ps-block" aria-labelledby="ps-transform-title">
         <div>

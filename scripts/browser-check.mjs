@@ -54,6 +54,35 @@ async function serveBuild(route, allowedOrigin) {
   await route.fulfill({ status: 404, body: "No built artifact for this request." });
 }
 
+async function checkShowcase(page, locale, width) {
+  const section = page.locator("#video");
+  const [movie, comic] = await section.locator("section").evaluateAll(cards => cards.map(card => {
+    const box = card.getBoundingClientRect();
+    const link = card.querySelector(".ps-button");
+    const controls = card.querySelectorAll("button:not(dialog button), a");
+    return {
+      x: box.x, y: box.y, right: box.right, bottom: box.bottom, width: box.width,
+      link: link.getAttribute("href"), linkTop: link.getBoundingClientRect().top,
+      fits: [...controls].every(el => {
+        const b = el.getBoundingClientRect();
+        return b.x >= box.x - 1 && b.right <= box.right + 1 && b.height >= 44;
+      }),
+    };
+  }));
+  const at = `${locale} at ${width}px`;
+  assert.equal(movie.link, `/${locale}/pet-video-maker`);
+  assert.equal(comic.link, `/${locale}/create`);
+  assert.ok(movie.fits && comic.fits && Math.abs(movie.width - comic.width) <= 1, at);
+  if (width > 880) {
+    assert.ok(movie.right < comic.x && movie.y === comic.y && movie.bottom === comic.bottom, at);
+    assert.ok(Math.abs(movie.linkTop - comic.linkTop) < 1, at);
+  } else {
+    assert.ok(movie.bottom < comic.y && movie.x === comic.x, at);
+  }
+  assert.deepEqual(await section.locator(".book-leaf img").evaluateAll(imgs => imgs.map(i => i.getAttribute("src"))),
+    [1, 2].map(n => `/art/super-milo/${locale}-${n}.webp`));
+}
+
 async function checkFit(page) {
   const brand = page.locator(".site-header .site-wordmark");
   if (await brand.count()) {
@@ -151,6 +180,7 @@ try {
     assert.deepEqual(await page.locator(".ps-theme-grid a").evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
       adventures.map((theme) => `/${locale}/create?theme=${theme}`));
     assert.equal(await page.locator(".ps-theme-grid .book-jacket").count(), 6);
+    await checkShowcase(page, locale, 1440);
     const prices = page.locator("#pricing");
     const comicLinks = await prices.locator('a[href*="/create?tier="]').evaluateAll(links => links.map(link => link.href));
     const products = await page.locator('script[type="application/ld+json"]').evaluateAll(nodes =>
@@ -233,7 +263,29 @@ try {
   await page.evaluate(() => document.fonts.ready);
   await page.locator(".ps-opening img").evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
   await page.screenshot({ path: path.join(output, "pawstory-desktop.png"), fullPage: false });
-  await page.locator(".movie-spotlight").screenshot({ path: path.join(output, "pawstory-video-home.png") });
+  const showcase = page.locator("#video");
+  await showcase.scrollIntoViewIfNeeded();
+  await showcase.locator("img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
+  await showcase.screenshot({ path: path.join(output, "pawstory-video-home.png") });
+  await showcase.getByRole("button", { name: "Play music" }).click();
+  await showcase.getByRole("button", { name: "Mute music" }).click();
+  const reader = showcase.locator(".comic-spotlight > .milo-reader");
+  const zoom = showcase.locator(".milo-dialog");
+  await reader.getByLabel("Next page").click();
+  assert.match(await reader.getByRole("status").innerText(), /3–4/);
+  await reader.getByRole("button", { name: "Enlarge" }).click();
+  await zoom.getByLabel("Close book").waitFor();
+  await page.keyboard.press("ArrowRight");
+  await zoom.locator('img[src$="/en-6.webp"]').waitFor();
+  assert.equal(await zoom.locator(".book-leaf").count(), 2);
+  assert.equal(await zoom.getByLabel("Next page").getAttribute("aria-disabled"), "true");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Escape");
+  await zoom.waitFor({ state: "hidden" });
+  assert.ok(await reader.locator(".milo-expand").evaluate(el => el === document.activeElement));
+  assert.match(await reader.getByRole("status").innerText(), /3–4/);
+  await reader.getByLabel("Previous page").click();
+  assert.match(await reader.getByRole("status").innerText(), /1–2/);
   const sample = page.getByRole("button", { name: /Read a sample/ });
   await sample.click();
   const book = page.getByRole("dialog", { name: "Super Milo!" });
@@ -270,6 +322,7 @@ try {
     for (const locale of Object.keys(languages)) {
       await phone.goto(`${origin}/${locale}`);
       await checkFit(phone);
+      await checkShowcase(phone, locale, width);
       const stickyVideo = phone.locator(".ps-sticky-create .site-video-cta");
       assert.equal(await stickyVideo.isVisible(), width < 600);
       assert.equal(await stickyVideo.getAttribute("href"), `/${locale}/pet-video-maker`);
@@ -298,6 +351,25 @@ try {
   await phone.getByRole("button", { name: /Read a sample/ }).click();
   await phone.getByRole("dialog").getByText(/tiny squeak/).waitFor();
   await phone.getByRole("button", { name: "Close book" }).click();
+
+  const mobileSample = phone.locator(".comic-spotlight");
+  await mobileSample.evaluate(el => el.scrollIntoView({ behavior: "instant", block: "center" }));
+  await mobileSample.screenshot({ path: path.join(output, "pawstory-comic-mobile.png") });
+  await mobileSample.locator(".milo-expand").tap();
+  const mobileZoom = mobileSample.locator(".milo-dialog");
+  await mobileZoom.locator('img[src$="/en-1.webp"]').waitFor();
+  assert.equal(await mobileZoom.locator(".book-leaf").count(), 1);
+  await mobileZoom.getByLabel("Next page").tap();
+  await mobileZoom.locator('img[src$="/en-2.webp"]').waitFor();
+  await mobileZoom.locator(".studio-sheets").evaluate(element => {
+    const contact = clientX => new Touch({ identifier: 1, target: element, clientX, clientY: 160 });
+    element.dispatchEvent(new TouchEvent("touchstart", { touches: [contact(260)], bubbles: true }));
+    element.dispatchEvent(new TouchEvent("touchend", { changedTouches: [contact(60)], bubbles: true }));
+  });
+  await mobileZoom.locator('img[src$="/en-3.webp"]').waitFor();
+  await mobileZoom.getByLabel("Close book").tap();
+  await mobileZoom.waitFor({ state: "hidden" });
+  assert.match(await mobileSample.getByRole("status").innerText(), /3–4/);
 
   const wizard = await phone.goto(`${origin}/en/create?theme=christmas&style=watercolor`);
   assert.equal(wizard?.ok(), true);

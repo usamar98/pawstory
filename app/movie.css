@@ -1,34 +1,153 @@
 .ps-hero .ps-actions { gap: .85rem; }
 .ps-hero .ps-button { min-width: 0; }
 .ps-hero .ps-button-outline { box-shadow: 0 4px 0 #e4c9b9; }
-.movie-spotlight {
-  margin-top: clamp(3rem, 6vw, 6rem);
-  border-radius: 1.5rem;
+/* Keep the two examples aligned even when translated headings wrap. */
+.ps-showcase {
+  margin-top: clamp(2.75rem, 5vw, 5.25rem);
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  gap: 1rem;
-  padding: clamp(1.75rem, 4vw, 3rem) 5%;
-  color: #fff9ed;
-  background: radial-gradient(ellipse at 77% 50%, #803846 0%, transparent 46%), #401f2d;
-  overflow: hidden;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(1rem, 2vw, 1.65rem);
+  scroll-margin-top: 5.5rem;
 }
-.movie-story { max-width: 31rem; }
-.movie-kicker { display: flex; align-items: center; gap: .6rem; color: #ffca87; font-weight: 700; margin-bottom: 1rem; }
-.movie-story p { margin: 1.35rem 0 1.7rem; color: #ffe9d6; font-size: 1.08rem; line-height: 1.55; }
-.movie-stage { position: relative; isolation: isolate; }
+.ps-showcase-card {
+  container-type: inline-size;
+  border-radius: 1.55rem;
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  justify-items: center;
+  padding: clamp(1.65rem, 2.4vw, 2.1rem) 6.4%;
+  text-align: center;
+  isolation: isolate;
+  position: relative;
+  overflow: clip;
+}
+.ps-showcase-card > header { padding-bottom: clamp(1.3rem, 5.3cqi, 1.8rem); }
+.showcase-kicker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  font-size: .94rem;
+  color: var(--ps-accent);
+  font-weight: 700;
+}
+.ps-showcase-card .ps-display { margin-top: .65rem; font-size: clamp(1.75rem, 7.5cqi, 2.66rem); line-height: 1.07; }
+.ps-showcase-card header p { font-size: clamp(.9rem, 3.05cqi, 1rem); line-height: 1.45; margin-top: .62rem; text-wrap: balance; }
+.ps-showcase-card > .ps-button { align-self: end; margin-top: 1.35rem; min-width: min(100%, 13.6rem); }
+.movie-spotlight {
+  color: #fff9ed;
+  background: radial-gradient(ellipse at 50% 51%, #924650, transparent 67%), #401f2d;
+}
+.movie-spotlight .showcase-kicker { color: #ffcc88; }
+.movie-spotlight header p { color: #ffe6d1; }
+.movie-spotlight :is(a,button,video):focus-visible { outline: 3px solid #ffcc88; outline-offset: 4px; }
+.movie-stage, .milo-reader { width: 100%; max-width: 33rem; min-width: 0; position: relative; }
+.movie-stage { isolation: isolate; container-type: inline-size; }
 .movie-stage > img {
   position: absolute;
   z-index: -1;
-  top: 21%;
-  left: 1%;
-  width: 40%;
-  border: .52rem solid #fffaf0;
-  border-bottom-width: 1.6rem;
+  top: 13%;
+  left: 5%;
+  width: 39%;
+  border: clamp(4px, 1.35cqi, 8px) solid #fffaf0;
+  border-bottom-width: 4.2cqi;
   transform: rotate(-14deg);
-  box-shadow: 0 1rem 2.75rem #14071269;
+  box-shadow: 0 .9rem 2rem #14071269;
 }
-.movie-stage > img + img { left: auto; right: 1%; transform: rotate(14deg); }
+.movie-stage > img + img { left: auto; right: 5%; transform: rotate(14deg); }
+.movie-stage .movie-example {
+  height: 100%;
+  grid-template-columns: auto auto;
+  grid-template-rows: 1fr auto;
+  justify-content: center;
+  align-items: center;
+  gap: 1.6rem 1rem;
+}
+.movie-stage .movie-example video {
+  grid-column: 1 / -1;
+  width: 37.5cqi;
+  border: clamp(3px, .95cqi, 5px) solid #29181f;
+  border-radius: 3.25cqi;
+  box-shadow: 0 .75rem 1.8rem #230c1559;
+}
+.movie-stage .movie-sound { min-height: 44px; }
+.movie-stage figcaption { color: #ffefdb; }
+.comic-spotlight {
+  color: #3a2023;
+  background: radial-gradient(ellipse at 50% 50%, #ffc16c88, transparent 72%), #ffedcf;
+  box-shadow: inset 0 0 0 1px #ebbd8559;
+}
+.comic-spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(#c7713761 1.1px, transparent 1.3px) 0 0 / 7px 7px;
+  mask-image: radial-gradient(ellipse 105% 40% at 50% 49%, #000 34%, transparent 100%);
+}
+.comic-spotlight header p { color: #70432c; }
+.milo-reader { display: grid; grid-template-rows: 1fr auto; align-items: center; gap: 1.6rem; }
+.comic-spotlight > .milo-reader .book-spread {
+  box-shadow: inset 0 2px 2px #f9c29270, 0 3px #62231e, 0 6px 6px #371a1345, 0 16px 24px #6c350837;
+}
+.milo-reader .book-spread { padding: clamp(4px, 1.15cqi, 8px); }
+.milo-reader .book-spread::before { top: -2px; min-width: 0; width: 3.6%; }
+.milo-reader .book-leaf img { aspect-ratio: 3 / 4; }
+.milo-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  font-weight: 700;
+  font-size: .93rem;
+  font-variant-numeric: tabular-nums;
+}
+.milo-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #60351640;
+  padding: 0;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 2rem;
+  background: var(--ps-white);
+  color: #622222;
+}
+.milo-controls button[aria-disabled="true"] { opacity: .48; cursor: default; }
+.milo-controls button:not([aria-disabled="true"]):hover { background: #ffdbab; }
+.milo-controls .milo-expand { font-size: .86rem; padding-inline: 1rem; gap: .45rem; margin-left: .35rem; }
+/* The visible zoom control also makes the entire book easy to tap. */
+.milo-expand::before { content: ""; position: absolute; inset: 0 0 4rem; cursor: zoom-in; }
+.milo-dialog { padding: 4.25rem 3vw 1.5rem; color: white; text-align: center; }
+.milo-dialog .milo-reader { margin: auto; max-width: min(69rem, max(39rem, 150dvh - 17rem)); }
+.milo-dialog::backdrop { background: #22130eed; }
+.milo-dialog button:focus-visible { outline-color: #ffcc88; }
+@media (max-width: 880px) {
+  .ps-showcase { grid-template-columns: minmax(0, 1fr); max-width: 39rem; row-gap: 1.15rem; }
+  .ps-showcase-card { row-gap: 0; padding: 2rem 6%; }
+}
+@media (max-width: 719px) {
+  .milo-dialog .milo-reader { max-width: min(31rem, max(18rem, 75dvh - 8.5rem)); }
+}
+@media (max-width: 560px) {
+  .movie-stage .movie-example video { width: 48cqi; }
+  .movie-stage > img { top: 18%; left: 3.7%; width: 38%; }
+  .movie-stage > img + img { right: 3.7%; }
+}
+@container (max-width: 390px) {
+  .movie-stage .movie-example { gap: 1.3rem .6rem; }
+  .movie-stage .movie-sound { padding-inline: .75rem; }
+  .movie-stage .movie-example figcaption { font-size: .78rem; }
+  .milo-controls { gap: .42rem; font-size: .86rem; }
+  .milo-controls .milo-expand { padding-inline: .8rem; margin-left: 0; }
+}
+@container (max-width: 315px) {
+  .movie-stage .movie-example { grid-template-columns: 1fr; gap: .85rem; }
+  .milo-controls .milo-expand { font-size: .78rem; gap: .35rem; padding-inline: .55rem; }
+  .milo-controls { gap: .32rem; font-size: .79rem; flex-wrap: wrap; }
+}
 .movie-example { display: grid; gap: .85rem; justify-items: center; text-align: center; }
 .movie-sound {
   display: inline-flex; align-items: center; gap: .5rem; font-weight: 700; font-size: .86rem;
@@ -44,7 +163,6 @@
   object-fit: cover;
   box-shadow: 0 1.2rem 2.25rem #2b17182b;
 }
-.movie-stage .movie-example video { width: clamp(10rem, 46%, 14rem); border: 5px solid #271a1e; }
 .movie-example figcaption, .movie-view > span { font-size: .87rem; font-weight: 600; }
 .movie-page .ps-shell { max-width: 67rem; }
 .movie-intro { padding-top: 1.5rem; }
@@ -218,16 +336,11 @@
 .movie-ideas h3 { font-weight: 700; font-size: 1.13rem; margin-block: .45rem; }
 .movie-ideas p { color: var(--muted); line-height: 1.6; font-size: .96rem; }
 .movie-ideas > a { margin-top: 1.25rem; }
-@media (max-width: 980px) {
-  .movie-stage > img { top: 27%; }
-}
 @media (min-width: 761px) and (max-width: 920px), (max-width: 520px) {
   .movie-looks label { flex-direction: column; justify-content: center; text-align: center; gap: .3rem; padding-inline: .18rem; }
 }
 @media (max-width: 760px) {
-  .movie-maker, .movie-spotlight, .movie-ideas .ps-three-col { grid-template-columns: 1fr; }
-  .movie-spotlight { gap: 2rem; padding: 2.1rem 1.45rem 1.6rem; }
-  .movie-stage { max-width: 28rem; width: 100%; justify-self: center; }
+  .movie-maker, .movie-ideas .ps-three-col { grid-template-columns: 1fr; }
   .movie-ideas .ps-three-col { gap: 1.4rem; }
   .movie-view { min-height: 0; }
   .movie-looks label { font-size: .8rem; }

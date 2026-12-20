@@ -10,6 +10,8 @@ type VideoPage = {
   title: string;
   description: string;
   headline: string;
+  sampleTitle: string;
+  shortCaption: string;
   pitch: string;
   cta: string;
   sample: string;
@@ -27,7 +29,9 @@ export const videoCopy: Record<Locale, VideoPage> = {
     title: "AI Pet Video Generator from a Dog or Cat Photo",
     description: "Turn one dog or cat photo into a 720p AI video with music. Every paid comic order includes one video, up to 1 minute with Basic or 3 minutes with Premium.",
     headline: "See your pet move in an AI video",
-    pitch: "Every paid comic comes with one AI video. Make your pet dance, wave a paw or try your own move. Add music and download the 720p MP4.",
+    sampleTitle: "See Milo in motion",
+    shortCaption: "Milo’s run · 30 s",
+    pitch: "Each paid comic includes one 720p video with music.",
     cta: "Make an AI video",
     sample: "Milo’s run · 30 seconds · AI video",
     soundOn: "Play music", soundOff: "Mute music",
@@ -52,7 +56,9 @@ export const videoCopy: Record<Locale, VideoPage> = {
     title: "KI-Tiervideo aus einem Hunde- oder Katzenfoto erstellen",
     description: "Mit jedem gekauften Comic erhältst du ein KI-Tiervideo in 720p mit Musik. Bei Basis ist es bis zu 1 Minute lang, bei Premium bis zu 3 Minuten.",
     headline: "Dein Tier bewegt sich im KI-Video",
-    pitch: "Jeder gekaufte Comic enthält ein KI-Video. Lass dein Tier tanzen, winken oder eine eigene Bewegung machen. Wähle Musik und lade die MP4 in 720p herunter.",
+    sampleTitle: "Milo in Bewegung",
+    shortCaption: "Milos Lauf · 30 s",
+    pitch: "Jeder gekaufte Comic enthält ein 720p-Video mit Musik.",
     cta: "KI-Video erstellen",
     sample: "Milos Lauf · 30 Sekunden · KI-Video",
     soundOn: "Musik an", soundOff: "Musik aus",
@@ -77,7 +83,9 @@ export const videoCopy: Record<Locale, VideoPage> = {
     title: "Générateur de vidéos IA pour chien ou chat à partir d’une photo",
     description: "Avec chaque BD achetée, créez une vidéo IA de votre animal en musique au format MP4 720p. Jusqu’à 1 minute en Essentiel et 3 minutes en Premium.",
     headline: "Votre animal s’anime en vidéo IA",
-    pitch: "Chaque BD achetée inclut une vidéo IA. Faites danser votre animal ou décrivez son mouvement. Ajoutez votre musique et téléchargez le MP4 en 720p.",
+    sampleTitle: "Milo prend vie",
+    shortCaption: "La course de Milo · 30 s",
+    pitch: "Chaque BD achetée inclut une vidéo 720p avec musique.",
     cta: "Créer ma vidéo IA",
     sample: "La course de Milo · 30 secondes · Vidéo IA",
     soundOn: "Activer la musique", soundOff: "Couper la musique",
@@ -102,7 +110,9 @@ export const videoCopy: Record<Locale, VideoPage> = {
     title: "Gerador de vídeo com IA a partir de uma foto do seu pet",
     description: "Cada gibi pago inclui um vídeo com IA e música em MP4 720p a partir de uma foto do seu pet. Até 1 minuto no Básico e 3 minutos no Premium.",
     headline: "Veja seu pet em ação com IA",
-    pitch: "Cada gibi pago vem com um vídeo de IA. Faça seu pet dançar, dar a pata ou seguir um movimento que você descrever. Escolha a música e baixe o MP4 em 720p.",
+    sampleTitle: "Veja o Milo em ação",
+    shortCaption: "A corrida do Milo · 30 s",
+    pitch: "Cada gibi pago inclui um vídeo em 720p com música.",
     cta: "Criar vídeo com IA",
     sample: "A corrida do Milo · 30 segundos · Vídeo com IA",
     soundOn: "Ativar música", soundOff: "Silenciar música",
@@ -127,7 +137,9 @@ export const videoCopy: Record<Locale, VideoPage> = {
     title: "Generador de videos con IA a partir de una foto de tu mascota",
     description: "Cada cómic de pago incluye un video de tu mascota con IA y música en MP4 720p. Hasta 1 minuto en el plan Básico y 3 minutos en Premium.",
     headline: "Mira a tu mascota en acción con IA",
-    pitch: "Cada cómic de pago incluye un video con IA. Haz que tu mascota baile, salude o haga el movimiento que describas. Elige la música y descarga el MP4 en 720p.",
+    sampleTitle: "Mira a Milo en acción",
+    shortCaption: "La carrera de Milo · 30 s",
+    pitch: "Cada cómic de pago incluye un video en 720p con música.",
     cta: "Crear video con IA",
     sample: "La carrera de Milo · 30 segundos · Video con IA",
     soundOn: "Activar música", soundOff: "Silenciar música",

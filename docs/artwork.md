@@ -24,6 +24,25 @@ A whiskered ginger-and-white cat sea captain in a dark teal pirate tricorn with 
 
 A young floppy-eared black and white border collie rescue puppy wearing a tiny vermilion kerchief, leaning into a gentle adult human hand that reaches down from the left, the pup looks up with sparkling affectionate eyes and lifts one white paw. In a sunny green meadow path beside an open garden gate, tall daisies and a few tiny forget-me-nots, home in the distance. Intimate, enchanting first meeting, warm afternoon rays. Beautiful luminous traditional watercolor with delicate pencil, sage green, cream and honey-gold washes on toothy paper.
 
+## Super Milo! sample comic
+
+The built-in ImageGen tool used `public/art/superhero.webp` as its character and style reference. The wordless artwork is in [docs/art/super-milo.webp](art/super-milo.webp). The localized captions, dialogue and preview labels live in [lib/marketing/milo.ts](../lib/marketing/milo.ts). To rebuild the 30 static pages in [public/art/super-milo](../public/art/super-milo), run `node --import tsx scripts/render-milo.ts`. The script uses the same `panelLayout` and `renderArtwork` functions as a purchased comic. The reader never needs to run a generation job.
+
+### Illustration prompt
+
+Use case: illustration-story. Create ONE beautifully hand-inked, wordless six-panel comic strip to serve as an illustration sheet for a family story, "Super Milo!". The reference image is our fictional pet's cover. Match its illustrated corgi, white coat markings, outfit, ink style and personality precisely.
+
+Layout is crucial. Use a slightly tall 8:9 canvas (ideally 2048 x 2304). Divide it evenly with an invisible cross-grid into EXACTLY TWO COLUMNS and THREE ROWS. Each of the six rectangular pictures is a full-bleed 4:3 LANDSCAPE, identical in size. Abut the six pictures edge to edge without margins or gaps, no white space, no frames, no panel borders. The pictures will be used separately. No text, no lettering, no speech or thought bubbles, no marks or logos anywhere. Keep ears, snout and any important props within the inner 85% of each picture, large and readable.
+
+Every picture features the SAME adorable red and white Pembroke Welsh corgi with upright ears, a slim white forehead blaze, short legs, smiling white muzzle, red cape with a single plain round gold clasp at the throat, no mask or other clothes. Have clear silhouettes and beautifully varied dynamic poses. Professionally printed vintage action comic style with expressive dark navy ink brush outlines, halftone shadows, warm golden light, vermilion and cool teal-blue accents. No people, no other animals. Keep his body dog-shaped, naturally on four short legs.
+
+Top left: Striking low angle portrait. Milo stands on a brick rooftop at sunset facing right, red cape waving left, ears perked as he hears a tiny sound. Gold and orange burst of sunset over a dark indigo city skyline much like the cover. His face is large.
+Top right: A joyous flying leap LEFT across the rooftops towards us, forepaws reaching out, red cape streaming to the right, dynamic perspective, teal-blue sky with little warm yellow clouds and comic speed lines.
+Middle left: Milo skids to a stop at the open red front door of his own house in a cozy garden. His ears are tilted in surprise. Warm light spills outside from the doorway.
+Middle right: Indoors, determined Milo in profile, nose to a patterned golden rug on the floor, looking into a dark gap under a teal sofa. A tiny yellow rubber duck with orange beak peeks out of the gap.
+Bottom left: Playful close view from floor level beneath the sofa, a dog paw reaches forward and nudges the yellow rubber duck toy to safety. Milo's big curious eyes and black nose visible behind the paw.
+Bottom right: A sweet comic hero portrait. Happy Milo sitting proudly on the rug with the freed yellow rubber duck toy nestled between his front paws, head tilted, tongue out, cape draped behind, warm golden sunburst like a happy ending.
+
 ## Pet movie example
 
 These two fictional shots were made with the built-in ImageGen tool using `public/art/real-pet.webp` as reference, with this shared prompt and the two scenes below. The running portrait is the sole starting frame for the sample clip.
