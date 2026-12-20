@@ -26,7 +26,7 @@ A young floppy-eared black and white border collie rescue puppy wearing a tiny v
 
 ## Pet movie example
 
-These two fictional shots were made with the built-in ImageGen tool using `public/art/real-pet.webp` as reference, with this shared prompt and the two scenes below. The pet video maker combines these photos with the original Milo portrait and a locally composed soundtrack to produce the example in `public/video/milo.mp4`.
+These two fictional shots were made with the built-in ImageGen tool using `public/art/real-pet.webp` as reference, with this shared prompt and the two scenes below. The running portrait is the sole starting frame for the sample clip.
 
 Photorealistic pet photography for a fictional photo-movie example, vertical 4:5. Use the provided public fictional pet portrait for character reference only. Match exactly the same red and white Pembroke Welsh corgi Milo including slim white blaze, dark amber eyes, white chest, red bandana. New location and pose. No people, no other animals, no text, logos, labels, or watermarks, no frame.
 
@@ -37,6 +37,12 @@ Bright outdoor editorial action photo in a summer garden, the corgi joyfully run
 ### public/art/milo-coast.webp
 
 Golden hour lifestyle photograph beside the sea. The corgi sits on a sandy beach, in three-quarter profile with head turned over its shoulder back to camera, relaxed smiling face, ears up, glowing rim light on fur, bandana clearly visible. Foamy wave behind, small green headland and expansive sunset peach and pink sky. Beautiful analog film texture, shallow depth of field. The face is the main subject and close to image center.
+
+### public/video/milo.mp4
+
+Generated from `public/art/milo-run.webp` using the live PawStory endpoint, [fal Wan 2.2 Turbo](https://fal.ai/models/fal-ai/wan/v2.2-a14b/image-to-video/turbo/api), the playful run preset and 9:16 framing at 720p. The file is the original silent model output. Its frame at 2.15 seconds is the poster in `public/art/milo-movie.webp` and the center frame of the localized social cards.
+
+The pet runs playfully straight toward the camera with a smooth, rhythmic four-legged gait. Its paws push off and land on the ground, its ears bounce and fur ripples. The camera tracks backward at the pet’s eye level to keep the whole animal in frame as the scenery passes by. One continuous photorealistic shot with lifelike animal movement. Preserve the same pet’s face, markings, proportions, accessories, surroundings and lighting throughout.
 
 ## hero-book.webp
 

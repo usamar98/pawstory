@@ -4,7 +4,7 @@ import { adventures } from "@/lib/adventures";
 const words = {
   skip: ["Skip to content","Zum Inhalt springen","Aller au contenu","Pular para o conteúdo","Ir al contenido"],
   examples: ["Example stories","Beispielgeschichten","Albums à découvrir","Histórias de exemplo","Historias de ejemplo"],
-  video: ["Pet video maker","Tiervideo erstellen","Créer une vidéo","Vídeo de pet","Video de mascotas"],
+  video: ["AI pet videos","KI-Tiervideos","Vidéos IA","Vídeos com IA","Videos con IA"],
   how: ["How it works","So geht’s","Comment ça marche","Como funciona","Cómo funciona"],
   pricing: ["Pricing","Preise","Tarifs","Preços","Precios"],
   create: ["Create my comic","Meinen Comic gestalten","Créer ma BD","Criar meus quadrinhos","Crear mi cómic"],

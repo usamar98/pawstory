@@ -1,13 +1,13 @@
 # PawStory
 
-PawStory turns dog and cat photos into personalized digital comics and free photo movies. Customers can choose from six adventures and see a free watermarked comic cover before buying. The storefront, creation studio, checkout handoff, order reader, download interface, policies, and transactional emails support English, German, French, Brazilian Portuguese, and Mexican Spanish.
+PawStory turns dog and cat photos into personalized digital comics and short AI-generated videos. Customers can choose from six adventures and see a free watermarked comic cover before buying. The storefront, creation studio, checkout handoff, order reader, download interface, policies, and transactional emails support English, German, French, Brazilian Portuguese, and Mexican Spanish.
 
-The code is ready for provider configuration. The checkout and preview switches default to off. A credential-free build includes the storefront, the complete video maker and the comic creation steps. AI comic generation and payment require configuration.
+The code is ready for provider configuration. The checkout and preview switches default to off. A credential-free build includes the storefront, example video, video controls and comic creation steps. AI generation and checkout require hosted credentials.
 
 ## What is included
 
 - A responsive storefront with original fictional examples, a before-and-after slider, six story themes with localized hardcover previews, three illustration styles, and localized purchase-intent pages.
-- A free browser video editor with portrait and square exports, three designs, optional original instrumental music and a closing message.
+- A one-photo AI pet video generator using fal, with three movements, automatic or fixed aspect ratios and a downloadable 720p MP4.
 - Private uploads for one or two pets, up to three photos total. The browser compresses the images. The server verifies and re-encodes them before private storage.
 - A reference-based OpenAI and fal pipeline that creates a cover first, then generates paid stories, illustrations, selectable-text PDFs, web pages, and social images. Stripe Checkout and Supabase-backed job leases connect the stages.
 - Guest checkout, localized emails, expiring recovery links, private downloads, and an opt-in public cover link that can be revoked.
@@ -30,7 +30,13 @@ Use `npm run test:browser` after the build with an installed Playwright Chromium
 
 ## Pet video maker
 
-Open `/en/pet-video-maker` or its equivalent in another supported locale. Visitors can try the fictional Milo photos or choose one to six JPG, PNG or WebP images. Photos are decoded, resized and composited in the browser. One photo lasts six seconds, and two or more photos last three seconds each. Music is synthesized locally. The encoder loads on demand and uses WebCodecs through Mediabunny to produce H.264 MP4 with optional AAC, or VP8 WebM with optional Opus. Visitors need a compatible browser and should download before closing the tab. The editor sends no user images, names, captions or finished video files to the server. It has no AI, Stripe or database dependency.
+At `/en/pet-video-maker` and its localized equivalents, visitors choose one JPG, PNG or WebP up to 25 MB. They choose a head tilt, playful run or slow blink, select the composition, and confirm permission before submitting. The resulting silent 720p MP4 lasts about five seconds. The public Milo example is a saved output of the same API. Playback uses no generation credits.
+
+- Set `NEXT_PUBLIC_APP_URL`, `FAL_KEY`, `SESSION_SECRET`, the hosted Supabase URL and the service role as described below. A blank `ENABLE_VIDEOS` follows `ENABLE_PREVIEWS`. Use `true` or `false` for independent control. Video requests reuse the existing Supabase rate limiter and settings. They run independently of the comic worker, Stripe and OpenAI.
+- The browser compresses the photo. The API re-encodes it without metadata and sends a bounded inline JPEG to [Wan 2.2 Turbo](https://fal.ai/models/fal-ai/wan/v2.2-a14b/image-to-video/turbo/api) with input and output safety checks. It disables request-history payload storage, asks for a private two-hour media lifetime, and streams the result through the originating session. See [fal media retention](https://fal.ai/docs/documentation/model-apis/media-expiration).
+- The tab stores a signed reference for up to 30 minutes of access. Refreshing reconnects to the same job. Only reads retry automatically. Download before leaving. The server stores no video photos or finished clips in the comic bucket.
+- The default `DAILY_VIDEO_CENTS=100` reserves up to ten submissions per UTC day at the current estimate of $0.10 per clip, limited to 10% of the effective daily AI budget. The remaining budget goes to the comic pipeline. Pausing in the founder dashboard blocks submissions but allows retrieval. Failed or uncertain submissions can still consume slots.
+- The default `VIDEO_SESSION_LIMIT=2` and `VIDEO_IP_LIMIT=3` apply per UTC day. Lower preview limits also lower these caps. The founder dashboard reports today's reservations separately from comic costs. Confirm actual charges in fal and keep the per-video estimate in `lib/server/config.ts` aligned with the model's 720p price.
 
 ## Connect hosted Supabase
 

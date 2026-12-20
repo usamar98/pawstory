@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { themes, tiers, type ActiveTheme, type Tier } from "@/lib/core";
 import { hashAdminPassword, maxAdminPasswordInputLength, meetsAdminPasswordLength, normalizeAdminPassword, verifyAdminPassword } from "./admin-password";
-import { oneDay, privateServicesReady, setting, workerLimits } from "./config";
+import { oneDay, privateServicesReady, setting, splitAiBudget, videoCents, videoDailyKey, workerLimits } from "./config";
 import { db, rpc } from "./db";
 import { isId, keyedHash, randomToken, RequestError, secretEquals } from "./security";
 
@@ -283,7 +283,13 @@ export async function loadOwnerSettings() {
     "generation_paused,preview_session_limit,preview_ip_limit,daily_preview_cents,daily_ai_cents,disabled_tiers,updated_at",
   ).eq("id", 1).single().overrideTypes<OwnerSettings, { merge: false }>();
   if (error) throw error;
-  return { settings: data, limits: workerLimits() };
+  const limits = workerLimits();
+  const { dailyVideos } = splitAiBudget(Math.min(limits.dailyAi, data.daily_ai_cents ?? limits.dailyAi));
+  const day = new Date();
+  day.setUTCHours(0, 0, 0, 0);
+  const video = await db().from("rate_limit_windows").select("hits").eq("rate_key", videoDailyKey)
+    .eq("window_seconds", oneDay).eq("window_started_at", day.toISOString()).maybeSingle<{ hits: number }>();
+  return { settings: data, limits, dailyVideos, videoCents, videoRequests: video.error ? null : video.data?.hits ?? 0 };
 }
 
 export async function loadOwnerThemes() {

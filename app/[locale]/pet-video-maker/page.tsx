@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, ChevronRight, Plus } from "lucide-react";
+import { ArrowRight, ChevronRight, Dog, EyeClosed, PawPrint, Plus } from "lucide-react";
 import { SampleVideo } from "@/components/marketing/sample-video";
 import { StructuredData } from "@/components/marketing/structured-data";
 import { VideoMaker } from "@/components/studio/video-maker";
 import { brandName, isLocale, languageTags } from "@/lib/core";
 import { phrase } from "@/lib/messages";
 import { breadcrumbSchema, marketingMetadata, publicUrl } from "@/lib/marketing/seo";
-import { moviePath, sampleMovie, samplePoster, videoCopy } from "@/lib/marketing/video-copy";
+import { moviePath, sampleDate, sampleMovie, samplePoster, videoCopy } from "@/lib/marketing/video-copy";
 import { editorText } from "@/lib/marketing/video-editor";
 
 type Props = { params: Promise<{ locale: string }> };
@@ -38,7 +38,8 @@ export default async function MoviePage({ params }: Props) {
       offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
       video: {
         "@type": "VideoObject", name: copy.sample, description: copy.transcript, thumbnailUrl: publicUrl(samplePoster),
-        contentUrl: publicUrl(sampleMovie), uploadDate: "2026-12-20T13:42:00Z", duration: "PT9S",
+        contentUrl: publicUrl(sampleMovie), uploadDate: sampleDate, duration: "PT5S",
+        width: 720, height: 1280,
       },
     }} />
     <section className="ps-shell movie-intro" aria-labelledby="movie-heading">
@@ -50,10 +51,13 @@ export default async function MoviePage({ params }: Props) {
     <section className="ps-shell ps-block movie-ideas" aria-labelledby="ideas-heading">
       <h2 className="ps-display" id="ideas-heading">{copy.heading}</h2>
       <div className="ps-three-col">
-        {copy.ideas.map(([title, detail], index) => <article key={title}>
-          <span className={`swatch-${["party", "album", "night"][index]}`} aria-hidden="true" />
-          <h3>{title}</h3><p>{detail}</p>
-        </article>)}
+        {copy.ideas.map(([title, detail], index) => {
+          const Icon = [Dog, PawPrint, EyeClosed][index];
+          return <article key={title}>
+            <Icon size={25} aria-hidden="true" />
+            <h3>{title}</h3><p>{detail}</p>
+          </article>;
+        })}
       </div>
       <Link href={`/${locale}#examples`} className="ps-text-link">{phrase(locale, "examples")}<ArrowRight size={18} aria-hidden="true" /></Link>
     </section>

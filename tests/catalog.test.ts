@@ -5,7 +5,9 @@ import { createClient } from "@supabase/supabase-js";
 import { locales, themes } from "../lib/core";
 import { adventures } from "../lib/adventures";
 import { registerAdventures } from "../scripts/register-adventures";
-import { secondsFor } from "../lib/client/film";
+import { editorText } from "../lib/marketing/video-editor";
+import { videoCopy } from "../lib/marketing/video-copy";
+import { videoMotions, videoRatios } from "../lib/video";
 
 test("each language has six distinct covers with localized titles and an image", async () => {
   for (const locale of locales) {
@@ -50,6 +52,13 @@ test("the production catalog sync verifies the existing project and never resets
   assert.equal(catalog.get("birthday"), false);
 });
 
-test("movie length matches the published one-to-six photo timeline", () => {
-  assert.deepEqual([1, 2, 3, 4, 5, 6].map(secondsFor), [6, 6, 9, 12, 15, 18]);
+test("all locales describe the AI clip and label every supported movement and shape", () => {
+  for (const locale of locales) {
+    const text = editorText(locale);
+    for (const option of [...videoMotions, ...videoRatios]) assert.ok(text[option].trim());
+    assert.match(text.permission, /fal/);
+    assert.match(videoCopy[locale].description, /720p/);
+    assert.equal(videoCopy[locale].ideas.length, videoMotions.length);
+    assert.ok(videoCopy[locale].answers.some(([, body]) => body.includes("Wan 2.2 Turbo")));
+  }
 });

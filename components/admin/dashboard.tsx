@@ -44,7 +44,7 @@ export function AdminReports({ metrics }: { metrics: OwnerMetrics }) {
     ["Previews requested", numbers.format(metrics.previews_requested)],
     ["Paid orders", numbers.format(metrics.paid_orders)],
     ["Measured conversion", metrics.conversion_rate === null ? "—" : percent.format(metrics.conversion_rate)],
-    ["Estimated AI costs", money(metrics.ai_estimated_usd_cents, "usd")],
+    ["Estimated comic AI costs", money(metrics.ai_estimated_usd_cents, "usd")],
     ["Failed jobs", numbers.format(metrics.failed_jobs)],
   ];
 
@@ -81,7 +81,7 @@ export function AdminReports({ metrics }: { metrics: OwnerMetrics }) {
             </table>
           </div>
         )}
-        <p className="admin-note">Gross revenue includes checkout taxes before refunds and fees. Estimated contribution subtracts recorded taxes, refunds, fees, ad spend, and estimated AI costs for the USD market when the records support that calculation. It excludes overhead.</p>
+        <p className="admin-note">Gross revenue includes checkout taxes before refunds and fees. Estimated contribution subtracts recorded taxes, refunds, fees, ad spend, and estimated comic AI costs for the USD market when the records support that calculation. It excludes overhead and pet videos.</p>
       </section>
 
       <section className="admin-panel" aria-labelledby="admin-attribution">
@@ -233,9 +233,15 @@ export function AdminControls({ configuration, themes, spend, support }: {
 }
 
 function LimitsForm({ configuration }: { configuration: Settings }) {
-  const { settings, limits } = configuration;
+  const { settings, limits, videoRequests, dailyVideos, videoCents } = configuration;
   return (
     <>
+      <h3>AI pet videos today (UTC)</h3>
+      <p className="admin-note">
+        {videoRequests === null ? "Usage is unavailable." : `${videoRequests} of ${dailyVideos} slots reserved.`}
+        {" "}The daily AI budget sets aside {money(dailyVideos * videoCents, "usd")} for videos at an estimated {money(videoCents, "usd")} each.
+        Failed submissions can use a slot. Check fal for actual charges.
+      </p>
       <p className="admin-note">Use lower limits here to stay within the environment caps. Leave a limit blank to use its environment value. Pausing stops new checkout and work claims. Requests already submitted to providers can still finish.</p>
       <AdminForm key={settings.updated_at} action="limits" label="Save generation settings">
         <input type="hidden" name="revision" value={settings.updated_at} />
