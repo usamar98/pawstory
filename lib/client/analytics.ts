@@ -1,4 +1,5 @@
-import { siteUrl, type Locale } from "@/lib/core";
+import type { Locale } from "@/lib/core";
+import { apexOrigin } from "@/lib/brand";
 import { comicIntent } from "@/lib/marketing/landing-paths";
 
 export type Consent = "essential" | "analytics" | "marketing";
@@ -14,7 +15,16 @@ export function syncMarketing(enabled: boolean, publicPage: boolean) {
     document.cookie = `${name}=${value}; Path=/; Max-Age=${allowed ? 7776000 : 0}; SameSite=Lax; Secure`;
   };
   if (!allowed) {
-    if (enabled && /(?:^|;\s*)_fb[pc]=/.test(document.cookie)) { write("_fbp", ""); write("_fbc", ""); }
+    if (/(?:^|;\s*)_fb[pc]=/.test(document.cookie)) {
+      // The SDK can set cookies on the parent domain as well as the current host.
+      const parent = new URL(apexOrigin).hostname;
+      for (const name of ["_fbp", "_fbc"]) {
+        write(name, "");
+        if (location.hostname.endsWith("." + parent)) {
+          document.cookie = `${name}=; Domain=${parent}; Path=/; Max-Age=0; SameSite=Lax; Secure`;
+        }
+      }
+    }
     return;
   }
   if (!/(?:^|;\s*)_fbp=fb\.1\.\d{13}\.\d{1,16}(?:;|$)/.test(document.cookie)) {
@@ -51,16 +61,5 @@ export function track(event: string, locale: Locale, properties: Record<string, 
   const data = JSON.stringify({ event, locale, properties, projectId, path, attribution: browserAttribution() });
   void fetch("/api/analytics", {
     method: "POST", body: data, headers: { "Content-Type": "application/json" }, keepalive: true,
-  }).then(async response => {
-    // An isolated image pixel on public comic pages only. Never load a third-party
-    // library into the creator or expose the address bar, query or referrer.
-    if (!path || response.status !== 200 || browserConsent() !== "marketing") return;
-    const { pixel, id } = await response.json();
-    if (!/^\d{5,25}$/.test(pixel) || !id || browserConsent() !== "marketing") return;
-    const beacon = new Image();
-    beacon.referrerPolicy = "no-referrer";
-    beacon.src = "https://www.facebook.com/tr/?" + new URLSearchParams({
-      id: pixel, ev: "ViewContent", eid: id, dl: siteUrl + path, noscript: "1",
-    });
   }).catch(() => {});
 }

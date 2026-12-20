@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { locales, styles, themes, tiers } from "@/lib/core";
 import { privateServicesReady } from "@/lib/server/config";
@@ -46,10 +45,8 @@ export async function POST(request: Request) {
     const person = metaVisitor(request);
     const meta = metaSettings();
     if (person && meta) {
-      if (name === "landing_viewed" && path && comicIntent(locale, path)) {
-        const id = randomUUID();
-        if (meta.mode === "live") return noStore({ pixel: meta.pixel, id });
-        await sendMeta({ name: "ViewContent", visitor: person, locale, path, id });
+      if (meta.mode === "test" && name === "landing_viewed" && path && comicIntent(locale, path)) {
+        await sendMeta({ name: "ViewContent", visitor: person, locale, path });
       }
       const step = name === "photo_uploaded" ? "PhotoAdded" : name === "cover_ready" ? "CoverReady"
         : name === "checkout_started" ? "InitiateCheckout" : undefined;

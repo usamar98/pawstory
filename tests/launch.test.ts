@@ -5,7 +5,9 @@ import headers from "next/headers";
 import { siteUrl, locales, marketPricing } from "../lib/core";
 import { comicIntent, comicPath, landingPath, languagePath } from "../lib/marketing/landing-paths";
 import { POST, DELETE } from "../app/api/analytics/route";
-import { deliverMarketingPurchases, metaSettings, metaVisitor, reportPurchase, saveMarketingCheckout, type Receipt } from "../lib/server/meta";
+import { GET as noScriptView } from "../app/api/meta/pageview/route";
+import { pixelPath, privateSurface } from "../lib/client/meta-pixel";
+import { browserPixelId, deliverMarketingPurchases, metaSettings, metaVisitor, reportPurchase, saveMarketingCheckout, type Receipt } from "../lib/server/meta";
 
 function setup(t: TestContext) {
   const config = {
@@ -46,6 +48,71 @@ test("comic links keep only validated ad presets, prices and market when switchi
       assert.equal(switched.searchParams.get("tier"), tier);
     }
   }
+});
+
+test("the production Pixel is independent of CAPI and never runs in off, preview or test mode", t => {
+  setup(t);
+  assert.equal(browserPixelId(), undefined);
+  Object.assign(process.env, { META_EVENTS_MODE: "", META_TEST_EVENT_CODE: "", NEXT_PUBLIC_META_PIXEL_ID: "", META_ACCESS_TOKEN: "" });
+  assert.equal(browserPixelId(), undefined);
+  process.env.VERCEL_ENV = "preview";
+  assert.equal(browserPixelId(), undefined);
+  process.env.VERCEL_ENV = "production";
+  assert.equal(browserPixelId(), "29475574262107860");
+  assert.equal(metaSettings(), undefined);
+  process.env.NEXT_PUBLIC_META_PIXEL_ID = "12345678";
+  assert.equal(browserPixelId(), "12345678");
+  for (const mode of ["test", "off", "unknown"]) {
+    process.env.META_EVENTS_MODE = mode;
+    assert.equal(browserPixelId(), undefined);
+  }
+  process.env.META_EVENTS_MODE = "live";
+  assert.equal(browserPixelId(), "12345678");
+  process.env.META_TEST_EVENT_CODE = "TEST123";
+  assert.equal(browserPixelId(), undefined);
+  process.env.META_TEST_EVENT_CODE = "";
+  process.env.NEXT_PUBLIC_META_PIXEL_ID = "1234</script>";
+  assert.equal(browserPixelId(), undefined);
+});
+
+test("Pixel URLs omit customer details in every language", () => {
+  for (const lang of locales) {
+    for (const slug of ["orders", "share"]) {
+      assert.equal(pixelPath(lang, `/${lang}/${slug}/sensitive`), `/${lang}/${slug}`);
+    }
+    for (const slug of ["orders/id", "share/key", "create?tier=basic", "recover#token", "pet-video-maker", "admin"]) {
+      assert.ok(privateSurface(`/${lang}/${slug}`));
+    }
+    for (const slug of ["admin", "legal/unknown", "create/secret", "secret", "orders/id/secret"]) {
+      assert.equal(pixelPath(lang, `/${lang}/${slug}`), undefined);
+    }
+    for (const path of [`/${lang}`, `/${lang}/legal/privacy`, landingPath(lang, "cat")]) {
+      assert.equal(pixelPath(lang, path), path);
+      assert.equal(privateSurface(path), false);
+    }
+  }
+});
+
+test("the no-script Pixel checks consent on each request and never forwards private URLs", t => {
+  setup(t);
+  const view = (cookie: string, origin = siteUrl) => noScriptView(new Request(origin + "/api/meta/pageview?token=secret", {
+    headers: { cookie, referer: siteUrl + "/en/orders/private" },
+  }));
+  const accepted = "pawstory_consent=marketing";
+  assert.equal(view(accepted).status, 204);
+  Object.assign(process.env, { VERCEL_ENV: "production", META_EVENTS_MODE: "", META_TEST_EVENT_CODE: "" });
+  for (const cookie of ["", "other_" + accepted, accepted + "1", "pawstory_consent=essential",
+    "pawstory_consent=analytics", accepted + "; pawstory_admin_session=admin"]) {
+    assert.equal(view(cookie).status, 204);
+  }
+  assert.equal(view(accepted, "https://preview.invalid").status, 204);
+  const response = view("other=1; " + accepted);
+  assert.equal(response.status, 302);
+  assert.match(response.headers.get("cache-control")!, /no-store/);
+  assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+  const url = new URL(response.headers.get("location")!);
+  assert.equal(url.origin + url.pathname, "https://www.facebook.com/tr/");
+  assert.deepEqual(Object.fromEntries(url.searchParams), { id: "12345678", ev: "PageView", dl: siteUrl, noscript: "1" });
 });
 
 test("marketing is opt-in and isolates live Stripe, sandbox and admin activity", t => {

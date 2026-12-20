@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/marketing/store-link";
 import { ArrowRight, Check, Play, Star } from "lucide-react";
 import { AdventureCover } from "@/components/adventure-cover";
 import { formatPrice, isTierListed, tiers, type ActiveTheme, type Locale, type Tier } from "@/lib/core";

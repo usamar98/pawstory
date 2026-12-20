@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/marketing/store-link";
 import { comicPath } from "@/lib/marketing/landing-paths";
 import { Heart } from "lucide-react";
 import { brandName, type Locale } from "@/lib/core";

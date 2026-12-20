@@ -19,11 +19,11 @@ All offers are digital. Both include the PDF and online reader. The package comp
 
 ## Measurement
 
-The integration is off by default. No database change is needed. Configure these values on the server and rebuild after changing settings. Keep the access token private. The pixel ID is public.
+The production site uses Pixel `29475574262107860` after marketing consent. A blank mode enables browser events alone. Set `META_EVENTS_MODE=off` to disable both channels. Test and preview builds never send live browser events. Rebuild after changing settings. The Conversions API requires the additional server settings below. Keep the access token private.
 
 | Variable | Test environment | Production |
 | --- | --- | --- |
-| `NEXT_PUBLIC_META_PIXEL_ID` | Numeric test dataset ID | Numeric production dataset ID |
+| `NEXT_PUBLIC_META_PIXEL_ID` | Numeric test dataset ID | Optional override for the public Pixel ID |
 | `META_ACCESS_TOKEN` | Server token for the test dataset | Server token for the production dataset |
 | `META_EVENTS_MODE` | `test` | `live` on Vercel production with a live Stripe key |
 | `META_TEST_EVENT_CODE` | Code from Test Events | Leave empty |
@@ -32,13 +32,16 @@ Essential-only visitors have no optional analytics or advertising. Analytics con
 
 | Event | Trigger | Channel |
 | --- | --- | --- |
-| ViewContent | A comic offer is viewed with consent | Image pixel in production with the clean public URL. Server test event in test mode |
+| PageView | A visitor opens a page or navigates to another page | Production browser Pixel only. The admin dashboard is excluded |
+| ViewContent | A comic offer is viewed with consent | Browser Pixel in production. Server test event in test mode |
 | PhotoAdded | The browser successfully processes the selected images | Conversions API |
 | CoverReady | The cover image loads and the server verifies the owned preview | Conversions API, once per preview |
 | InitiateCheckout | Stripe returns a usable hosted checkout link | Conversions API |
 | Purchase | The worker finds a consented order with a server-confirmed payment | Conversions API with actual total and ISO currency |
 
 There is no browser Purchase tag. Do not install a second pixel or partner Purchase integration. The [Meta event parameters](https://developers.facebook.com/docs/marketing-api/conversions-api/parameters/v25.0) are built from an allowlist. Browser and click identifiers and the browser user agent are used for matching. Customer emails, images, names, story content, private URLs and access tokens are excluded from event payloads. The visitor can change consent on the cookies page.
+
+The shared head initializes the browser script on public pages after consent. Creators, orders, recovery, sharing and URLs with unrecognized query strings use an image pixel with a generic page path and no referrer. With JavaScript disabled, a first-party endpoint checks the consent cookie before redirecting the image to a site-level PageView.
 
 The existing cron job looks for matching paid orders, claims a receipt once, and retries failed deliveries after the ten-minute lease. It reuses an opaque event ID derived from the order. Successful delivery clears the matching data. Pending receipts expire after six days and the cron job cleans them up. Keep the cron running. Check for repeated marketing warnings and confirm the events in the account before relying on attribution.
 

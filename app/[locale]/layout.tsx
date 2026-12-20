@@ -10,7 +10,8 @@ import "../globals.css";
 import { brandName, isLocale, languageTags, locales, siteUrl } from "@/lib/core";
 import { phrase } from "@/lib/messages";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
-import { metaSettings } from "@/lib/server/meta";
+import { browserPixelId, metaSettings } from "@/lib/server/meta";
+import { MetaPixelFallback, MetaPixelHead } from "@/components/meta-pixel";
 import { Preferences } from "@/components/preferences";
 
 export const metadata: Metadata = {
@@ -38,14 +39,17 @@ export default async function LocaleLayout({ children, params }: {
 }) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
+  const pixelId = browserPixelId();
   return (
     <html lang={languageTags[locale]}>
+      <head>{pixelId && <MetaPixelHead id={pixelId} />}</head>
       <body>
+        {pixelId && <MetaPixelFallback />}
         <a className="site-skip" href="#page-content">{phrase(locale, "skip")}</a>
         <SiteHeader locale={locale} />
         <div id="page-content" tabIndex={-1}>{children}</div>
         <SiteFooter locale={locale} />
-        <Preferences locale={locale} marketingEnabled={Boolean(metaSettings())} />
+        <Preferences locale={locale} pixelId={pixelId} marketingEnabled={Boolean(pixelId || metaSettings())} />
       </body>
     </html>
   );

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/marketing/store-link";
 import { Film, PawPrint } from "lucide-react";
 import { brandName, type Locale } from "@/lib/core";
 import { phrase } from "@/lib/messages";

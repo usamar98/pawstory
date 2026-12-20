@@ -61,7 +61,16 @@ function one(items, key) {
   assert.ok(items[0], key);
   return items[0];
 }
+let pixelId;
 function checkCreatorLinks(html, path, locale) {
+  const head = html.split("</head>")[0];
+  const script = head.match(/<script id="mypawstory-meta-pixel">([\s\S]*?)<\/script>/)?.[1];
+  const id = script?.match(/fbq\('init', '(\d+)'\)/)?.[1] ?? "";
+  pixelId ??= id;
+  assert.equal(id, pixelId, "Inconsistent Meta Pixel on " + path);
+  assert.equal(html.split('id="mypawstory-meta-pixel"').length - 1, id ? 1 : 0, path);
+  assert.equal(html.includes('<noscript><img src="/api/meta/pageview"'), Boolean(id), path);
+  if (id) assert.ok(script.includes("fbq('track', 'PageView')"), path);
   const header = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0] ?? "";
   const links = tags(header, /<a [^>]*>/g);
   const intent = comicIntent(locale, path);
@@ -243,6 +252,7 @@ for (const locale of locales) {
   }
 }
 console.log(host, "55 public pages, 4 icon assets, reciprocal alternates, JSON-LD, robots, 10 private pages, 65 localized creator menus and 11 social images passed");
+console.log("Shared Meta Pixel on 65 pages:", pixelId || "disabled");
 if (live) {
   for (const alias of [previousOrigin, apexOrigin]) {
     for (const path of ["/sitemap.xml", "/en", "/de/personalisierter-hunde-comic?utm_source=meta&fbclid=test"]) {

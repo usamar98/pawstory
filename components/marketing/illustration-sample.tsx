@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/marketing/store-link";
 import type { ActiveTheme, Locale } from "@/lib/core";
 import { phrase } from "@/lib/messages";
 import { comicPath } from "@/lib/marketing/landing-paths";

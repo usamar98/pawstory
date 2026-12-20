@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/marketing/store-link";
 import { BookOpen } from "lucide-react";
 import { usePathname } from "next/navigation";
 import type { Locale } from "@/lib/core";

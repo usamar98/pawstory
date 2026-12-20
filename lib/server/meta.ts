@@ -14,11 +14,22 @@ const userData = z.object({
   fbc: z.string().regex(/^fb\.1\.\d{13}\.[\w-]{8,400}$/).optional(),
 });
 
+const defaultPixel = "29475574262107860";
+
+// Browser events need only the public Pixel ID. An explicit off switch,
+// preview build or Test Events configuration must never produce live views.
+export function browserPixelId() {
+  if (setting("VERCEL_ENV") !== "production" || !["", "live"].includes(setting("META_EVENTS_MODE"))
+    || setting("META_TEST_EVENT_CODE")) return;
+  const id = setting("NEXT_PUBLIC_META_PIXEL_ID") || defaultPixel;
+  return /^\d{5,25}$/.test(id) ? id : undefined;
+}
+
 export function metaSettings() {
   const mode = setting("META_EVENTS_MODE");
-  const pixel = setting("NEXT_PUBLIC_META_PIXEL_ID");
+  const pixel = mode === "live" ? browserPixelId() : setting("NEXT_PUBLIC_META_PIXEL_ID");
   const code = setting("META_TEST_EVENT_CODE");
-  if (!/^\d{5,25}$/.test(pixel) || !setting("META_ACCESS_TOKEN")) return;
+  if (!pixel || !/^\d{5,25}$/.test(pixel) || !setting("META_ACCESS_TOKEN")) return;
   if (mode === "test" && !/^(sk|rk)_live_/.test(setting("STRIPE_SECRET_KEY")) && /^TEST\w{1,60}$/.test(code)) return { mode, pixel, code } as const;
   if (mode === "live" && /^(sk|rk)_live_/.test(setting("STRIPE_SECRET_KEY")) && !code && setting("VERCEL_ENV") === "production") return { mode, pixel } as const;
 }

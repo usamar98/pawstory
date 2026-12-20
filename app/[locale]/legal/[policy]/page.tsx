@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/marketing/store-link";
 import { notFound } from "next/navigation";
 import { ArrowRight, ChevronRight } from "lucide-react";
-import { metaSettings } from "@/lib/server/meta";
+import { browserPixelId, metaSettings } from "@/lib/server/meta";
 import { brandName, isLocale } from "../../../../lib/core";
 import { phrase } from "../../../../lib/messages";
 import { CookiePreferences } from "../../../../components/marketing/cookie-preferences";
@@ -69,7 +69,7 @@ export default async function LegalDocumentPage({ params }: PageProps) {
           {page === "cookies" && <CookiePreferences label={copy.preferences} />}
           {page === "contact" && <Link className="ps-button ps-button-outline" href={`/${locale}/recover`}>{copy.order}<ArrowRight size={19} aria-hidden="true" /></Link>}
           {document.sections.map(([title, body]) => <section key={title}><h2>{title}</h2><p>{body}</p></section>)}
-          {(page === "privacy" || page === "cookies") && metaSettings() && (
+          {(page === "privacy" || page === "cookies") && (browserPixelId() || metaSettings()) && (
             <section><h2>Meta</h2><p>{metaNotice[locale]}</p><a className="underline" href="https://www.facebook.com/privacy/policy/">Meta · {phrase(locale, "privacy")}</a></section>
           )}
           {page === "privacy" && <section><h2>{copy.processors}</h2><ul className="ps-providers">{providers.map(([name, url]) => <li key={name}><a href={url}>{name}</a></li>)}</ul></section>}

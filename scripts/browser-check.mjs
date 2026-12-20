@@ -5,6 +5,7 @@ import { chromium } from "playwright-core";
 import { ALL_FORMATS, FilePathSource, Input } from "mediabunny";
 import { tsImport } from "tsx/esm/api";
 import { checkFunnel } from "./check-funnel.mjs";
+import { checkPixel } from "./check-pixel.mjs";
 
 const origin = "https://pawstory.test";
 const root = process.cwd();
@@ -18,9 +19,11 @@ const types = {
   ".rsc": "text/x-component", ".ico": "image/x-icon", ".xml": "application/xml", ".mp4": "video/mp4", ".m4a": "audio/mp4",
 };
 
-async function dispatch(route) {
+const dispatch = route => serveBuild(route, origin);
+
+async function serveBuild(route, allowedOrigin) {
   const url = new URL(route.request().url());
-  if (url.origin !== origin) { await route.abort(); return; }
+  if (url.origin !== allowedOrigin) { await route.abort(); return; }
   const pathname = decodeURIComponent(url.pathname);
   if (pathname.startsWith("/api/")) { await route.fulfill({ status: 404, json: { error: "notFound" } }); return; }
   let candidates;
@@ -107,6 +110,8 @@ const browser = await chromium.launch({
   args: ["--disable-background-networking", "--disable-logging"],
 });
 try {
+  const { siteUrl } = await tsImport("../lib/brand.ts", import.meta.url);
+  await checkPixel(browser, route => serveBuild(route, siteUrl), siteUrl);
   await checkFunnel(browser, dispatch, origin);
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 980 } });
   await desktop.route("**/*", dispatch);
