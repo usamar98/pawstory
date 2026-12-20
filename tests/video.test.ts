@@ -28,12 +28,14 @@ async function setup(t: TestContext) {
     .withMetadata().png().toBuffer();
   const id = randomUUID();
   const photo = new File([new Uint8Array(image)], "test.png", { type: "image/png" });
-  function post(overrides: Record<string, string | File> = {}, from = origin) {
+  function post(overrides: Record<string, string | File> = {}, from = origin, next?: string) {
     const body = new FormData();
     for (const [key, value] of Object.entries({ id, photo, permission: "yes", motion: "run", ratio: "9:16", ...overrides })) {
       body.set(key, value);
     }
-    return route.POST(new Request(origin + "/api/video", { method: "POST", headers: { origin: from }, body }));
+    return route.POST(new Request(origin + "/api/video", { method: "POST", headers: {
+      origin: from, ...(next && { "x-pawstory-next": next }),
+    }, body }));
   }
   function poll(ticket: string) {
     return route.GET(new Request(origin + "/api/video", { headers: { "x-pawstory-video": ticket } }));
@@ -71,8 +73,62 @@ async function setup(t: TestContext) {
     calls.downloads.push(request);
     return new Response("....ftypisom", { headers: { "Content-Type": "video/mp4" } });
   });
-  return { post, poll, sessions, calls };
+  return { post, poll, sessions, calls, photo };
 }
+
+test("a long movie requires each completed scene and spends one fal allowance per five seconds", async (t) => {
+  const { post, poll, calls, photo, sessions } = await setup(t);
+  const shots = { duration: "180" };
+  for (const duration of ["-1", "0", "31", "600"]) assert.equal((await post({ duration })).status, 422);
+  assert.equal((await post({ ...shots, index: "36" })).status, 422);
+  assert.equal((await post({ ...shots, index: "1" })).status, 410);
+  let next: string | undefined;
+  const prompts = new Set();
+  for (let index = 0; index <= 10; index++) {
+    const fields = { ...shots, index: String(index), ...(index === 5 && { anchor: photo }) };
+    if (index === 1) {
+      assert.equal((await post({ ...fields, duration: "60" }, origin, next)).status, 410);
+      assert.equal((await post({ ...fields, motion: "tilt" }, origin, next)).status, 410);
+      const owner = sessions.get("pawstory_session")!;
+      sessions.set("pawstory_session", "x".repeat(43));
+      assert.equal((await post(fields, origin, next)).status, 410);
+      sessions.set("pawstory_session", owner);
+    }
+    const r = await post(fields, origin, next);
+    if (index === 10) {
+      assert.deepEqual(await r.json(), { error: "capacity" });
+      break;
+    }
+    assert.equal(r.status, 202);
+    const { ticket } = await r.json();
+    assert.equal((await post(fields, origin, next)).status, 429);
+    const input = await calls.submissions[index].json();
+    prompts.add(input.prompt);
+    assert.equal(!!input.end_image_url, index === 5);
+    calls.status = "IN_PROGRESS";
+    assert.equal((await poll(ticket)).headers.get("x-pawstory-next"), null);
+    calls.status = "COMPLETED";
+    const done = await poll(ticket);
+    next = done.headers.get("x-pawstory-next")!;
+    assert.ok(next);
+  }
+  assert.equal(prompts.size, 10);
+  assert.equal(calls.submissions.length, 10);
+  assert.equal(calls.counters.get("video:daily"), 10);
+  assert.equal([...calls.counters.entries()].find(([k]) => k.startsWith("video:session:"))?.[1], 1);
+});
+
+test("signed continuations allow next-day resumption, expire, and stop at the selected duration", async (t) => {
+  await setup(t);
+  const { nextScene, verifyContinuation } = await import("../lib/server/video");
+  const plan = { id: randomUUID(), motion: "tilt", ratio: "auto", duration: "30", index: 4 } as const;
+  const last = { ...plan, index: 5 };
+  const now = Date.now();
+  const proof = nextScene("owner", plan, now)!;
+  assert.doesNotThrow(() => verifyContinuation("owner", last, proof, now + 86_400_000));
+  assert.throws(() => verifyContinuation("owner", last, proof, now + 8 * 86_400_000), /expired/);
+  assert.equal(nextScene("owner", last, now), undefined);
+});
 
 test("one photo becomes a single safety-checked Wan request and the owner can poll and fetch a private MP4", async (t) => {
   const { post, poll, calls, sessions } = await setup(t);
@@ -150,7 +206,7 @@ test("uncertain submission never retries and expired video handles cannot be rep
   const now = Date.now();
   const id = randomUUID();
   const ticket = videoTicket("owner", id, now);
-  assert.equal(videoForTicket("owner", ticket, now), id);
+  assert.equal(videoForTicket("owner", ticket, now).id, id);
   assert.throws(() => videoForTicket("owner", ticket, now + 1_800_000), /expired/);
   assert.throws(() => videoForTicket("owner", ticket.replace(id, randomUUID()), now), /notFound/);
   const { splitAiBudget } = await import("../lib/server/config");

@@ -4,14 +4,16 @@ import { readVideo, submitVideo } from "@/lib/generation/video";
 import { videoEnabled } from "@/lib/server/config";
 import { maxPhotoBytes, normalizePhoto, parseUpload } from "@/lib/server/input";
 import { assertOrigin, errorResponse, ipHash, noStore, rateLimit, RequestError, session } from "@/lib/server/security";
-import { reserveVideo, videoForTicket, videoTicket } from "@/lib/server/video";
-import { videoMotions, videoRatios } from "@/lib/video";
+import { nextScene, reserveVideo, verifyContinuation, videoForTicket, videoTicket } from "@/lib/server/video";
+import { needsAnchor, sceneCount, videoDurations, videoMotions, videoRatios } from "@/lib/video";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const submission = z.strictObject({
-  id: z.uuid(), permission: z.literal("yes"), photo: z.instanceof(File),
+  id: z.uuid().toLowerCase(), permission: z.literal("yes"), photo: z.instanceof(File),
+  anchor: z.instanceof(File).optional(), duration: z.enum(videoDurations).default("5"),
+  index: z.string().regex(/^(0|[1-9]\d?)$/).default("0").transform(Number),
   motion: z.enum(videoMotions), ratio: z.enum(videoRatios),
 });
 
@@ -20,16 +22,24 @@ export async function POST(request: Request) {
     assertOrigin(request);
     if (!videoEnabled()) throw new RequestError("unavailable", 503);
     const ip = ipHash(request);
-    await rateLimit("video:ingress:" + ip, 12, 300);
-    const form = await parseUpload(request, maxPhotoBytes + 16_384);
+    const continuation = request.headers.get("x-pawstory-next");
+    if (continuation) await rateLimit("video:continuation:" + ip, 45, 300);
+    else await rateLimit("video:ingress:" + ip, 12, 300);
+    const form = await parseUpload(request, maxPhotoBytes * 2 + 16_384);
     const input = submission.safeParse(Object.fromEntries(form));
     if (!input.success || form.getAll("photo").length !== 1) throw new RequestError("invalid", 422);
-    const { id, photo, motion, ratio } = input.data;
-    const jpeg = await normalizePhoto(photo);
+    const { id, photo, motion, ratio, duration, index, anchor } = input.data;
+    const plan = { id, motion, ratio, duration, index };
+    if (index >= sceneCount(duration) || !!anchor !== needsAnchor(plan) || form.getAll("anchor").length > 1) {
+      throw new RequestError("invalid", 422);
+    }
     const owner = (await session(true))!;
-    await reserveVideo(owner, ip, id.toLowerCase());
-    const requestId = await submitVideo(jpeg, motion, ratio);
-    return noStore({ ticket: videoTicket(owner, requestId), status: "queued" }, 202);
+    verifyContinuation(owner, plan, continuation);
+    const jpeg = await normalizePhoto(photo);
+    const end = anchor ? await normalizePhoto(anchor) : undefined;
+    await reserveVideo(owner, ip, plan);
+    const requestId = await submitVideo(jpeg, plan, end);
+    return noStore({ ticket: videoTicket(owner, requestId, Date.now(), plan), status: "queued" }, 202);
   } catch (error) {
     if (error instanceof GenerationError) {
       console.error("Pet video submission failed", error.code);
@@ -41,13 +51,17 @@ export async function POST(request: Request) {
 
 export async function GET(request: Request) {
   try {
-    const id = videoForTicket(await session(), request.headers.get("x-pawstory-video"));
+    const owner = await session();
+    if (!owner) throw new RequestError("notFound", 404);
+    const { id, plan } = videoForTicket(owner, request.headers.get("x-pawstory-video"));
     await rateLimit("video:poll:" + id, 30, 60);
     const result = await readVideo(id);
     if (result.state === "failed") throw new RequestError("failed", 422);
     if (result.state !== "complete") return noStore({ status: result.state === "IN_QUEUE" ? "queued" : "generating" }, 202);
     // Stream the MP4 through this session. Never expose a CDN credential or cache a visitor's video.
+    const continuation = nextScene(owner, plan);
     return new Response(result.stream, { headers: {
+      ...(continuation && { "X-Pawstory-Next": continuation }),
       "Content-Type": "video/mp4", "Content-Disposition": 'attachment; filename="PawStory.mp4"',
       "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, noarchive", "X-Content-Type-Options": "nosniff",
     } });
