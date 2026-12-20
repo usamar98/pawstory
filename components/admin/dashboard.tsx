@@ -238,8 +238,8 @@ function LimitsForm({ configuration }: { configuration: Settings }) {
     <>
       <h3>AI pet videos today (UTC)</h3>
       <p className="admin-note">
-        {videoRequests === null ? "Usage is unavailable." : `${videoRequests} of ${dailyVideos} slots reserved.`}
-        {" "}The daily AI budget sets aside {money(dailyVideos * videoCents, "usd")} for videos at an estimated {money(videoCents, "usd")} each.
+        {videoRequests === null ? "Usage is unavailable." : `${videoRequests} of ${dailyVideos} five-second scenes reserved.`}
+        {" "}The daily AI budget sets aside {money(dailyVideos * videoCents, "usd")} for videos at an estimated {money(videoCents, "usd")} per scene. A 30-second video uses six scenes.
         Failed submissions can use a slot. Check fal for actual charges.
       </p>
       <p className="admin-note">Use lower limits here to stay within the environment caps. Leave a limit blank to use its environment value. Pausing stops new checkout and work claims. Requests already submitted to providers can still finish.</p>

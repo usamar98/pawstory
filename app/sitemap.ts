@@ -23,7 +23,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...(path === moviePath && { videos: [{
       title: videoCopy[locale].sample, description: videoCopy[locale].transcript,
       thumbnail_loc: publicUrl(samplePoster), content_loc: publicUrl(sampleMovie),
-      duration: 5, publication_date: sampleDate,
+      duration: 30, publication_date: sampleDate,
     }] }),
     ...details,
   })));

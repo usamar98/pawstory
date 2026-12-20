@@ -1,40 +1,31 @@
-import type { VideoMotion, VideoRatio } from "../video";
+import type { VideoPlan } from "../video";
 
-const jobKey = "pawstory.video";
 export type VideoProgress = "queued" | "generating" | "receiving";
-export type VideoProblem = "badPhoto" | "failed" | "limited" | "capacity" | "unavailable" | "unconfirmed" | "expired" | "interrupted" | "provider";
+export type VideoProblem = "badPhoto" | "failed" | "limited" | "capacity" | "unavailable" | "unconfirmed" | "expired" | "interrupted" | "provider" | "storage" | "busy" | "exportFailed";
 export class VideoError extends Error {
   constructor(readonly reason: VideoProblem) { super(reason); }
 }
 
-// Only persist the short-lived handle in this tab. It requires the matching HttpOnly session.
-export function pendingVideo() {
-  try { return sessionStorage.getItem(jobKey); } catch { return null; }
-}
-
-export function rememberVideo(ticket?: string) {
-  try {
-    if (ticket) sessionStorage.setItem(jobKey, ticket);
-    else sessionStorage.removeItem(jobKey);
-  } catch { /* Storage may be disabled. Current-page generation still works. */ }
-}
-
-export async function startVideo(photo: File, motion: VideoMotion, ratio: VideoRatio, signal: AbortSignal) {
+export async function startVideo(photo: File, plan: VideoPlan, signal: AbortSignal, proof?: string, anchor?: File) {
   const form = new FormData();
   form.set("photo", photo);
-  form.set("id", crypto.randomUUID());
-  form.set("motion", motion);
-  form.set("ratio", ratio);
+  if (anchor) form.set("anchor", anchor);
+  form.set("id", plan.id);
+  form.set("motion", plan.motion);
+  form.set("ratio", plan.ratio);
+  form.set("duration", plan.duration);
+  form.set("index", String(plan.index));
   form.set("permission", "yes");
   // A failed POST can still have reached the model. Never re-submit automatically.
   const response = await fetch("/api/video", {
-    method: "POST", body: form, signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
+    method: "POST", body: form, headers: proof ? { "x-pawstory-next": proof } : {},
+    signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
   });
   const data = await response.json();
   if (response.status === 202 && typeof data.ticket === "string" && data.ticket) return data.ticket as string;
   switch (data.error) {
     case "invalid": case "photoInvalid": throw new VideoError("badPhoto");
-    case "capacity": case "limited": case "provider": case "unconfirmed": throw new VideoError(data.error);
+    case "expired": case "capacity": case "limited": case "provider": case "unconfirmed": throw new VideoError(data.error);
     default: throw new VideoError("unavailable");
   }
 }
@@ -67,7 +58,7 @@ export async function receiveVideo(ticket: string, signal: AbortSignal, progress
         progress("receiving");
         const clip = await response.blob();
         if (await clip.slice(4, 8).text() !== "ftyp") throw new VideoError("failed");
-        return clip;
+        return { clip, next: response.headers.get("x-pawstory-next") ?? undefined };
       }
       if (response.status === 404 || response.status === 410) throw new VideoError("expired");
       if (response.status === 422) throw new VideoError("failed");

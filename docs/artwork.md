@@ -38,9 +38,13 @@ Bright outdoor editorial action photo in a summer garden, the corgi joyfully run
 
 Golden hour lifestyle photograph beside the sea. The corgi sits on a sandy beach, in three-quarter profile with head turned over its shoulder back to camera, relaxed smiling face, ears up, glowing rim light on fur, bandana clearly visible. Foamy wave behind, small green headland and expansive sunset peach and pink sky. Beautiful analog film texture, shallow depth of field. The face is the main subject and close to image center.
 
-### public/video/milo.mp4
+### public/video/milo-30.mp4
 
-Generated from `public/art/milo-run.webp` using the live PawStory endpoint, [fal Wan 2.2 Turbo](https://fal.ai/models/fal-ai/wan/v2.2-a14b/image-to-video/turbo/api), the playful run preset and 9:16 framing at 720p. The file is the original silent model output. Its frame at 2.15 seconds is the poster in `public/art/milo-movie.webp` and the center frame of the localized social cards.
+Generated from `public/art/milo-run.webp` using the live PawStory endpoint, [fal Wan 2.2 Turbo](https://fal.ai/models/fal-ai/wan/v2.2-a14b/image-to-video/turbo/api), the playful run preset and 9:16 framing at 720p. Six successive renders use the last frame of each previous scene. The web copy is compressed at 720p for the homepage. Its frame at 2.15 seconds supplies the poster in `public/art/milo-movie.webp` and the center of the localized social cards. The earlier five-second silent render, `public/video/milo.mp4`, remains a test fixture.
+
+### public/music/
+
+The accompanying playful instrumental and the alternate gentle instrumental are original synthesized compositions. `scripts/build-music.mjs` renders stereo AAC tracks with musical endings every 30 seconds and separate five-second previews. No third-party samples or music API are needed.
 
 The pet runs playfully straight toward the camera with a smooth, rhythmic four-legged gait. Its paws push off and land on the ground, its ears bounce and fur ripples. The camera tracks backward at the pet’s eye level to keep the whole animal in frame as the scenery passes by. One continuous photorealistic shot with lifelike animal movement. Preserve the same pet’s face, markings, proportions, accessories, surroundings and lighting throughout.
 

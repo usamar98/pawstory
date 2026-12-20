@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Volume2, VolumeX } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
-export function ClipPlayer({ src, poster, label }: { src: string; poster: string; label: string }) {
+export function ClipPlayer({ src, poster, label, soundOn, soundOff }: {
+  src: string; poster: string; label: string; soundOn: string; soundOff: string;
+}) {
+  const [muted, setMuted] = useState(true);
   const player = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const video = player.current;
@@ -22,6 +26,17 @@ export function ClipPlayer({ src, poster, label }: { src: string; poster: string
     return () => observer.disconnect();
   }, []);
 
-  return <video ref={player} width={720} height={1280} controls muted loop playsInline preload="none"
-    poster={poster} src={src} aria-label={label} aria-describedby="sample-description" />;
+  return <>
+    <video ref={player} width={720} height={1280} controls muted={muted} loop playsInline preload="none"
+      onVolumeChange={(event) => setMuted(event.currentTarget.muted)}
+      poster={poster} src={src} aria-label={label} aria-describedby="sample-description" />
+    <button type="button" className="movie-sound" onClick={() => {
+      const video = player.current;
+      if (!video) return;
+      video.muted = !video.muted;
+      if (!video.muted && video.paused) void video.play().catch(() => {});
+    }}>
+      {muted ? <VolumeX size={17} /> : <Volume2 size={17} />}{muted ? soundOn : soundOff}
+    </button>
+  </>;
 }

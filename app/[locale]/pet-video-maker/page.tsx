@@ -38,7 +38,7 @@ export default async function MoviePage({ params }: Props) {
       offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
       video: {
         "@type": "VideoObject", name: copy.sample, description: copy.transcript, thumbnailUrl: publicUrl(samplePoster),
-        contentUrl: publicUrl(sampleMovie), uploadDate: sampleDate, duration: "PT5S",
+        contentUrl: publicUrl(sampleMovie), uploadDate: sampleDate, duration: "PT30S",
         width: 720, height: 1280,
       },
     }} />

@@ -30,6 +30,11 @@
 }
 .movie-stage > img + img { left: auto; right: 1%; transform: rotate(14deg); }
 .movie-example { display: grid; gap: .85rem; justify-items: center; text-align: center; }
+.movie-sound {
+  display: inline-flex; align-items: center; gap: .5rem; font-weight: 700; font-size: .86rem;
+  background: #fff7e9; color: #68291d; border: 1px solid #ddbc9a; border-radius: 2rem; padding: .6rem 1rem;
+}
+.movie-sound:hover { background: #ffe8c7; }
 .movie-example video {
   display: block;
   background: #f8c6a8;
@@ -88,6 +93,17 @@
   border-radius: .6rem;
   padding-inline: .7rem;
 }
+.movie-options { display: grid; grid-template-columns: 1.15fr 1fr; gap: .75rem; }
+.movie-format { min-width: 0; }
+.movie-music { display: flex; align-items: flex-end; gap: .75rem; }
+.movie-music label { flex: 1; }
+.movie-music label svg { display: inline; vertical-align: -.15em; margin-right: .4rem; }
+.movie-listen { display: flex; align-items: center; justify-content: center; gap: .45rem; height: 2.85rem; padding: 0 1rem; color: var(--accent-dark); font-weight: 700; border: 1px solid var(--line); border-radius: .6rem; }
+.movie-listen:hover { background: #fff3ed; }
+.movie-hint { margin-block: -.3rem; font-size: .85rem; line-height: 1.45; color: var(--muted); }
+.movie-progress [role="status"] { display: grid; gap: .8rem; justify-items: center; }
+.movie-progress progress { width: min(100%, 22rem); height: .7rem; accent-color: var(--accent); }
+.movie-progress span { font-size: .89rem; font-weight: 700; }
 .movie-looks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
 .movie-looks legend { margin-bottom: .5rem; }
 .movie-looks label {
@@ -166,4 +182,9 @@
   .movie-maker { margin-top: 1.25rem; }
   .movie-controls { padding: 1rem; }
   .movie-pick { font-size: .93rem; }
+  .movie-format select { font-size: .9rem; padding-inline: .35rem; }
+  .movie-listen { padding-inline: .6rem; }
+}
+@media (max-width: 380px) {
+  .movie-options { grid-template-columns: 1fr; }
 }

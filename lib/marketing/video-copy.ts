@@ -1,9 +1,9 @@
 import type { Locale } from "@/lib/core";
 
 export const moviePath = (locale: Locale) => `/${locale}/pet-video-maker`;
-export const sampleMovie = "/video/milo.mp4";
+export const sampleMovie = "/video/milo-30.mp4";
 export const samplePoster = "/art/milo-movie.webp";
-export const sampleDate = "2026-12-20T14:30:49Z";
+export const sampleDate = "2026-12-20T16:43:38Z";
 
 type VideoPage = {
   title: string;
@@ -12,6 +12,8 @@ type VideoPage = {
   pitch: string;
   cta: string;
   sample: string;
+  soundOn: string;
+  soundOff: string;
   transcript: string;
   heading: string;
   ideas: [string, string][];
@@ -22,12 +24,13 @@ type VideoPage = {
 export const videoCopy: Record<Locale, VideoPage> = {
   en: {
     title: "AI Pet Video Generator from a Dog or Cat Photo",
-    description: "Turn one photo of your dog or cat into a five-second AI video. Choose a head tilt, a playful run or a slow blink, then download a silent 720p MP4.",
+    description: "Turn one dog or cat photo into an AI video with music. Choose 5 or 30 seconds, 1, 2 or 3 minutes and download your pet’s movie as a 720p MP4.",
     headline: "See your pet move in an AI video",
-    pitch: "One photo is enough. Pick the curious tilt of a head, a run straight to you or a sleepy blink. AI creates the movement, and you can save the clip to your phone.",
+    pitch: "Pick a photo, then choose a curious head tilt, a playful run or a sleepy blink. Add a playful or gentle soundtrack and save up to three minutes of your pet in motion.",
     cta: "Make an AI video",
-    sample: "Milo’s run · AI video from one photo",
-    transcript: "A silent AI video of Milo, a corgi in a red bandana, running toward the camera through a sunny meadow of yellow and white flowers.",
+    sample: "Milo’s run · 30 seconds · AI video",
+    soundOn: "Play music", soundOff: "Mute music",
+    transcript: "Milo, a corgi in a red bandana, runs through a sunny meadow, bounds toward the camera and slows to a stop. A lively instrumental plays throughout.",
     heading: "Which photo works best?",
     ideas: [
       ["A curious head tilt", "Choose a portrait with both eyes in focus and space around the ears. That little tilt looks most natural when your pet is already looking at you."],
@@ -38,19 +41,20 @@ export const videoCopy: Record<Locale, VideoPage> = {
     answers: [
       ["How can I animate a photo of my dog or cat?", "Choose a single JPG, PNG or WebP up to 25 MB. Pick a movement and a format, confirm permission to use the photo and start generation. Keep the tab open while fal creates the video."],
       ["What does the AI change?", "Wan 2.2 Turbo on fal uses your photo as the first frame and generates the movement that follows. Markings, paws and scenery may change slightly. For best results, choose a clear picture of one pet without people."],
-      ["Can I download the video?", "Yes. You get a silent 720p MP4 about five seconds long. Choose portrait for stories, square for posts or landscape for wide screens. A different shape can crop the edges. Save the MP4 before you leave."],
-      ["Is it free?", "Yes, while daily slots last. No signup, card or comic purchase is required. There are also limits per browser and network. Watching Milo’s example uses no slots."],
-      ["Where does my photo go?", "PawStory resizes your photo and sends it to fal for this clip. We don’t add the photo to your comic library or publish the video. This tab can retrieve the result for up to 30 minutes after you start."],
+      ["Can I download the video?", "Yes. Choose 5 or 30 seconds, 1, 2 or 3 minutes. Your 720p MP4 includes the background music you select, or you can choose no music. Portrait, square and landscape formats can crop the edges."],
+      ["Is it free?", "Yes, within daily site, browser and network limits. Each five-second scene uses one slot. Longer videos can take several days. Resume here in the same browser after midnight UTC, or save the scenes you have. Watching Milo is free."],
+      ["Where does my photo go?", "PawStory sends the resized photo and selected frames to fal to continue the motion. Completed scenes stay in this browser. Start over to remove them. We also clear them when you return after seven days of inactivity. We never publish your video."],
     ],
   },
   de: {
     title: "KI-Tiervideo aus einem Hunde- oder Katzenfoto erstellen",
-    description: "Erstelle aus einem Foto deines Hundes oder deiner Katze ein fünfsekündiges KI-Video. Wähle eine Bewegung und lade den stummen Clip als MP4 in 720p herunter.",
+    description: "Erstelle aus einem Hunde- oder Katzenfoto ein KI-Video mit Musik. Wähle 5 oder 30 Sekunden, 1, 2 oder 3 Minuten und lade die MP4 in 720p herunter.",
     headline: "Dein Tier bewegt sich im KI-Video",
-    pitch: "Ein Foto genügt. Dein Tier neigt neugierig den Kopf, flitzt auf dich zu oder blinzelt verschlafen. Wähle die Bewegung und speichere das KI-Video auf deinem Handy.",
+    pitch: "Ein Foto genügt. Dein Tier neigt neugierig den Kopf, flitzt auf dich zu oder blinzelt verschlafen. Wähle fröhliche oder sanfte Musik für dein Video von bis zu drei Minuten.",
     cta: "KI-Video erstellen",
-    sample: "Milos Lauf · KI-Video aus einem Foto",
-    transcript: "In diesem stummen KI-Video läuft Corgi Milo mit einem roten Halstuch über eine sonnige Wiese voller gelber und weißer Blumen auf die Kamera zu.",
+    sample: "Milos Lauf · 30 Sekunden · KI-Video",
+    soundOn: "Musik an", soundOff: "Musik aus",
+    transcript: "Corgi Milo mit rotem Halstuch läuft über eine sonnige Wiese, springt auf die Kamera zu und bleibt stehen. Dazu spielt fröhliche Instrumentalmusik.",
     heading: "Welches Foto passt am besten?",
     ideas: [
       ["Neugierig den Kopf neigen", "Wähle ein Porträt mit scharfen Augen und etwas Platz um die Ohren. Der Blick in die Kamera wirkt besonders natürlich."],
@@ -61,19 +65,20 @@ export const videoCopy: Record<Locale, VideoPage> = {
     answers: [
       ["Wie animiere ich ein Hunde- oder Katzenfoto?", "Wähle ein JPG, PNG oder WebP bis 25 MB, eine Bewegung und ein Format. Bestätige, dass du das Foto verwenden darfst. Starte die Erstellung und lass den Tab offen, während fal das Video erzeugt."],
       ["Was verändert die KI?", "Wan 2.2 Turbo auf fal nutzt dein Foto als erstes Bild und erzeugt die Bewegung. Fellzeichnung, Pfoten und Umgebung können leicht abweichen. Nimm ein klares Bild eines einzelnen Tiers ohne Menschen."],
-      ["Kann ich das Video herunterladen?", "Ja, als stumme MP4 in 720p mit etwa fünf Sekunden Länge. Hochformat passt zu Storys, ein Quadrat zu Beiträgen und Querformat zu breiten Bildschirmen. Ein Formatwechsel kann den Rand beschneiden. Speichere den Clip vor dem Verlassen der Seite."],
-      ["Ist es kostenlos?", "Ja, solange das Tageskontingent reicht. Du brauchst weder Konto noch Karte oder Comic. Pro Browser und Netzwerk gelten zusätzliche Grenzen. Milos Beispiel kannst du jederzeit ansehen."],
-      ["Was passiert mit meinem Foto?", "PawStory verkleinert das Foto und sendet es für den Clip an fal. Es kommt nicht in deine Comic-Sammlung. Das Video bleibt privat und lässt sich in diesem Tab bis zu 30 Minuten nach dem Start abrufen."],
+      ["Kann ich das Video herunterladen?", "Ja. Wähle 5 oder 30 Sekunden, 1, 2 oder 3 Minuten. Die MP4 in 720p enthält auf Wunsch Hintergrundmusik. Hochformat, Quadrat und Querformat können die Bildränder beschneiden."],
+      ["Ist es kostenlos?", "Ja, im Rahmen der Tageslimits für die Website, den Browser und das Netzwerk. Jede Szene von fünf Sekunden verbraucht einen Platz. Längere Filme können mehrere Tage dauern. Mach ab Mitternacht UTC im selben Browser weiter oder speichere fertige Szenen. Milos Video ist frei zugänglich."],
+      ["Was passiert mit meinem Foto?", "PawStory sendet das verkleinerte Foto und einzelne Videobilder für die nächste Szene an fal. Fertige Szenen bleiben in diesem Browser. Beim Neustart oder beim nächsten Besuch nach sieben Tagen Inaktivität löschen wir sie. Dein Video bleibt privat."],
     ],
   },
   fr: {
     title: "Générateur de vidéos IA pour chien ou chat à partir d’une photo",
-    description: "Animez une photo de votre chien ou chat avec l’IA. Choisissez un mouvement et téléchargez une vidéo silencieuse de cinq secondes en MP4 720p.",
+    description: "Animez une photo de votre chien ou chat avec l’IA. Choisissez 5 ou 30 secondes, 1, 2 ou 3 minutes et téléchargez la vidéo avec musique en MP4 720p.",
     headline: "Votre animal s’anime en vidéo IA",
-    pitch: "Une seule photo suffit. Une tête qui se penche, une course vers vous ou un regard endormi… Choisissez le mouvement et enregistrez la vidéo sur votre téléphone.",
+    pitch: "Une tête qui se penche, une course vers vous ou un regard endormi… Choisissez une photo et une musique douce ou enjouée pour un film de trois minutes maximum.",
     cta: "Créer ma vidéo IA",
-    sample: "La course de Milo · Vidéo IA à partir d’une photo",
-    transcript: "Dans cette vidéo IA sans son, Milo, un corgi au foulard rouge, court vers la caméra dans un pré ensoleillé parsemé de fleurs jaunes et blanches.",
+    sample: "La course de Milo · 30 secondes · Vidéo IA",
+    soundOn: "Activer la musique", soundOff: "Couper la musique",
+    transcript: "Milo, un corgi au foulard rouge, traverse un pré ensoleillé, bondit vers la caméra et s’arrête sur une musique instrumentale enjouée.",
     heading: "Quelle photo choisir ?",
     ideas: [
       ["La tête penchée", "Choisissez un portrait avec les deux yeux bien nets et de la place autour des oreilles. Le regard vers l’objectif rend le mouvement plus naturel."],
@@ -84,19 +89,20 @@ export const videoCopy: Record<Locale, VideoPage> = {
     answers: [
       ["Comment animer une photo de mon chien ou de mon chat ?", "Choisissez un seul fichier JPG, PNG ou WebP de 25 Mo maximum, un mouvement et un format. Confirmez vos droits sur la photo et lancez la création. Gardez l’onglet ouvert pendant que fal génère la vidéo."],
       ["Que change l’IA ?", "Wan 2.2 Turbo sur fal utilise la photo comme première image et génère la suite du mouvement. Le pelage, les pattes et le décor peuvent varier légèrement. Préférez une photo nette d’un seul animal sans personne dans le cadre."],
-      ["Puis-je télécharger la vidéo ?", "Oui, au format MP4 720p, sans son, pour environ cinq secondes. Choisissez le portrait pour une story, le carré pour une publication ou le paysage pour un grand écran. Un changement de format peut rogner les bords. Enregistrez la vidéo avant de partir."],
-      ["Est-ce gratuit ?", "Oui, dans la limite du quota quotidien. Aucun compte, carte ou achat de BD nécessaire. Des limites s’appliquent aussi par navigateur et par réseau. Regarder Milo ne consomme aucun crédit."],
-      ["Où va ma photo ?", "PawStory redimensionne la photo et l’envoie à fal pour cette vidéo. La photo n’est pas ajoutée à votre collection de BD et la vidéo reste privée. Cet onglet permet de récupérer la vidéo pendant les 30 minutes qui suivent le lancement."],
+      ["Puis-je télécharger la vidéo ?", "Oui. Choisissez 5 ou 30 secondes, 1, 2 ou 3 minutes. Le fichier MP4 720p inclut la musique choisie si vous le souhaitez. Les formats portrait, carré et paysage peuvent rogner les bords."],
+      ["Est-ce gratuit ?", "Oui, dans la limite des quotas quotidiens du site, du navigateur et du réseau. Chaque scène de cinq secondes utilise un crédit. Une longue vidéo peut prendre plusieurs jours. Reprenez après minuit UTC dans ce navigateur ou enregistrez les scènes terminées. Regarder Milo est gratuit."],
+      ["Où va ma photo ?", "PawStory transmet à fal la photo redimensionnée et certaines images pour enchaîner les scènes. Les scènes restent dans ce navigateur. Elles sont effacées si vous recommencez ou revenez après sept jours d’inactivité. La vidéo reste privée."],
     ],
   },
   "pt-br": {
     title: "Gerador de vídeo com IA a partir de uma foto do seu pet",
-    description: "Anime uma foto do seu cachorro ou gato com IA. Escolha o movimento e baixe um vídeo de cinco segundos em MP4, sem som, com resolução de 720p.",
+    description: "Transforme uma foto de cachorro ou gato em vídeo com IA e música. Escolha 5 ou 30 segundos, 1, 2 ou 3 minutos e baixe o MP4 em 720p.",
     headline: "Veja seu pet em ação com IA",
-    pitch: "Basta uma foto. Seu pet pode inclinar a cabeça, correr até você ou piscar com sono. Escolha o movimento e salve o vídeo no celular.",
+    pitch: "Basta uma foto. Seu pet pode inclinar a cabeça, correr até você ou piscar com sono. Escolha uma trilha alegre ou suave para um vídeo de até três minutos.",
     cta: "Criar vídeo com IA",
-    sample: "A corrida do Milo · Vídeo com IA a partir de uma foto",
-    transcript: "Neste vídeo sem som gerado por IA, Milo, um corgi de bandana vermelha, corre em direção à câmera por um campo ensolarado com flores amarelas e brancas.",
+    sample: "A corrida do Milo · 30 segundos · Vídeo com IA",
+    soundOn: "Ativar música", soundOff: "Silenciar música",
+    transcript: "Milo, um corgi de bandana vermelha, corre por um campo ensolarado, salta em direção à câmera e para ao som de uma música instrumental alegre.",
     heading: "Qual foto funciona melhor?",
     ideas: [
       ["Cabeça inclinada", "Escolha um retrato com os olhos em foco e espaço ao redor das orelhas. O movimento fica natural quando o pet olha para a câmera."],
@@ -107,19 +113,20 @@ export const videoCopy: Record<Locale, VideoPage> = {
     answers: [
       ["Como animar uma foto do meu cachorro ou gato?", "Escolha uma imagem JPG, PNG ou WebP de até 25 MB, um movimento e um formato. Confirme a autorização para usar a foto e comece. Deixe a aba aberta enquanto a fal gera o vídeo."],
       ["O que a IA muda?", "O Wan 2.2 Turbo da fal usa a foto como primeiro quadro e cria os movimentos seguintes. A pelagem, as patas e o cenário podem variar um pouco. Prefira uma foto nítida de um pet só, sem pessoas."],
-      ["Posso baixar o vídeo?", "Sim. É um MP4 em 720p, sem som, de cerca de cinco segundos. Use o formato vertical para stories, o quadrado para posts ou o horizontal para telas largas. A troca de formato pode cortar as bordas. Salve antes de sair."],
-      ["É grátis?", "Sim, enquanto houver vagas no dia. Dispensa cadastro, cartão ou compra de gibi. Há limites por navegador e por rede. Ver o exemplo do Milo não usa uma vaga."],
-      ["Para onde vai a minha foto?", "A PawStory redimensiona a foto e a envia à fal para criar o vídeo. A foto fica fora da sua biblioteca de gibis e o vídeo permanece privado. Esta aba permite recuperar o vídeo por até 30 minutos após o início."],
+      ["Posso baixar o vídeo?", "Sim. Escolha 5 ou 30 segundos, 1, 2 ou 3 minutos. O MP4 em 720p inclui a música de fundo se você quiser. Os formatos vertical, quadrado e horizontal podem cortar as bordas."],
+      ["É grátis?", "Sim, dentro dos limites diários do site, navegador e rede. Cada cena de cinco segundos usa uma vaga. Vídeos longos podem levar vários dias. Continue no mesmo navegador após a meia-noite UTC ou salve as cenas prontas. Assistir ao Milo é grátis."],
+      ["Para onde vai a minha foto?", "A PawStory envia a foto redimensionada e alguns quadros à fal para continuar o movimento. As cenas ficam neste navegador até você recomeçar ou voltar após sete dias de inatividade. Seu vídeo é privado."],
     ],
   },
   es: {
     title: "Generador de videos con IA a partir de una foto de tu mascota",
-    description: "Anima una foto de tu perro o gato con IA. Elige el movimiento y descarga un video de cinco segundos en MP4, sin sonido y con resolución de 720p.",
+    description: "Anima una foto de tu perro o gato con IA y música. Elige 5 o 30 segundos, 1, 2 o 3 minutos y descarga el video en MP4 a 720p.",
     headline: "Mira a tu mascota en acción con IA",
-    pitch: "Una foto basta. Tu mascota puede ladear la cabeza, correr hacia ti o parpadear con sueño. Elige el movimiento y guarda el video en tu celular.",
+    pitch: "Con una foto, tu mascota puede ladear la cabeza, correr hacia ti o parpadear con sueño. Elige música alegre o suave y crea un video de hasta tres minutos.",
     cta: "Crear video con IA",
-    sample: "La carrera de Milo · Video con IA a partir de una foto",
-    transcript: "En este video sin sonido creado con IA, Milo, un corgi con pañuelo rojo, corre hacia la cámara en un campo soleado con flores amarillas y blancas.",
+    sample: "La carrera de Milo · 30 segundos · Video con IA",
+    soundOn: "Activar música", soundOff: "Silenciar música",
+    transcript: "Milo, un corgi con pañuelo rojo, corre por un campo soleado, salta hacia la cámara y se detiene al ritmo de una alegre melodía instrumental.",
     heading: "¿Qué foto funciona mejor?",
     ideas: [
       ["Cabeza ladeada", "Elige un retrato donde los ojos se vean nítidos y haya espacio alrededor de las orejas. El gesto se ve natural si tu mascota mira a la cámara."],
@@ -130,9 +137,9 @@ export const videoCopy: Record<Locale, VideoPage> = {
     answers: [
       ["¿Cómo animo una foto de mi perro o gato?", "Elige una sola imagen JPG, PNG o WebP de hasta 25 MB, un movimiento y un formato. Confirma que puedes usar la foto y empieza a crear. Deja abierta la pestaña mientras fal genera el video."],
       ["¿Qué cambia la IA?", "Wan 2.2 Turbo en fal usa la foto como primer cuadro y genera el movimiento que sigue. El pelaje, las patas y el entorno pueden variar un poco. Usa una foto clara de una sola mascota, sin personas."],
-      ["¿Puedo descargar el video?", "Sí. Recibes un MP4 en 720p de unos cinco segundos sin sonido. Usa el formato vertical para historias, el cuadrado para publicaciones o el horizontal para pantallas anchas. Cambiar el formato puede recortar los bordes. Guárdalo antes de salir."],
-      ["¿Es gratis?", "Sí, mientras haya lugares disponibles ese día. No necesitas cuenta, tarjeta ni compra de un cómic. También hay límites por navegador y por red. Ver el ejemplo de Milo no usa un turno."],
-      ["¿A dónde va mi foto?", "PawStory ajusta el tamaño de la foto y la envía a fal para crear el video. La foto queda fuera de tu biblioteca de cómics y el video sigue siendo privado. Puedes recuperarlo en esta pestaña hasta 30 minutos después de empezar."],
+      ["¿Puedo descargar el video?", "Sí. Elige 5 o 30 segundos, 1, 2 o 3 minutos. El MP4 a 720p incluye la música de fondo si quieres. Los formatos vertical, cuadrado y horizontal pueden recortar los bordes."],
+      ["¿Es gratis?", "Sí, dentro de los límites diarios del sitio, navegador y red. Cada escena de cinco segundos usa un turno. Los videos largos pueden tardar varios días. Continúa en el mismo navegador después de la medianoche UTC o guarda las escenas terminadas. Ver a Milo es gratis."],
+      ["¿A dónde va mi foto?", "PawStory envía a fal la foto ajustada y algunos fotogramas para continuar el movimiento. Las escenas se guardan en este navegador hasta que vuelvas a empezar o regreses tras siete días de inactividad. Tu video es privado."],
     ],
   },
 };

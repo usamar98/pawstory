@@ -1,13 +1,13 @@
 # PawStory
 
-PawStory turns dog and cat photos into personalized digital comics and short AI-generated videos. Customers can choose from six adventures and see a free watermarked comic cover before buying. The storefront, creation studio, checkout handoff, order reader, download interface, policies, and transactional emails support English, German, French, Brazilian Portuguese, and Mexican Spanish.
+PawStory turns dog and cat photos into personalized digital comics and AI-generated videos up to three minutes long. Customers can choose from six adventures and see a free watermarked comic cover before buying. The storefront, creation studio, checkout handoff, order reader, download interface, policies, and transactional emails support English, German, French, Brazilian Portuguese, and Mexican Spanish.
 
 The code is ready for provider configuration. The checkout and preview switches default to off. A credential-free build includes the storefront, example video, video controls and comic creation steps. AI generation and checkout require hosted credentials.
 
 ## What is included
 
 - A responsive storefront with original fictional examples, a before-and-after slider, six story themes with localized hardcover previews, three illustration styles, and localized purchase-intent pages.
-- A one-photo AI pet video generator using fal, with three movements, automatic or fixed aspect ratios and a downloadable 720p MP4.
+- A one-photo AI pet video generator using fal, with three movements, automatic or fixed aspect ratios, two original soundtracks, and downloadable 720p MP4s.
 - Private uploads for one or two pets, up to three photos total. The browser compresses the images. The server verifies and re-encodes them before private storage.
 - A reference-based OpenAI and fal pipeline that creates a cover first, then generates paid stories, illustrations, selectable-text PDFs, web pages, and social images. Stripe Checkout and Supabase-backed job leases connect the stages.
 - Guest checkout, localized emails, expiring recovery links, private downloads, and an opt-in public cover link that can be revoked.
@@ -30,13 +30,15 @@ Use `npm run test:browser` after the build with an installed Playwright Chromium
 
 ## Pet video maker
 
-At `/en/pet-video-maker` and its localized equivalents, visitors choose one JPG, PNG or WebP up to 25 MB. They choose a head tilt, playful run or slow blink, select the composition, and confirm permission before submitting. The resulting silent 720p MP4 lasts about five seconds. The public Milo example is a saved output of the same API. Playback uses no generation credits.
+At `/en/pet-video-maker` and its localized equivalents, visitors choose one JPG, PNG or WebP up to 25 MB. They choose a head tilt, playful run or slow blink, select the composition, and confirm permission before submitting. Choose 5 or 30 seconds, 1, 2 or 3 minutes. The browser assembles one 720p MP4 with playful music, gentle music or no music. The public 30-second Milo example uses six distinct renders from this API. Playback uses no generation credits.
 
 - Set `NEXT_PUBLIC_APP_URL`, `FAL_KEY`, `SESSION_SECRET`, the hosted Supabase URL and the service role as described below. A blank `ENABLE_VIDEOS` follows `ENABLE_PREVIEWS`. Use `true` or `false` for independent control. Video requests reuse the existing Supabase rate limiter and settings. They run independently of the comic worker, Stripe and OpenAI.
 - The browser compresses the photo. The API re-encodes it without metadata and sends a bounded inline JPEG to [Wan 2.2 Turbo](https://fal.ai/models/fal-ai/wan/v2.2-a14b/image-to-video/turbo/api) with input and output safety checks. It disables request-history payload storage, asks for a private two-hour media lifetime, and streams the result through the originating session. See [fal media retention](https://fal.ai/docs/documentation/model-apis/media-expiration).
-- The tab stores a signed reference for up to 30 minutes of access. Refreshing reconnects to the same job. Only reads retry automatically. Download before leaving. The server stores no video photos or finished clips in the comic bucket.
-- The default `DAILY_VIDEO_CENTS=100` reserves up to ten submissions per UTC day at the current estimate of $0.10 per clip, limited to 10% of the effective daily AI budget. The remaining budget goes to the comic pipeline. Pausing in the founder dashboard blocks submissions but allows retrieval. Failed or uncertain submissions can still consume slots.
-- The default `VIDEO_SESSION_LIMIT=2` and `VIDEO_IP_LIMIT=3` apply per UTC day. Lower preview limits also lower these caps. The founder dashboard reports today's reservations separately from comic costs. Confirm actual charges in fal and keep the per-video estimate in `lib/server/config.ts` aligned with the model's 720p price.
+- Every scene is a new fal generation. The browser sends the last frame to start the next scene. Every intermediate 30-second segment ends with a reference to the opening frame to help limit identity drift. Longer videos can still change the pet’s appearance. The browser remuxes the H.264 streams with an optional AAC track from `public/music/`. Use `node scripts/build-music.mjs` with a local Chrome supporting AAC encoding to rebuild the supplied original tracks. Set `PAWSTORY_BROWSER_PATH` if needed.
+- The browser saves one draft in IndexedDB, including generated scenes, settings and session-bound references. A pending ticket allows retrieval for 30 minutes. A continuation for the last completed scene is valid for seven days. Reloading only retrieves a pending scene or rebuilds an export. Further generation requires resuming. Starting over deletes the draft, as does returning to the maker after seven inactive days. The server stores no video photos or finished clips in the comic bucket.
+- The default `DAILY_VIDEO_CENTS=100` reserves up to ten five-second scenes site-wide per UTC day at the current estimate of $0.10 per scene, limited to 10% of the effective daily AI budget. The remaining budget goes to the comic pipeline. Pausing in the founder dashboard blocks submissions but allows retrieval. Failed or uncertain submissions can still consume slots. A movie can span days. Return after midnight UTC in the same browser and resume, or download a partial MP4.
+- Estimated costs for 30, 60, 120 and 180 seconds are $0.60, $1.20, $2.40 and $3.60 (6, 12, 24 and 36 scenes). For a full three minutes in a single day with no other usage, both the video cap and the 10% share must allow at least 360 cents.
+- The default `VIDEO_SESSION_LIMIT=2` and `VIDEO_IP_LIMIT=3` apply to movie starts per UTC day. Lower preview limits also lower these caps. The founder dashboard reports today's reservations separately from comic costs. Confirm actual charges in fal and keep the per-scene estimate in `lib/server/config.ts` aligned with the model's 720p price.
 
 ## Connect hosted Supabase
 
