@@ -16,6 +16,14 @@ export const metadata: Metadata = {
   applicationName: brandName,
   ...(process.env.VERCEL_ENV === "preview" && { robots: { index: false, follow: false } }),
   metadataBase: new URL(siteUrl),
+  icons: {
+    icon: [
+      { url: "/favicon.ico", type: "image/x-icon", sizes: "16x16 32x32 48x48" },
+      { url: "/icon.png", type: "image/png", sizes: "96x96" },
+      { url: "/favicon.svg", type: "image/svg+xml", sizes: "any" },
+    ],
+    apple: { url: "/apple-touch-icon.png", type: "image/png", sizes: "180x180" },
+  },
   title: { default: brandName, template: `%s | ${brandName}` },
 };
 

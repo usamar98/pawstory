@@ -13,7 +13,7 @@ const languages = { en: "en", de: "de-DE", fr: "fr-FR", "pt-br": "pt-BR", es: "e
 const adventures = ["superhero", "secret-life", "birthday", "space-explorer", "pirate-treasure", "the-day-i-found-you"];
 const types = {
   ".html": "text/html; charset=utf-8", ".js": "application/javascript", ".css": "text/css",
-  ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff",
+  ".webp": "image/webp", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff",
   ".rsc": "text/x-component", ".ico": "image/x-icon", ".xml": "application/xml", ".mp4": "video/mp4", ".m4a": "audio/mp4",
 };
 
@@ -25,7 +25,8 @@ async function dispatch(route) {
   let candidates;
   if (pathname.startsWith("/_next/static/")) {
     candidates = [path.join(root, ".next", pathname.slice("/_next/".length))];
-  } else if (pathname.startsWith("/art/") || pathname.startsWith("/video/") || pathname.startsWith("/music/") || pathname === "/icon.png" || pathname === "/favicon.ico") {
+  } else if (pathname.startsWith("/art/") || pathname.startsWith("/video/") || pathname.startsWith("/music/") ||
+    ["/icon.png", "/favicon.ico", "/favicon.svg", "/apple-touch-icon.png"].includes(pathname)) {
     candidates = [path.join(root, "public", pathname.substring(1))];
   } else if (pathname === "/_next/image") {
     const asset = url.searchParams.get("url") ?? "";
@@ -106,6 +107,20 @@ try {
     const response = await page.goto(`${origin}/${locale}`);
     assert.equal(response?.ok(), true);
     assert.equal(await page.locator("html").getAttribute("lang"), lang);
+    const icons = page.locator('head link[rel="icon"], head link[rel="apple-touch-icon"]');
+    assert.equal(await icons.count(), 4);
+    if (locale === "en") {
+      await icons.evaluateAll(links => Promise.all(links.map(async link => {
+        const image = new Image();
+        // Playwright skips routing the exact /favicon.ico URL. Only the offline probe needs a query.
+        image.src = link.href + (link.href.endsWith("/favicon.ico") ? "?decode" : "");
+        try {
+          await image.decode();
+        } catch {
+          throw new Error("Cannot decode icon at " + link.href);
+        }
+      })));
+    }
     assert.equal(await page.getByRole("heading", { level: 1 }).count(), 1);
     assert.match(await page.locator('link[rel="canonical"]').getAttribute("href") ?? "", new RegExp(`/${locale}$`));
     assert.equal(await page.locator('link[rel="alternate"][hreflang]').count(), 6);

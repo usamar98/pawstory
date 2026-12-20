@@ -65,6 +65,30 @@ const robots = await body("/robots.txt");
 const guide = await body("/llms.txt");
 checkNames(sitemap + robots + guide, "crawler files");
 assert.ok(robots.includes("Sitemap: " + host + "/sitemap.xml"));
+const icons = [
+  ["/favicon.ico", "icon", "image/x-icon", "16x16 32x32 48x48"],
+  ["/icon.png", "icon", "image/png", "96x96"],
+  ["/favicon.svg", "icon", "image/svg+xml", "any"],
+  ["/apple-touch-icon.png", "apple-touch-icon", "image/png", "180x180"],
+];
+for (const [path, , type, sizes] of icons) {
+  const file = await readFile("public" + path);
+  if (type === "image/png") {
+    const { width, height } = await sharp(file).metadata();
+    assert.equal(`${width}x${height}`, sizes, path);
+  }
+  if (live) {
+    const response = await request(path);
+    const mime = response.headers.get("content-type")?.split(";")[0];
+    assert.equal(mime === "image/vnd.microsoft.icon" ? "image/x-icon" : mime, type, path);
+    assert.doesNotMatch(response.headers.get("x-robots-tag") ?? "", /noindex/i, path);
+    if (type === "image/svg+xml") {
+      assert.equal((await response.text()).replaceAll("\r\n", "\n"), file.toString().replaceAll("\r\n", "\n"), path);
+    } else {
+      assert.ok(file.equals(Buffer.from(await response.arrayBuffer())), path);
+    }
+  }
+}
 const media = new Set();
 for (const [,loc] of sitemap.matchAll(/<(?:loc|image:loc|video:content_loc|video:thumbnail_loc)>([^<]+)/g)) {
   const url = new URL(loc);
@@ -99,6 +123,13 @@ for (const row of paths) {
     assert.ok(xml, path);
     assert.equal(one(tags(html, /<html [^>]*>/gi), path + " html").lang, languages[i], path);
     const links = tags(html, /<link [^>]*>/g);
+    const headIcons = tags(html.split("</head>", 1)[0], /<link [^>]*>/g)
+      .filter(link => link.rel === "icon" || link.rel === "apple-touch-icon");
+    assert.equal(headIcons.length, icons.length, path);
+    for (const [file, rel, type, sizes] of icons) {
+      const link = one(headIcons.filter(t => new URL(t.href, url).href === host + file), path + " " + file);
+      assert.deepEqual([link.rel, link.type, link.sizes], [rel, type, sizes], path + " " + file);
+    }
     const metadata = tags(html, /<meta [^>]*>/g);
     const values = key => metadata.filter(t => t.property === key || t.name === key).map(t => t.content);
     const meta = key => one(values(key), path + " " + key);
@@ -145,6 +176,7 @@ for (const row of paths) {
       assert.equal(web.url, host + "/");
       assert.equal(web.publisher["@id"], org["@id"]);
       assert.equal(org.name, brandName);
+      assert.equal(org.logo, host + "/art/publisher.png");
     } else {
       assert.equal(data.find(item => item["@type"] === "BreadcrumbList").itemListElement.at(-1).item, url);
     }
@@ -187,7 +219,7 @@ for (const locale of locales) {
     checkNames(html, path);
   }
 }
-console.log(host, "55 public pages, reciprocal alternates, JSON-LD, robots, 10 private pages and 11 social images passed");
+console.log(host, "55 public pages, 4 icon assets, reciprocal alternates, JSON-LD, robots, 10 private pages and 11 social images passed");
 if (live) {
   for (const alias of [previousOrigin, apexOrigin]) {
     for (const path of ["/sitemap.xml", "/en", "/de/personalisierter-hunde-comic?utm_source=meta&fbclid=test"]) {
