@@ -7,10 +7,18 @@ import { isId, rateLimit, RequestError, scopedToken, secretEquals } from "./secu
 const validFor = 30 * 60_000;
 const dayMs = oneDay * 1000;
 
+// Only a short, session-bound reference travels in polling headers, never the user's text.
+type TicketPlan = Omit<VideoPlan, "customMotion"> & { motionRef?: string };
+function ticketPlan(owner: string, { customMotion, ...plan }: VideoPlan): TicketPlan {
+  if (plan.motion !== "custom") return plan;
+  if (!customMotion) throw new RequestError("badMotion", 422);
+  return { ...plan, motionRef: scopedToken("video-motion:" + owner, customMotion) };
+}
+
 // Keep the original 5-second ticket format valid during a rolling deployment.
 export function videoTicket(owner: string, requestId: string, now = Date.now(), plan?: VideoPlan) {
   let job = requestId + "." + (now + validFor);
-  if (plan && plan.duration !== "5") job += "." + Buffer.from(JSON.stringify(plan)).toString("base64url");
+  if (plan && plan.duration !== "5") job += "." + Buffer.from(JSON.stringify(ticketPlan(owner, plan))).toString("base64url");
   return job + "." + scopedToken("pet-video:" + owner, job);
 }
 
@@ -24,18 +32,20 @@ export function videoForTicket(owner: string | undefined, ticket: string | null,
     throw new RequestError("notFound", 404);
   }
   if (Number(expiry) <= now) throw new RequestError("expired", 410);
-  const plan: VideoPlan | undefined = data ? JSON.parse(Buffer.from(data, "base64url").toString()) : undefined;
+  const plan: TicketPlan | undefined = data ? JSON.parse(Buffer.from(data, "base64url").toString()) : undefined;
   return { id, plan };
 }
 
-function proof(owner: string, plan: VideoPlan, day: number) {
+function proof(owner: string, plan: TicketPlan, day: number) {
   const { id, motion, ratio, duration, index } = plan;
-  return day + "." + scopedToken("video-continuation:" + owner, JSON.stringify([id, motion, ratio, duration, index, day]));
+  const fields = [id, motion, ratio, duration, index, day];
+  if (plan.motionRef) fields.push(plan.motionRef);
+  return day + "." + scopedToken("video-continuation:" + owner, JSON.stringify(fields));
 }
 
 // Only the owner of a *completed* scene gets permission to make the next one.
 // A continuation skips the per-film admission count, never the per-scene spend limit.
-export function nextScene(owner: string, plan?: VideoPlan, now = Date.now()) {
+export function nextScene(owner: string, plan?: TicketPlan, now = Date.now()) {
   if (!plan || plan.index + 1 >= sceneCount(plan.duration)) return undefined;
   return proof(owner, { ...plan, index: plan.index + 1 }, Math.floor(now / dayMs));
 }
@@ -45,7 +55,7 @@ export function verifyContinuation(owner: string, plan: VideoPlan, token: string
   const day = Number(token?.split(".")[0]);
   const today = Math.floor(now / dayMs);
   if (!token || !plan.index || !Number.isInteger(day) || day > today || today - day > 7
-    || !secretEquals(token, proof(owner, plan, day))) throw new RequestError("expired", 410);
+    || !secretEquals(token, proof(owner, ticketPlan(owner, plan), day))) throw new RequestError("expired", 410);
 }
 
 export async function reserveVideo(owner: string, ip: string, plan: VideoPlan) {

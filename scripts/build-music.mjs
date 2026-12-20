@@ -1,9 +1,14 @@
-// Render two original instrumental scores once, offline. Visitors only need MP4 playback.
+// Render original instrumental scores offline. Optional arguments select tracks to rebuild.
 // The full scores resolve every 30 seconds so each supported duration ends on a cadence.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
+import { tsImport } from "tsx/esm/api";
+const { videoScores } = await tsImport("../lib/video.ts", import.meta.url);
+const requested = process.argv.slice(2);
+if (requested.some(name => !videoScores.includes(name))) throw new Error("Unknown score");
 
-async function render({ gentle, seconds }) {
+async function render({ style, seconds }) {
+  const gentle = style === "gentle";
   const { AudioBufferSource, BufferTarget, Mp4OutputFormat, Output } = await import("/mediabunny.mjs");
   const rate = 48000;
   const buffer = new AudioBuffer({ numberOfChannels: 2, length: seconds * rate, sampleRate: rate });
@@ -58,45 +63,111 @@ async function render({ gentle, seconds }) {
     [0, 5, 3, 1, 4, 3, 1, 0], [3, 2, 4, 1, 0, 3, 1, 0], [0, 1, 2, 5, 3, 4, 1, 0],
   ];
   const melody = [[2,3,4,3,2], [3,2,1,2,3], [1,2,3,4,2], [3,4,2,1,3], [4,3,1,3,2], [2,1,3,2,4]];
-  for (let section = 0; section < seconds / 30; section++) {
-    const short = seconds === 5;
-    const step = short ? .625 : .46875;
-    const pattern = short ? [3, 1, 0, 0] : phrases[section];
-    const bars = short ? 4 : 16;
-    const transpose = gentle ? 2 : 0;
-    for (let bar = 0; bar < bars; bar++) {
-      const start = section * 30 + bar * step * (short ? 2 : 4);
-      const barTime = step * (short ? 2 : 4);
-      const ending = bar === bars - 1;
-      const chord = chords[pattern[short ? bar : Math.floor(bar / 2)]].map(k => k + transpose);
-      const motif = melody[(section + Math.floor(bar / 2)) % melody.length];
-      play("bass", start, chord[0] - 12, barTime, .105);
-      for (let k = 1; k <= 3; k++) {
-        play("pad", start, chord[k] - 12, barTime * 1.15, .021, .45 * (k - 2));
-        play("keys", start + .035 * k, chord[k], barTime * .96, .048, .32 * (k - 2));
+  // Each new arrangement has its own tempo, harmony, voicing, lead and percussion.
+  const scores = {
+    disco: { bars: 15, transpose: 5, progression: [2,3,0,1,2,3,1,0], lead: [1,3,4,2,3,4,3,2] },
+    lofi: { bars: 10, transpose: -2, progression: [4,1,0,2,4,1,5,2], lead: [3,4,3,2,1,2,4,2] },
+    adventure: { bars: 14, transpose: 2, progression: [2,3,0,1,4,3,1,0], lead: [1,2,3,4,3,2,3,1] },
+    lullaby: { bars: 10, transpose: 7, progression: [0,5,3,1,4,3,1,0], lead: [4,3,2,3,1,3,2,1] },
+  };
+  const score = scores[style];
+  if (score) {
+    for (let section = 0; section < Math.ceil(seconds / 30); section++) {
+      const bars = seconds === 5 ? 2 : score.bars;
+      const barTime = Math.min(seconds, 30) / bars;
+      for (let bar = 0; bar < bars; bar++) {
+        const start = section * 30 + barTime * bar;
+        const last = bar === bars - 1;
+        const change = last ? 7 : (bar + 2 * section) % 8;
+        const chord = chords[score.progression[change]].map(note => note + score.transpose);
+        const note = k => chord[score.lead[(k + bar + section) % 8]];
+        const at = eighth => start + eighth * barTime / 8;
+        const light = style === "lullaby";
+        play("bass", start, chord[0] - 12, barTime * .94, light ? .047 : .102);
+        for (let k = 1; k < 4; k++) {
+          play(style === "lofi" ? "keys" : "pad", start + k * .023, chord[k] - (light ? 12 : 0),
+            barTime * 1.05, style === "adventure" ? .055 : .029, .33 * (k - 2));
+        }
+        if (last && bars > 2) {
+          play("keys", start, chord[1] + 12, barTime, .084);
+          play("bell", at(1), chord[3], barTime * .86, .045);
+          continue;
+        }
+        if (style === "disco") {
+          for (let k = 0; k < 8; k += 2) {
+            beat(at(k), "kick", .14);
+            beat(at(k+1), "brush", .033);
+            if (k % 4 === 2) beat(at(k), "snap", .072);
+            play("bass", at(k + 1), chord[0], .235, .107);
+            play("keys", at(k + 1), chord[2], .21, .064, -.25);
+            play("keys", at(k + 1), chord[3], .21, .058, .25);
+          }
+          for (const k of [0, 1.5, 3, 4.5, 6]) play("bell", at(k), note(Math.floor(k)) + 12, .39, .048);
+        } else if (style === "lofi") {
+          for (const k of [0, 3.3, 5.4]) beat(at(k), "kick", .096);
+          for (const k of [2.1, 6.1]) beat(at(k), "snap", .041);
+          for (const k of [1.2, 3.2, 5.2, 7.2]) beat(at(k), "brush", .012);
+          play("bass", at(4), chord[0] - 5, 1.22, .08);
+          [0, 1.24, 3.25, 5, 6.2].forEach((k,i) => play("keys", at(k), note(i) + (i === 3 ? 12 : 0), 1.34, .079, .18 - i*.095));
+        } else if (style === "adventure") {
+          for (const k of [0, 2, 3, 4, 6, 7]) {
+            play("keys", at(k), k % 2 ? chord[0] : chord[0] - 5, .44, .085, -.25);
+            if (k % 4 === 0) beat(at(k), "kick", .108);
+          }
+          for (const k of [0, 3, 4, 6]) {
+            play("keys", at(k), note(k) + 12, .91, .072, .25);
+            play("pad", at(k), note(k), 1.2, .066, -.1);
+          }
+        } else {
+          for (let k = 0; k < 6; k++) {
+            play("keys", start + k * barTime / 6, chord[[1,2,3,4,3,2][k]] - 12, 1.65, .046, -.4 + .14*k);
+          }
+          play("bell", start, note(0), 2.7, .061, .12);
+          play("bell", at(4), note(1), 1.85, .045, -.12);
+        }
       }
-      if (ending) {
-        play("bell", start + .14, chord[1] + 12, barTime * .86, .083, .15);
-        continue;
-      }
-      if (gentle) {
-        [0, 1.5, 2.5].forEach((when,k) => {
-          if (short && k === 2) return;
-          play("keys", start + when * step, chord[motif[(k + bar) % 5]] + (k === 0 ? 12 : 0), 1.6, .063, .22 - k * .18);
-        });
-        if (bar % 4 === 2) play("bell", start + step, chord[4] + 12, 1.55, .034, -.22);
-      } else {
-        const rhythm = bar % 2 ? [0, .75, 1.5, 3] : [0, 1, 1.5, 2.5, 3.5];
-        rhythm.forEach((when,k) => {
-          if (short && when >= 2) return;
-          play(k === 0 || k === 3 ? "bell" : "keys", start + when * step, chord[motif[k]] + (k % 3 === 0 ? 12 : 0),
-            k === 0 ? .79 : .51, k === 0 ? .074 : .053, k % 2 ? -.21 : .18);
-        });
-        if (!short) {
-          play("bass", start + 2.5 * step, chord[0] - 5, .57, .073);
-          beat(start, "kick", .07);
-          beat(start + 2 * step, "snap", .035);
-          for (let i = 1; i <= 7; i += 2) beat(start + step * i / 2, "brush", .016);
+    }
+  } else {
+    for (let section = 0; section < seconds / 30; section++) {
+      const short = seconds === 5;
+      const step = short ? .625 : .46875;
+      const pattern = short ? [3, 1, 0, 0] : phrases[section];
+      const bars = short ? 4 : 16;
+      const transpose = gentle ? 2 : 0;
+      for (let bar = 0; bar < bars; bar++) {
+        const start = section * 30 + bar * step * (short ? 2 : 4);
+        const barTime = step * (short ? 2 : 4);
+        const ending = bar === bars - 1;
+        const chord = chords[pattern[short ? bar : Math.floor(bar / 2)]].map(k => k + transpose);
+        const motif = melody[(section + Math.floor(bar / 2)) % melody.length];
+        play("bass", start, chord[0] - 12, barTime, .105);
+        for (let k = 1; k <= 3; k++) {
+          play("pad", start, chord[k] - 12, barTime * 1.15, .021, .45 * (k - 2));
+          play("keys", start + .035 * k, chord[k], barTime * .96, .048, .32 * (k - 2));
+        }
+        if (ending) {
+          play("bell", start + .14, chord[1] + 12, barTime * .86, .083, .15);
+          continue;
+        }
+        if (gentle) {
+          [0, 1.5, 2.5].forEach((when,k) => {
+            if (short && k === 2) return;
+            play("keys", start + when * step, chord[motif[(k + bar) % 5]] + (k === 0 ? 12 : 0), 1.6, .063, .22 - k * .18);
+          });
+          if (bar % 4 === 2) play("bell", start + step, chord[4] + 12, 1.55, .034, -.22);
+        } else {
+          const rhythm = bar % 2 ? [0, .75, 1.5, 3] : [0, 1, 1.5, 2.5, 3.5];
+          rhythm.forEach((when,k) => {
+            if (short && when >= 2) return;
+            play(k === 0 || k === 3 ? "bell" : "keys", start + when * step, chord[motif[k]] + (k % 3 === 0 ? 12 : 0),
+              k === 0 ? .79 : .51, k === 0 ? .074 : .053, k % 2 ? -.21 : .18);
+          });
+          if (!short) {
+            play("bass", start + 2.5 * step, chord[0] - 5, .57, .073);
+            beat(start, "kick", .07);
+            beat(start + 2 * step, "snap", .035);
+            for (let i = 1; i <= 7; i += 2) beat(start + step * i / 2, "brush", .016);
+          }
         }
       }
     }
@@ -137,8 +208,8 @@ try {
     : route.fulfill({contentType:"text/html",body:"<body></body>"}));
   await page.goto("https://score.test");
   await mkdir("public/music", { recursive:true });
-  for (const style of ["playful", "gentle"]) for (const seconds of [5, 180]) {
-    const audio = await page.evaluate(render, { gentle:style === "gentle", seconds });
+  for (const style of requested.length ? requested : videoScores) for (const seconds of [5, 180]) {
+    const audio = await page.evaluate(render, { style, seconds });
     const file = "public/music/" + style + (seconds === 5 ? "-short" : "") + ".m4a";
     await writeFile(file, Buffer.from(audio, "base64"));
     console.log(file, seconds);

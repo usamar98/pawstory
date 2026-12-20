@@ -50,10 +50,12 @@ export async function loadDraft(): Promise<VideoDraft | undefined> {
   return draft;
 }
 
-export async function saveDraft(draft: VideoDraft, clip?: Blob) {
+export async function saveDraft(draft: VideoDraft, clip?: Blob, soundtrack?: Blob) {
   // Atomically advance the continuation only after its clip has been stored.
   await store("readwrite", (data) => {
     if (clip) data.put(clip, draft.plan.index - 1);
+    if (soundtrack) data.put(soundtrack, "music");
+    else if (draft.music !== "upload") data.delete("music");
     return data.put(draft, "meta");
   });
 }
@@ -62,6 +64,12 @@ export async function readScene(index: number): Promise<Blob> {
   const clip = await store("readonly", (data) => data.get(index));
   if (!(clip instanceof Blob)) throw new VideoError("storage");
   return clip;
+}
+
+export async function readMusic(): Promise<Blob> {
+  const music = await store("readonly", data => data.get("music"));
+  if (!(music instanceof Blob)) throw new VideoError("storage");
+  return music;
 }
 
 // Keep a second tab from replacing the active draft or submitting its next shot.

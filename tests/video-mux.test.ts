@@ -3,11 +3,27 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { BlobSource, EncodedPacketSink, Input, MP4 } from "mediabunny";
 import { assembleVideo } from "../lib/client/assemble-video";
-import { sceneCount, videoDurations } from "../lib/video";
+import { sceneCount, videoDurations, videoScores } from "../lib/video";
 
 async function asset(name: string) {
   return new Blob([await readFile("public/" + name)]);
 }
+
+test("each built-in soundtrack has playable short and full stereo editions", async () => {
+  for (const name of videoScores) for (const seconds of [5, 180]) {
+    const file = await asset("music/" + name + (seconds === 5 ? "-short" : "") + ".m4a");
+    const input = new Input({ source: new BlobSource(file), formats: [MP4] });
+    try {
+      const track = await input.getPrimaryAudioTrack();
+      assert.ok(track);
+      assert.equal(await track.getCodec(), "aac");
+      assert.equal(await track.getNumberOfChannels(), 2);
+      assert.ok(Math.abs(await track.computeDuration() - seconds) < .1);
+    } finally {
+      input.dispose();
+    }
+  }
+});
 
 test("every duration exports a seekable MP4 with one continuous stereo score", async () => {
   // Only the offline test substitutes one saved fal render for multiple distinct requests.

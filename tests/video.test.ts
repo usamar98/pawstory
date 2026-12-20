@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test, type TestContext } from "node:test";
 import headers from "next/headers";
 import sharp from "sharp";
+import { motionLimit, videoMotions } from "../lib/video";
 
 const origin = "https://pawstory-eosin.vercel.app";
 
@@ -128,6 +129,54 @@ test("signed continuations allow next-day resumption, expire, and stop at the se
   assert.doesNotThrow(() => verifyContinuation("owner", last, proof, now + 86_400_000));
   assert.throws(() => verifyContinuation("owner", last, proof, now + 8 * 86_400_000), /expired/);
   assert.equal(nextScene("owner", last, now), undefined);
+});
+
+test("every pet movement has a unique short prompt and a full six-shot sequence", async () => {
+  const { scenePrompt } = await import("../lib/generation/video");
+  const shorts = new Set<string>();
+  for (const motion of videoMotions) {
+    const plan = { id: randomUUID(), motion, ratio: "auto", index: 0, customMotion: "Roll onto the soft rug" } as const;
+    const short = scenePrompt({ ...plan, duration: "5" });
+    assert.equal(short.includes(plan.customMotion), motion === "custom");
+    shorts.add(short);
+    const scenes = Array.from({ length: 6 }, (_, index) => scenePrompt({ ...plan, duration: "30", index }));
+    assert.equal(new Set(scenes).size, 6);
+    for (const scene of scenes) {
+      assert.match(scene, /Preserve the same pet/);
+      assert.equal(scene.includes(plan.customMotion), motion === "custom");
+    }
+  }
+  assert.equal(shorts.size, videoMotions.length);
+});
+
+test("only custom movements accept text and signed scene tickets bind it without carrying it", async t => {
+  const { post, poll, calls } = await setup(t);
+  const custom = { motion: "custom", duration: "30" };
+  for (const customMotion of ["", "  ", "a", "https://example.com", "a".repeat(motionLimit + 1), "😀1234"]) {
+    assert.equal((await post({ ...custom, customMotion })).status, 422);
+  }
+  assert.equal((await post(custom)).status, 422);
+  assert.equal((await post({ motion: "spin", customMotion: "New action" })).status, 422);
+  assert.equal(calls.submissions.length, 0);
+  assert.equal(calls.counters.get("video:daily"), undefined);
+  const customMotion = "Lève la patte, puis tourne la tête. " + "猫".repeat(132);
+  const first = await post({ ...custom, customMotion });
+  assert.equal(first.status, 202);
+  const { ticket } = await first.json();
+  assert.ok(ticket.length < 512);
+  const payload = JSON.parse(Buffer.from(ticket.split(".")[2], "base64url").toString());
+  assert.ok(payload.motionRef);
+  assert.equal(payload.customMotion, undefined);
+  const input = await calls.submissions[0].json();
+  assert.ok(input.prompt.includes(customMotion));
+  assert.ok(input.enable_safety_checker && input.enable_output_safety_checker);
+  calls.status = "COMPLETED";
+  const token = (await poll(ticket)).headers.get("x-pawstory-next")!;
+  const more = { ...custom, index: "1" };
+  assert.equal((await post({ ...more, customMotion: "Different movement" }, origin, token)).status, 410);
+  assert.equal((await post({ ...more, customMotion }, origin, token)).status, 202);
+  assert.ok((await calls.submissions[1].json()).prompt.includes(customMotion));
+  assert.equal(calls.counters.get("video:daily"), 2);
 });
 
 test("one photo becomes a single safety-checked Wan request and the owner can poll and fetch a private MP4", async (t) => {

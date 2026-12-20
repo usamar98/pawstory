@@ -2,46 +2,39 @@
 
 import { brandName } from "@/lib/brand";
 import Image from "next/image";
-import { Check, Dog, Download, EyeClosed, Film, ImagePlus, LoaderCircle, LockKeyhole, Music2, Pause, PawPrint, Play, X } from "lucide-react";
+import { ArrowUpFromLine, Check, Dog, Download, EyeClosed, Film, Hand, Heart, ImagePlus, LoaderCircle, LockKeyhole, Music2, Music4, PawPrint, PencilLine, RotateCw, Sunrise, Waves, X, Zap } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { MusicPicker, musicReady, type Soundtrack } from "./music-picker";
 import { compressPhoto, photoTypes } from "@/lib/client/photos";
 import { VideoError, type VideoProblem } from "@/lib/client/pet-video";
 import { runMovie, type MovieStage } from "@/lib/client/run-movie";
 import type { VideoDraft } from "@/lib/client/video-draft";
 import type { EditorText } from "@/lib/marketing/video-editor";
 import {
-  sceneCount, sceneSeconds, videoDurations, videoMotions, videoMusic, videoRatios,
-  type VideoDuration, type VideoMotion, type VideoMusic, type VideoRatio,
+  motionLimit, motionText, sceneCount, sceneSeconds, videoDurations, videoMotions, videoRatios,
+  type VideoDuration, type VideoMotion, type VideoRatio,
 } from "@/lib/video";
 
-const icons = { tilt: Dog, run: PawPrint, relax: EyeClosed };
+const icons = {
+  tilt: Dog, dance: Music4, wave: Hand, run: PawPrint, spin: RotateCw, jump: ArrowUpFromLine,
+  boop: Heart, wag: Waves, relax: EyeClosed, stretch: Sunrise, zoomies: Zap, custom: PencilLine,
+};
+const tips = {
+  tilt: "portraitHint", dance: "bodyHint", wave: "pawHint", run: "bodyHint", spin: "bodyHint", jump: "bodyHint",
+  boop: "portraitHint", wag: "tailHint", relax: "portraitHint", stretch: "bodyHint", zoomies: "bodyHint",
+} as const;
 type Photo = { file: File; url: string };
-
-function Soundtrack({ music, t }: { music: VideoMusic; t: EditorText }) {
-  const player = useRef<HTMLAudioElement>(null);
-  const [playing, setPlaying] = useState(false);
-  if (music === "silent") return null;
-  return <>
-    <audio ref={player} src={"/music/" + music + "-short.m4a"} preload="none"
-      onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />
-    <button className="movie-listen" type="button" aria-label={playing ? t.stop : t.listen}
-      onClick={() => {
-        const audio = player.current;
-        if (!audio) return;
-        if (playing) audio.pause();
-        else void audio.play().catch(() => setPlaying(false));
-      }}>
-      {playing ? <Pause size={16} /> : <Play size={16} />}{playing ? t.stop : t.listen}
-    </button>
-  </>;
-}
 
 export function VideoMaker({ text: t, sample }: { text: EditorText; sample: ReactNode }) {
   const [photo, setPhoto] = useState<Photo>();
   const [motion, setMotion] = useState<VideoMotion>("tilt");
   const [ratio, setRatio] = useState<VideoRatio>("auto");
   const [duration, setDuration] = useState<VideoDuration>("30");
-  const [music, setMusic] = useState<VideoMusic>("playful");
+  const [customMotion, setCustomMotion] = useState("");
+  const [sound, setSound] = useState<Soundtrack>({ music: "playful" });
+  const [editing, setEditing] = useState(false);
+  const custom = motion === "custom" ? motionText(customMotion) : undefined;
+  const ready = (motion !== "custom" || !!custom) && musicReady(sound);
   const [permission, setPermission] = useState(false);
   const [stage, setStage] = useState<MovieStage>();
   const [draft, setDraft] = useState<VideoDraft>();
@@ -70,18 +63,26 @@ export function VideoMaker({ text: t, sample }: { text: EditorText; sample: Reac
     task.current = controller;
     const { signal } = controller;
     setProblem(undefined);
-    setResult(undefined);
+    if (action.kind !== "remix") setResult(undefined);
     setPausing(false);
     pause.current = false;
     if (action.kind === "new") setStage("submitting");
+    if (action.kind === "remix") setStage("assembling");
     try {
       const movie = await runMovie(action, {
         signal, paused: () => pause.current, progress: setStage,
         update: (value) => { if (!signal.aborted) setDraft(value); },
       });
       if (signal.aborted) return;
-      if (movie) setResult(URL.createObjectURL(movie));
+      if (movie) {
+        setEditing(false);
+        setResult(URL.createObjectURL(movie));
+      }
       if (action.kind === "discard") {
+        setEditing(false);
+        setCustomMotion("");
+        setMotion("tilt");
+        setSound({ music: "playful" });
         setPhoto(undefined);
         setPermission(false);
       }
@@ -131,9 +132,9 @@ export function VideoMaker({ text: t, sample }: { text: EditorText; sample: Reac
 
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (task.current || !permission || !photo || locked) return;
-    const plan = { id: crypto.randomUUID(), duration, motion, ratio, index: 0 };
-    void run({ kind: "new", photo: photo.file, plan, music });
+    if (task.current || !permission || !photo || locked || !ready) return;
+    const plan = { id: crypto.randomUUID(), duration, motion, ratio, index: 0, customMotion: custom };
+    void run({ kind: "new", photo: photo.file, plan, ...sound });
   }
 
   const reset = draft && <button type="button" className="movie-link"
@@ -152,8 +153,22 @@ export function VideoMaker({ text: t, sample }: { text: EditorText; sample: Reac
         <a className="site-button" ref={download} href={result} download={`${brandName}.mp4`}>
           <Download size={18} aria-hidden="true" />{t.download} · {done * sceneSeconds} s · MP4
         </a>
-        {partial && resume}
-        {reset}
+        {draft && (editing ? <fieldset className="movie-remix" disabled={!!stage}>
+          <legend>{t.changeMusic}</legend>
+          <p>{t.remixHelp}</p>
+          <MusicPicker t={t} value={sound} change={setSound} duration={Number(draft.plan.duration)} />
+          {problem && <p role="alert" className="studio-error">{t[problem]}</p>}
+          <button className="site-button movie-submit" type="button" disabled={!musicReady(sound)}
+            onClick={() => void run({ kind: "remix", id: draft.plan.id, ...sound })}>
+            {stage ? t[stage] : t.applyMusic}
+          </button>
+          <button type="button" className="movie-link" onClick={() => { setEditing(false); setProblem(undefined); }}>{t.cancelMusic}</button>
+        </fieldset> : <button type="button" className="movie-link" onClick={() => {
+          setSound(current => current.music === draft.music ? current : { music: draft.music });
+          setEditing(true);
+        }}><Music2 size={16} aria-hidden="true" />{t.changeMusic}</button>)}
+        {!editing && partial && resume}
+        {!editing && reset}
       </div> : <>
         {!generating && !draft && <fieldset disabled={locked}>
           <legend className="sr-only">{t.create}</legend>
@@ -174,16 +189,29 @@ export function VideoMaker({ text: t, sample }: { text: EditorText; sample: Reac
             </button>
             {photo && <button type="button" className="movie-delete" aria-label={t.remove} onClick={clearPhoto}><X size={18} /></button>}
           </div>
-          <fieldset className="movie-looks">
-            <legend>{t.motion}</legend>
-            {videoMotions.map((action) => {
-              const Icon = icons[action];
-              return <label key={action}>
-                <input type="radio" name="motion" value={action} checked={motion === action} onChange={() => setMotion(action)} />
-                <Icon size={22} aria-hidden="true" />{t[action]}
-              </label>;
-            })}
-          </fieldset>
+          <div className="movie-actions">
+            <fieldset className="movie-looks">
+              <legend>{t.motion}</legend>
+              {videoMotions.map((action) => {
+                const Icon = icons[action];
+                return <label key={action}>
+                  <input type="radio" name="motion" value={action} checked={motion === action} onChange={() => setMotion(action)} />
+                  <Icon size={22} aria-hidden="true" />{t[action]}
+                </label>;
+              })}
+            </fieldset>
+            {motion === "custom" ? <div className="movie-custom">
+              <label htmlFor="pet-movement">{t.motionLabel}</label>
+              <textarea id="pet-movement" required rows={3} value={customMotion} maxLength={motionLimit}
+                aria-invalid={!!customMotion && !custom} aria-describedby="motion-help"
+                placeholder={t.motionExample} onChange={event => setCustomMotion(event.target.value)} />
+              <div>
+                {!customMotion && <button type="button" className="movie-link" onClick={() => setCustomMotion(t.motionExample)}>{t.useExample}</button>}
+                <span>{customMotion.length} / {motionLimit}</span>
+              </div>
+              <p id="motion-help">{customMotion && !custom ? t.badMotion : t.motionTip}</p>
+            </div> : <p className="movie-tip" aria-live="polite">{t[tips[motion]]}</p>}
+          </div>
           <div className="movie-options">
             <label className="movie-format">{t.format}
               <select value={ratio} onChange={(event) => setRatio(event.target.value as VideoRatio)}>
@@ -196,14 +224,7 @@ export function VideoMaker({ text: t, sample }: { text: EditorText; sample: Reac
               </select>
             </label>
           </div>
-          <div className="movie-music">
-            <label className="movie-format"><Music2 aria-hidden="true" size={16} />{t.music}
-              <select value={music} onChange={(event) => setMusic(event.target.value as VideoMusic)}>
-                {videoMusic.map((style) => <option key={style} value={style}>{t[style]}</option>)}
-              </select>
-            </label>
-            <Soundtrack music={music} key={music} t={t} />
-          </div>
+          <MusicPicker t={t} value={sound} change={setSound} duration={Number(duration)} />
           {total > 1 && <p className="movie-hint">{total} {t.scenes} · {t.notice}</p>}
           <label className="movie-permission">
             <input type="checkbox" checked={permission} required onChange={(event) => setPermission(event.target.checked)} />
@@ -219,14 +240,14 @@ export function VideoMaker({ text: t, sample }: { text: EditorText; sample: Reac
             <span>{done} / {total} {t.scenes} · {t[draft?.plan.duration ?? duration]}</span>
             <p>{generating ? t.wait : t.saved}</p>
           </div>
-          {generating ? total > 1 && done + 1 < total && <button className="movie-link" type="button" disabled={pausing}
+          {generating ? stage !== "mixing" && total > 1 && done + 1 < total && <button className="movie-link" type="button" disabled={pausing}
             onClick={() => { pause.current = true; setPausing(true); }}>{pausing ? t.pausing : t.pause}</button> : <>
             {resume}
             {draft && partial && done > 0 && <button className="movie-link" type="button"
               onClick={() => void run({ kind: "partial", id: draft.plan.id })}>{t.partial} · {done * sceneSeconds} s</button>}
             {reset}
           </>}
-        </div> : <button className="site-button movie-submit" type="submit" disabled={locked || !photo || !permission}>
+        </div> : <button className="site-button movie-submit" type="submit" disabled={locked || !photo || !permission || !ready}>
           <Film size={18} aria-hidden="true" />{t.create} · 720p
         </button>}
         <p className="movie-private"><LockKeyhole size={15} aria-hidden="true" />{t.privacy}</p>

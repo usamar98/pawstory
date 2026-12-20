@@ -28,6 +28,7 @@ export function GET() {
     "## AI pet videos",
     "",
     videoCopy.en.description,
+    "Choose from 11 pet movements or describe a custom movement. Use six original soundtracks, silence or your own music. Audio stays in the browser.",
     "Daily limits apply. Longer videos can take multiple days. Resume in the same browser.",
     "",
     "## Languages and local pricing",

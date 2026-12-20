@@ -6,7 +6,7 @@ import { videoEnabled } from "@/lib/server/config";
 import { maxPhotoBytes, normalizePhoto, parseUpload } from "@/lib/server/input";
 import { assertOrigin, errorResponse, ipHash, noStore, rateLimit, RequestError, session } from "@/lib/server/security";
 import { nextScene, reserveVideo, verifyContinuation, videoForTicket, videoTicket } from "@/lib/server/video";
-import { needsAnchor, sceneCount, videoDurations, videoMotions, videoRatios } from "@/lib/video";
+import { motionLimit, motionText, needsAnchor, sceneCount, videoDurations, videoMotions, videoRatios } from "@/lib/video";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -16,6 +16,7 @@ const submission = z.strictObject({
   anchor: z.instanceof(File).optional(), duration: z.enum(videoDurations).default("5"),
   index: z.string().regex(/^(0|[1-9]\d?)$/).default("0").transform(Number),
   motion: z.enum(videoMotions), ratio: z.enum(videoRatios),
+  customMotion: z.string().optional(),
 });
 
 export async function POST(request: Request) {
@@ -28,9 +29,16 @@ export async function POST(request: Request) {
     else await rateLimit("video:ingress:" + ip, 12, 300);
     const form = await parseUpload(request, maxPhotoBytes * 2 + 16_384);
     const input = submission.safeParse(Object.fromEntries(form));
-    if (!input.success || form.getAll("photo").length !== 1) throw new RequestError("invalid", 422);
+    if (!input.success || form.getAll("photo").length !== 1 || form.getAll("motion").length !== 1) {
+      throw new RequestError("invalid", 422);
+    }
     const { id, photo, motion, ratio, duration, index, anchor } = input.data;
-    const plan = { id, motion, ratio, duration, index };
+    const customMotion = motionText(input.data.customMotion ?? "");
+    if ((input.data.customMotion?.length ?? 0) > motionLimit ||
+      form.getAll("customMotion").length !== (motion === "custom" ? 1 : 0) || (motion === "custom" && !customMotion)) {
+      throw new RequestError("badMotion", 422);
+    }
+    const plan = { id, motion, ratio, duration, index, ...(customMotion && { customMotion }) };
     if (index >= sceneCount(duration) || !!anchor !== needsAnchor(plan) || form.getAll("anchor").length > 1) {
       throw new RequestError("invalid", 422);
     }

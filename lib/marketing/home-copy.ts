@@ -85,7 +85,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     pricingIntro: "Preview your pet’s cover for free. Pay once for the finished digital comic.",
     videoPlan: {
       price: "Free", limit: "Daily limits apply", paused: "Video creation paused", sample: "Watch the sample",
-      features: ["One photo of your dog or cat", "5 or 30 seconds, 1, 2 or 3 minutes", "Head tilt, playful run or slow blink", "Portrait, square or landscape", "Two soundtracks or no music", "Download a 720p MP4"],
+      features: ["One photo of your dog or cat", "5 or 30 seconds, 1, 2 or 3 minutes", "11 moves or your own idea", "Portrait, square or landscape", "6 tracks, your music or silence", "Download a 720p MP4"],
     },
     planNames: ["Basic", "Premium", "Ultimate Gift Bundle"], planTag: "Recommended",
     tax: "You’ll see the final total, including applicable tax, before you pay.", available: "Preview my cover", unavailable: "Currently unavailable",
@@ -136,7 +136,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     pricingIntro: "Die Covervorschau ist kostenlos. Für den fertigen digitalen Comic zahlst du einmalig.",
     videoPlan: {
       price: "Kostenlos", limit: "Mit Tageslimit", paused: "Videoerstellung pausiert", sample: "Beispiel ansehen",
-      features: ["Ein Foto von Hund oder Katze", "5 oder 30 Sekunden, 1, 2 oder 3 Minuten", "Kopf neigen, loslaufen oder blinzeln", "Hochformat, Quadrat oder Querformat", "Zwei Musikstücke oder ohne Musik", "MP4 in 720p zum Herunterladen"],
+      features: ["Ein Foto von Hund oder Katze", "5 oder 30 Sekunden, 1, 2 oder 3 Minuten", "11 Bewegungen oder deine Idee", "Hochformat, Quadrat oder Querformat", "6 Titel, eigene Musik oder Stille", "MP4 in 720p zum Herunterladen"],
     },
     planNames: ["Basis", "Premium", "Großes Geschenkpaket"], planTag: "Empfohlen",
     tax: "Den Gesamtbetrag inklusive anfallender Steuern siehst du vor der Zahlung.", available: "Kostenlose Covervorschau", unavailable: "Derzeit nicht verfügbar",
@@ -187,7 +187,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     pricingIntro: "Découvrez la couverture gratuitement. Payez votre BD numérique en une seule fois.",
     videoPlan: {
       price: "Gratuit", limit: "Quota quotidien", paused: "Création vidéo en pause", sample: "Voir l’exemple",
-      features: ["Une photo de votre chien ou chat", "5 ou 30 secondes, 1, 2 ou 3 minutes", "Tête penchée, course ou clignement des yeux", "Portrait, carré ou paysage", "Deux musiques au choix ou sans son", "Téléchargement en MP4 720p"],
+      features: ["Une photo de votre chien ou chat", "5 ou 30 secondes, 1, 2 ou 3 minutes", "11 mouvements ou votre idée", "Portrait, carré ou paysage", "6 musiques, la vôtre ou sans son", "Téléchargement en MP4 720p"],
     },
     planNames: ["Essentiel", "Premium", "Coffret cadeau"], planTag: "Recommandé",
     tax: "Le montant total, taxes applicables comprises, s’affiche avant le paiement.", available: "Voir ma couverture gratuite", unavailable: "Indisponible pour le moment",
@@ -238,7 +238,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     pricingIntro: "Veja a capa de graça e pague uma só vez pelo gibi digital completo.",
     videoPlan: {
       price: "Grátis", limit: "Com limite diário", paused: "Criação de vídeos pausada", sample: "Ver o exemplo",
-      features: ["Uma foto do seu cão ou gato", "5 ou 30 segundos, 1, 2 ou 3 minutos", "Inclinar a cabeça, correr ou piscar", "Formato vertical, quadrado ou horizontal", "Duas trilhas sonoras ou sem música", "Download em MP4 de 720p"],
+      features: ["Uma foto do seu cão ou gato", "5 ou 30 segundos, 1, 2 ou 3 minutos", "11 movimentos ou sua ideia", "Formato vertical, quadrado ou horizontal", "6 trilhas, sua música ou sem som", "Download em MP4 de 720p"],
     },
     planNames: ["Básico", "Premium", "Pacote Presente"], planTag: "Recomendado",
     tax: "O total com os impostos aplicáveis aparece antes do pagamento.", available: "Ver minha capa grátis", unavailable: "Indisponível no momento",
@@ -289,7 +289,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     pricingIntro: "Mira la portada gratis y paga una sola vez por el cómic digital completo.",
     videoPlan: {
       price: "Gratis", limit: "Con límite diario", paused: "Creación de videos en pausa", sample: "Ver el ejemplo",
-      features: ["Una foto de tu perro o gato", "5 o 30 segundos, 1, 2 o 3 minutos", "Inclinar la cabeza, correr o parpadear", "Formato vertical, cuadrado u horizontal", "Dos pistas musicales o sin música", "Descarga en MP4 de 720p"],
+      features: ["Una foto de tu perro o gato", "5 o 30 segundos, 1, 2 o 3 minutos", "11 movimientos o tu propia idea", "Formato vertical, cuadrado u horizontal", "6 pistas, tu música o sin sonido", "Descarga en MP4 de 720p"],
     },
     planNames: ["Básico", "Premium", "Paquete de Regalo"], planTag: "Recomendado",
     tax: "Verás el total con los impuestos aplicables antes de pagar.", available: "Ver mi portada gratis", unavailable: "Por ahora no está disponible",

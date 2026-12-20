@@ -168,9 +168,11 @@ try {
     assert.ok(webApp.video.thumbnailUrl.endsWith("/art/milo-movie.webp"));
     assert.match(await page.locator("main").innerText(), /720p/);
     assert.equal(await page.locator('input[type="file"][multiple]').count(), 0);
-    assert.equal(await page.getByRole("radio").count(), 3);
+    assert.equal(await page.getByRole("radio").count(), 12);
+    assert.equal(await page.getByRole("radio").last().getAttribute("value"), "custom");
     assert.deepEqual(await page.locator(".movie-options select").last().locator("option").evaluateAll(options => options.map(option => option.value)), ["5", "30", "60", "120", "180"]);
-    assert.equal(await page.locator(".movie-music option").count(), 3);
+    assert.deepEqual(await page.locator(".movie-music option").evaluateAll(options => options.map(option => option.value)),
+      ["playful", "gentle", "disco", "lofi", "adventure", "lullaby", "silent", "upload"]);
     await checkFit(page);
   }
   await page.goto(`${origin}/en/personalized-dog-comic`);
@@ -364,6 +366,66 @@ try {
   await page.getByRole("alert").getByText(/midnight UTC/).waitFor();
   await page.getByRole("button", { name: "Remove photo" }).click();
   assert.equal(await page.getByRole("checkbox", { name: /permission/ }).isChecked(), false);
+
+  // Upload and remix locally using a recorded fal clip. The soundtrack never goes into FormData.
+  await page.unroute("**/api/video");
+  let customPosts = 0;
+  const movement = "My dog bows and then reaches with one paw.";
+  await page.route("**/api/video", async route => {
+    const request = route.request();
+    if (request.method() === "GET") return route.fulfill({ body: await readFile(sampleClip), contentType: "video/mp4" });
+    customPosts++;
+    const data = await new Response(request.postDataBuffer(), { headers: { "content-type": request.headers()["content-type"] } }).formData();
+    assert.equal(data.get("motion"), "custom");
+    assert.equal(data.get("customMotion"), movement);
+    assert.deepEqual([...data.values()].filter(v => v instanceof File).map(f => f.type), ["image/jpeg"]);
+    assert.equal(data.has("music"), false);
+    return route.fulfill({ status: 202, json: { ticket: "custom-ticket" } });
+  });
+  await page.locator('.movie-upload input[type="file"]').setInputFiles(pic);
+  await page.getByRole("img", { name: "Starting photo" }).waitFor();
+  await page.getByRole("radio", { name: "Custom", exact: true }).check();
+  await page.getByRole("combobox", { name: "Duration" }).selectOption("5");
+  await page.getByRole("checkbox", { name: /permission/ }).check();
+  const submit = page.getByRole("button", { name: /Generate AI video/ });
+  assert.equal(await submit.isDisabled(), true);
+  await page.getByRole("button", { name: "Use example" }).click();
+  const action = page.getByLabel("Describe your pet’s movement");
+  assert.ok((await action.inputValue()).length > 10);
+  await action.fill(movement);
+  const soundtrack = page.getByRole("combobox", { name: "Background music" });
+  await soundtrack.selectOption("upload");
+  assert.equal(await submit.isDisabled(), true);
+  const audioFile = page.locator('.movie-upload-track input[type="file"]');
+  await audioFile.setInputFiles({ name: "broken.mp3", mimeType: "audio/mpeg", buffer: Buffer.from("broken") });
+  await page.getByRole("alert").getByText(/playable MP3/).waitFor();
+  assert.equal(await submit.isDisabled(), true);
+  await audioFile.setInputFiles(path.join(root, "public/music/disco-short.m4a"));
+  await page.getByRole("slider", { name: /Start at/ }).fill("2");
+  await page.getByRole("slider", { name: /Volume/ }).fill("55");
+  await page.getByText(/repeat to fill/).waitFor();
+  await soundtrack.selectOption("lofi");
+  await soundtrack.selectOption("upload");
+  assert.equal(await page.getByRole("slider", { name: /Volume/ }).inputValue(), "55");
+  assert.equal(await page.getByRole("slider", { name: /Start at/ }).inputValue(), "2");
+  await page.getByRole("button", { name: "Listen" }).click();
+  await page.waitForFunction(() => document.querySelector(".movie-music audio")?.currentTime > 2.05);
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.locator(".movie-maker").screenshot({ path: path.join(output, "pawstory-video-custom.png") });
+  await submit.click();
+  await checkMovie(await downloadMovie(page), 720, 1280, 5, true);
+  await page.reload();
+  await checkMovie(await downloadMovie(page), 720, 1280, 5, true);
+  for (const track of ["silent", "adventure"]) {
+    await page.getByRole("button", { name: "Change music" }).click();
+    await soundtrack.selectOption(track);
+    await page.getByRole("button", { name: "Apply music" }).click();
+    await page.getByRole("button", { name: "Change music" }).waitFor();
+    await checkMovie(await downloadMovie(page), 720, 1280, 5, track !== "silent");
+  }
+  assert.equal(customPosts, 1);
+  await page.getByRole("button", { name: "Start over" }).click();
+  await page.getByRole("button", { name: /Choose one pet photo/ }).waitFor();
 
   // Exercise the real component against a recorded clip. No network or paid request.
   let posts = 0;

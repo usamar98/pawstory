@@ -1,7 +1,7 @@
 import type { VideoPlan } from "../video";
 
 export type VideoProgress = "queued" | "generating" | "receiving";
-export type VideoProblem = "badPhoto" | "failed" | "limited" | "capacity" | "unavailable" | "unconfirmed" | "expired" | "interrupted" | "provider" | "storage" | "busy" | "exportFailed";
+export type VideoProblem = "badPhoto" | "badMotion" | "badMusic" | "failed" | "limited" | "capacity" | "unavailable" | "unconfirmed" | "expired" | "interrupted" | "provider" | "storage" | "busy" | "exportFailed";
 export class VideoError extends Error {
   constructor(readonly reason: VideoProblem) { super(reason); }
 }
@@ -12,6 +12,7 @@ export async function startVideo(photo: File, plan: VideoPlan, signal: AbortSign
   if (anchor) form.set("anchor", anchor);
   form.set("id", plan.id);
   form.set("motion", plan.motion);
+  if (plan.motion === "custom" && plan.customMotion) form.set("customMotion", plan.customMotion);
   form.set("ratio", plan.ratio);
   form.set("duration", plan.duration);
   form.set("index", String(plan.index));
@@ -24,6 +25,7 @@ export async function startVideo(photo: File, plan: VideoPlan, signal: AbortSign
   const data = await response.json();
   if (response.status === 202 && typeof data.ticket === "string" && data.ticket) return data.ticket as string;
   switch (data.error) {
+    case "badMotion": throw new VideoError("badMotion");
     case "invalid": case "photoInvalid": throw new VideoError("badPhoto");
     case "expired": case "capacity": case "limited": case "provider": case "unconfirmed": throw new VideoError(data.error);
     default: throw new VideoError("unavailable");

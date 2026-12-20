@@ -19,6 +19,7 @@
   "dependencies": {
     "@fontsource/dm-sans": "5.3.1",
     "@fontsource/instrument-serif": "5.3.1",
+    "@mediabunny/aac-encoder": "1.66.8",
     "@supabase/supabase-js": "2.120.0",
     "fontkit": "2.0.4",
     "framer-motion": "12.42.2",
