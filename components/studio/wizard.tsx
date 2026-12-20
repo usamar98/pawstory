@@ -9,6 +9,7 @@ import { errorText, phrase, styleName, themeName, traitName, type PhraseKey } fr
 import { browserAttribution, rememberAttribution, track } from "@/lib/client/analytics";
 import { compressPhoto, photoTypes } from "@/lib/client/photos";
 import { BookIntro, BookSpread, Hardcover } from "@/components/book";
+import { AdventureCover } from "@/components/adventure-cover";
 import { BookPreview } from "@/components/book-preview";
 import { PhotoDeletion } from "./photo-deletion";
 
@@ -345,7 +346,7 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
         <legend className="sr-only">{t(stepLabels[step])}</legend>
         {step === 2 ? themes.map((choice) => <ArtOption key={choice} choice={choice} label={themeName(locale, choice)} note={t("example")} name="adventure" selected={theme === choice} onSelect={() => {
           setTheme(choice); requestId.current = undefined; track("theme_selected", locale, { theme: choice });
-        }} />) : styles.map((choice) => <ArtOption key={choice} choice={choice} label={styleName(locale, choice)} note={t("example")} name="art-style" selected={style === choice} onSelect={() => {
+        }}><AdventureCover theme={choice} locale={locale} compact /></ArtOption>) : styles.map((choice) => <ArtOption key={choice} choice={choice} label={styleName(locale, choice)} note={t("example")} name="art-style" selected={style === choice} onSelect={() => {
           setStyle(choice); requestId.current = undefined;
         }} />)}
       </fieldset>}
@@ -362,12 +363,13 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
   </div></main>;
 }
 
-function ArtOption({ choice, label, note, name, selected, onSelect }: {
+function ArtOption({ choice, label, note, name, selected, onSelect, children }: {
   choice: string; label: string; note: string; name: string; selected: boolean; onSelect: () => void;
+  children?: React.ReactNode;
 }) {
   return <label className="studio-option art">
     <input type="radio" name={name} value={choice} checked={selected} onChange={onSelect}/>
-    <span className="studio-option-art"><Image src={`/art/${choice}.webp`} alt="" fill sizes={name === "adventure" ? "(max-width: 1024px) 48vw, 485px" : "(max-width: 600px) 46vw, 320px"}/></span>
+    {children ?? <span className="studio-option-art"><Image src={`/art/${choice}.webp`} alt="" fill sizes="(max-width: 600px) 46vw, 320px"/></span>}
     <span className="studio-option-label">{label}<span className="studio-option-note">{note}</span></span>
   </label>;
 }

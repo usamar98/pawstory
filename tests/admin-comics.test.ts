@@ -45,7 +45,7 @@ test("only the signed-in admin who owns a preview can start and open a test with
         return Response.json(!filter.has("session_hash") || filter.get("session_hash") === `eq.${project.session_hash}` ? [project] : []);
       case "/rest/v1/previews": return Response.json([{ status: "completed", title: "Jolly" }]);
       case "/rest/v1/app_settings": return Response.json({ generation_paused: false, disabled_tiers: [] });
-      case "/rest/v1/story_templates": return Response.json([{ id: "superhero" }]);
+      case "/rest/v1/story_templates": return Response.json([{ id: "space-explorer" }]);
       case "/rest/v1/orders":
         if (filter.has("project_id")) {
           assert.equal(filter.get("email"), `eq.${credential.email}`);
@@ -85,7 +85,9 @@ test("only the signed-in admin who owns a preview can start and open a test with
   assert.equal(retired.title, "Jolly");
   assert.deepEqual(retired.available, { basic: false, premium: false, ultimate: false });
   assert.equal((await start()).status, 404);
-  project.input.theme = "superhero";
+  project.input.theme = "space-explorer";
+  assert.equal((await preview()).available.ultimate, true);
+  process.env.NEXT_PUBLIC_ENABLE_ULTIMATE = "false";
   assert.equal((await start({ tier: "ultimate" })).status, 503);
   assert.equal(orderCalls.length, 0);
   const admin = await preview();
@@ -94,6 +96,7 @@ test("only the signed-in admin who owns a preview can start and open a test with
   assert.deepEqual(await (await start()).json(), { url: `/en/orders/${orderId}` });
   assert.equal(orderCalls.length, 1);
   assert.equal(orderCalls[0].p_admin_email, credential.email);
+  assert.equal((orderCalls[0].p_items as { theme: string }[])[0].theme, "space-explorer");
   assert.equal(orderCalls[0].p_session_hash, project.session_hash);
   assert.equal((await preview()).adminOrderId, orderId);
   assert.equal((await getOwnedOrder(orderId))?.is_admin_test, true);

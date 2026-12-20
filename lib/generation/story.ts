@@ -10,6 +10,10 @@ const themes: Record<Theme, string> = {
   christmas: "A cozy Christmas adventure where the pet solves a gentle festive mystery or saves a cherished winter tradition. Warmth, wonder, and a heartfelt ending.",
   superhero: "A witty, colorful neighborhood superhero adventure. An original alter ego helps a friend in a clever, kind way. Gentle peril only, and a joyful resolution.",
   "secret-life": "A playful, behind-the-scenes misadventure at home. Everyday pet habits are clues to a charming, funny double life. End on a satisfying surprise.",
+  birthday: "A birthday surprise planned by the pet. A favorite toy or habit nearly gives the secret away, but a funny detour makes the party more personal. End with a joyful reveal. Use pet-safe treats, no unsafe food or open flames near pets.",
+  "space-explorer": "The pet becomes an astronaut, following a mysterious signal to a colorful new planet. Their ordinary habit becomes the perfect solution to a small alien friend's problem. End with a glimpse of Earth and a happy trip home.",
+  "pirate-treasure": "A playful seafaring treasure hunt. The pet captains a ship, deciphers an illustrated map using a familiar skill, and discovers a treasure worth sharing. Include a surprising final clue, a sunlit island, and no violence or weapons.",
+  "the-day-i-found-you": "A tender first meeting told from the pet's point of view. Build around a first glance, a small gesture of trust and a present-day ritual that shows they belong. Weave in any first-meeting memory the user provides. Otherwise keep the scene simple and fictional. Never assume a rescue, loss, trauma, a date or an owner's appearance. Focus art on the pet, using a hand or silhouette for the human.",
 };
 
 const styles: Record<Style, string> = {

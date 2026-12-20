@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight, PawPrint } from "lucide-react";
 import { brandName, type Locale } from "@/lib/core";
 import { phrase } from "@/lib/messages";
+import { moviePath } from "@/lib/marketing/video-copy";
 import { LanguagePicker } from "./language-picker";
 
 function Wordmark({ locale }: { locale: Locale }) {
@@ -18,6 +19,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
       <Wordmark locale={locale} />
       <nav className="site-nav">
         <Link href={`/${locale}#examples`}>{t("examples")}</Link>
+        <Link href={moviePath(locale)}>{phrase(locale, "video")}</Link>
         <Link href={`/${locale}#how-it-works`}>{t("how")}</Link>
         <Link href={`/${locale}#pricing`}>{t("pricing")}</Link>
       </nav>
@@ -36,6 +38,7 @@ export function SiteFooter({ locale }: { locale: Locale }) {
     <div className="site-shell site-footer-inner">
       <div className="site-footer-brand"><Wordmark locale={locale} /><p>{phrase(locale, "footer")}</p></div>
       <nav className="site-footer-links">
+        <Link href={moviePath(locale)}>{phrase(locale, "video")}</Link>
         <Link href={`/${locale}/recover`}>{phrase(locale, "recovery")}</Link>
         {(["privacy", "terms", "refunds", "cookies", "contact"] as const).map((policy) =>
           <Link key={policy} href={`/${locale}/legal/${policy}`}>{phrase(locale, policy)}</Link>)}

@@ -1,17 +1,18 @@
 # PawStory
 
-PawStory turns a cat or dog into the hero of a personalized digital comic. Customers can choose a superhero or secret-life adventure and see a free watermarked cover before buying. The storefront, creation studio, checkout handoff, order reader, download interface, policies, and transactional emails support English, German, French, Brazilian Portuguese, and Mexican Spanish.
+PawStory turns dog and cat photos into personalized digital comics and free photo movies. Customers can choose from six adventures and see a free watermarked comic cover before buying. The storefront, creation studio, checkout handoff, order reader, download interface, policies, and transactional emails support English, German, French, Brazilian Portuguese, and Mexican Spanish.
 
-The code is ready for provider configuration. The checkout and preview switches default to off. A credential-free build shows the storefront, examples, and creation steps and leaves generation and payment disabled.
+The code is ready for provider configuration. The checkout and preview switches default to off. A credential-free build includes the storefront, the complete video maker and the comic creation steps. AI comic generation and payment require configuration.
 
 ## What is included
 
-- A responsive storefront with original fictional examples, a before-and-after slider, two story themes, three illustration styles, and localized purchase-intent pages.
+- A responsive storefront with original fictional examples, a before-and-after slider, six story themes with localized hardcover previews, three illustration styles, and localized purchase-intent pages.
+- A free browser video editor with portrait and square exports, three designs, optional original instrumental music and a closing message.
 - Private uploads for one or two pets, up to three photos total. The browser compresses the images. The server verifies and re-encodes them before private storage.
 - A reference-based OpenAI and fal pipeline that creates a cover first, then generates paid stories, illustrations, selectable-text PDFs, web pages, and social images. Stripe Checkout and Supabase-backed job leases connect the stages.
 - Guest checkout, localized emails, expiring recovery links, private downloads, and an opt-in public cover link that can be revoked.
 - First-party conversion events, consent preferences, referral attribution, and a protected founder dashboard for orders, estimated spend, job retries, budgets, theme toggles, and advertising costs.
-- Localized canonicals, hreflang and x-default, sitemap, robots rules, and Product, Organization, and Breadcrumb structured data.
+- Localized canonicals, hreflang and x-default, sitemap, robots rules, and Product, Organization, BreadcrumbList, WebApplication and VideoObject structured data.
 
 ## Verify without a server
 
@@ -27,7 +28,13 @@ npm run build
 
 Use `npm run test:browser` after the build with an installed Playwright Chromium browser. Set `PAWSTORY_BROWSER_PATH` to use an existing Chromium executable. The check intercepts browser requests and reads the production build from disk. It writes screenshots to `test-results/`.
 
+## Pet video maker
+
+Open `/en/pet-video-maker` or its equivalent in another supported locale. Visitors can try the fictional Milo photos or choose one to six JPG, PNG or WebP images. Photos are decoded, resized and composited in the browser. One photo lasts six seconds, and two or more photos last three seconds each. Music is synthesized locally. The encoder loads on demand and uses WebCodecs through Mediabunny to produce H.264 MP4 with optional AAC, or VP8 WebM with optional Opus. Visitors need a compatible browser and should download before closing the tab. The editor sends no user images, names, captions or finished video files to the server. It has no AI, Stripe or database dependency.
+
 ## Connect hosted Supabase
+
+For an existing PawStory database, the [adventure catalog migration](supabase/migrations/20261220133238_pawstory_more_adventures.sql) inserts only the four additional template IDs. During a Vercel production build with Supabase configured, the prebuild script checks the original catalog, adds any missing adventures and verifies the rows. It preserves owner-disabled entries. Builds outside Vercel production skip this step.
 
 1. Create a hosted Supabase project and open its SQL Editor. Apply the SQL files in [supabase/migrations](supabase/migrations) in timestamp order. A linked Supabase CLI deployment can also apply the migrations with `supabase db push` to a new hosted project.
 2. Leave the `pawstory-private` bucket private. The SQL grants application tables and RPCs only to the service role. Leave the public Data API schema exposed to the service role so the application can reach the RPCs.
@@ -83,7 +90,7 @@ Set tax treatment and checkout disclosures with your merchant adviser before ena
 1. Import the source into Vercel, select Node.js 22, and configure the environment from [.env.example](.env.example). Use the exact HTTPS origin as `NEXT_PUBLIC_APP_URL`. Set `NEXT_PUBLIC_BRAND_NAME` when you settle on the brand. The build uses Webpack for Windows sandbox compatibility.
 2. Deploy on Vercel Pro or Enterprise for the included minute cron in [vercel.json](vercel.json). Vercel sends the `CRON_SECRET` bearer value to `/api/cron`. A different hosted scheduler can call the same endpoint every minute if you remove the Vercel schedule and confirm the host’s function time limit. Check an authenticated cron run and monitor its failures. [Vercel cron limits](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing)
 3. On a hosted test deployment, enable previews and use Stripe test-mode credentials with `ENABLE_CHECKOUT=true`. Create a cover from your own photos and complete a Basic and a Premium test order. Verify email recovery from a fresh browser, paid job progress after closing the tab, the PDF and reader, a revoked public link, upload erasure, behavior under duplicate webhook delivery, and a partial and full test refund. Run a delayed test payment if you intend to offer delayed methods.
-4. Review provider invoices, rendering quality, locale copy, and end-to-end latency. Confirm compliance and the live Stripe price and webhook settings before enabling live checkout. The Ultimate bundle stays hidden until three distinct themes are available. Validate its margin and delivery time before enabling it.
+4. Review provider invoices, rendering quality, locale copy, and end-to-end latency. Confirm compliance and the live Stripe price and webhook settings before enabling live checkout. The Ultimate bundle remains opt-in and includes the selected adventure plus two other distinct adventures in catalog order. Validate its margin and delivery time before enabling it.
 
 ## Estimated generation costs
 

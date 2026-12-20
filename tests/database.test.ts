@@ -3,11 +3,13 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { themes } from "../lib/core";
 
 const migration = "supabase/migrations/20261212085423_pawstory_storefront.sql";
 const metricsMigration = "supabase/migrations/20261212091306_pawstory_owner_metrics.sql";
 const founderPasswordMigration = "supabase/migrations/20261212181027_pawstory_founder_passwords.sql";
 const adminTestMigration = "supabase/migrations/20261212202950_pawstory_admin_test_comics.sql";
+const adventureMigration = "supabase/migrations/20261220133238_pawstory_more_adventures.sql";
 const owner = "a".repeat(64);
 const visitorIp = "b".repeat(64);
 const payloadHash = "c".repeat(64);
@@ -34,6 +36,7 @@ async function database() {
   await db.exec(await readFile(metricsMigration, "utf8"));
   await db.exec(await readFile(founderPasswordMigration, "utf8"));
   await db.exec(await readFile(adminTestMigration, "utf8"));
+  await db.exec(await readFile(adventureMigration, "utf8"));
   return db;
 }
 
@@ -67,13 +70,27 @@ type ProjectResult = { result: string; project_id?: string; status?: string };
 type CheckoutResult = { result: string; order_id?: string; stripe_session_id?: string };
 type Job = { id: string; stage: string; run_token: string; kind: string; progress: number; failures: number; state: unknown };
 
-function reserve(db: PGlite, id: string, { session = owner, hash = payloadHash, sessionLimit = 2, budget = 50, locale = "fr" } = {}) {
+function reserve(db: PGlite, id: string, { session = owner, hash = payloadHash, sessionLimit = 2, budget = 50, locale = "fr", theme = "christmas" } = {}) {
   return value<ProjectResult>(db, "reserve_preview($1,$2,$3,$4,$5,$6,$7,18,$8,10,$9,500)", [
     id, session, visitorIp, hash,
-    { locale, theme: "christmas", style: "classic", pets: [{ name: "Éclair", species: "dog", photoCount: 1 }] },
+    { locale, theme, style: "classic", pets: [{ name: "Éclair", species: "dog", photoCount: 1 }] },
     { ref: "anniversary" }, [{ pet_index: 0, position: 0, object_path: `${id}/photos/0.webp` }], sessionLimit, budget,
   ]);
 }
+
+test("each listed theme can start a preview and catalog updates respect owner settings", async (t) => {
+  const db = await database();
+  t.after(() => db.close());
+  for (const theme of themes) {
+    const id = randomUUID();
+    const result = await reserve(db, id, { theme, sessionLimit: 10, budget: 500 });
+    assert.equal(result.result, "reserved", theme);
+    assert.equal(await value(db, "(select theme from story_projects where id = $1)", [id]), theme);
+  }
+  await db.exec("update public.story_templates set enabled = false where id = 'birthday'");
+  await db.exec(await readFile(adventureMigration, "utf8"));
+  assert.equal(await value(db, "(select enabled from story_templates where id='birthday')"), false);
+});
 
 function activate(db: PGlite, project: string, session = owner) {
   return value<boolean>(db, "activate_preview($1,$2)", [project, session]);

@@ -29,7 +29,7 @@ test("rejects misleading MIME types, undersized references, and more than three 
 
 test("only new adventures are accepted for previews, while existing jobs retain their original theme", () => {
   const project = { locale: "en", style: "classic", pets: [{ name: "Milo", species: "dog", traits: [], photoCount: 1 }] };
-  for (const theme of ["superhero", "secret-life"]) {
+  for (const theme of ["superhero", "secret-life", "birthday", "space-explorer", "pirate-treasure", "the-day-i-found-you"]) {
     assert.equal(projectSchema.safeParse({ ...project, theme }).success, true);
   }
   const retired = { ...project, theme: "christmas" };

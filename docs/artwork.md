@@ -2,6 +2,42 @@
 
 Generated with the built-in ImageGen tool and optimized for the storefront. The images depict fictional examples. The book in the hero is a product mockup. PawStory sells digital comics.
 
+## Four additional book covers
+
+The built-in ImageGen tool created each illustration using the shared prompt followed by the scene description below. The storefront supplies the localized titles and bindings.
+
+Use case: illustration-story. Create the full-bleed portrait 4:5 front COVER ILLUSTRATION for an original premium personalized pet comic for families. This is the actual flat edge-to-edge art, no physical book, no frame, no mockup, no border. Sophisticated art direction, charming natural proportions, instantly readable at thumbnail size. Single pet, large expressive face in upper middle centered around 40% height, story action in central field. Keep the lowest 25% atmospheric with quieter details to allow a title overlay later, but absolutely no lettering, no typography, no logos, no watermarks anywhere in image.
+
+### public/art/birthday.webp
+
+A joyful fluffy golden retriever wearing a tiny tilted indigo polka-dot paper party hat peeks over a homemade dog birthday cake with one little warm glowing candle. An open mouth smile, bright brown eyes catching the light. Candy-colored paper bunting, suspended confetti, old rose, pale apricot and bright turquoise balloons. A warm sunlit kitchen bursting with joy. Bold, cheerful gouache and colored pencil with screenprinted shadow grain, storybook cover.
+
+### public/art/space-explorer.webp
+
+An intrepid silver tabby kitten with white chin and enormous, curious emerald eyes wearing a burnt orange space suit, ears visible inside a perfectly round transparent glass helmet. The kitten weightlessly reaches a paw towards a tiny golden glowing star. Majestic ringed purple planet behind one shoulder, little distant spaceship, phosphorescent specks in deep ultramarine and magenta cosmos. Retrofuturist adventure in meticulously inked graphic novel style, bold silhouette, beautiful reflected gold rim lighting, printed halftones.
+
+### public/art/pirate-treasure.webp
+
+A whiskered ginger-and-white cat sea captain in a dark teal pirate tricorn with a fabulous red feather and a striped cotton sailor shirt. Cat proudly holds the edge of an old parchment map (only dotted route and a red X), golden treasure sparkling from an opened chest. Over one shoulder, a wooden ship with cream sails and emerald tropical island, azure sea and puffy clouds. Classic swashbuckling print storybook with lively ink lines, saturated gouache, and irresistible character acting.
+
+### public/art/the-day-i-found-you.webp
+
+A young floppy-eared black and white border collie rescue puppy wearing a tiny vermilion kerchief, leaning into a gentle adult human hand that reaches down from the left, the pup looks up with sparkling affectionate eyes and lifts one white paw. In a sunny green meadow path beside an open garden gate, tall daisies and a few tiny forget-me-nots, home in the distance. Intimate, enchanting first meeting, warm afternoon rays. Beautiful luminous traditional watercolor with delicate pencil, sage green, cream and honey-gold washes on toothy paper.
+
+## Pet movie example
+
+These two fictional shots were made with the built-in ImageGen tool using `public/art/real-pet.webp` as reference, with this shared prompt and the two scenes below. The pet video maker combines these photos with the original Milo portrait and a locally composed soundtrack to produce the example in `public/video/milo.mp4`.
+
+Photorealistic pet photography for a fictional photo-movie example, vertical 4:5. Use the provided public fictional pet portrait for character reference only. Match exactly the same red and white Pembroke Welsh corgi Milo including slim white blaze, dark amber eyes, white chest, red bandana. New location and pose. No people, no other animals, no text, logos, labels, or watermarks, no frame.
+
+### public/art/milo-run.webp
+
+Bright outdoor editorial action photo in a summer garden, the corgi joyfully running through a trail in a field of little yellow buttercups and wild daisies towards us, slightly three-quarter angled, short front feet mid-hop, eyes tack sharp, a little motion in the background and the red bandana, grass at ground level. Low-angle action camera. Delightful, funny flying ears. Vivid sky blue above sunlit leafy green background. Keep dog's face at the center of the composition.
+
+### public/art/milo-coast.webp
+
+Golden hour lifestyle photograph beside the sea. The corgi sits on a sandy beach, in three-quarter profile with head turned over its shoulder back to camera, relaxed smiling face, ears up, glowing rim light on fur, bandana clearly visible. Foamy wave behind, small green headland and expansive sunset peach and pink sky. Beautiful analog film texture, shallow depth of field. The face is the main subject and close to image center.
+
 ## hero-book.webp
 
 Use case: product-mockup. A landscape 3:2 overhead studio photograph for a premium personalized pet comic website. One real thick matte softcover comic book lying diagonally, slightly rotated counter-clockwise, fully visible with generous free margins, on a plain warm salmon-coral paper tabletop. Art printed on the cover is a charming original saturated hand-inked comic illustration of a copper corgi with a white stripe from forehead to muzzle, cream chest, tall ears, tiny red cape and indigo mask, facing camera with plucky expression above an American neighborhood. Bold ink and halftone dots, sunburst rays in butter yellow, warm rose, indigo and orange. Book positioned on the right half with centered print, natural shadow, texture and visible white paper edges, theatrical diagonal composition. The sole printed lettering on the comic cover, at the top, is 'THE PAWSOME HERO' in highly legible large dark navy comic display type. No other typography, no logos, no human hands, no watermark. High-end editorial product photography, warm daylight, tactile matte paper, refined restrained prop styling. The cover remains distinctly flat printed artwork on a physical book, while the coral background is real paper.

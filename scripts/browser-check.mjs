@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright-core";
+import { ALL_FORMATS, FilePathSource, Input } from "mediabunny";
 import { tsImport } from "tsx/esm/api";
 
 const origin = "https://pawstory.test";
@@ -9,10 +10,11 @@ const root = process.cwd();
 const artifacts = path.join(root, ".next", "server", "app");
 const output = path.join(root, "test-results");
 const languages = { en: "en", de: "de-DE", fr: "fr-FR", "pt-br": "pt-BR", es: "es-MX" };
+const adventures = ["superhero", "secret-life", "birthday", "space-explorer", "pirate-treasure", "the-day-i-found-you"];
 const types = {
   ".html": "text/html; charset=utf-8", ".js": "application/javascript", ".css": "text/css",
   ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff",
-  ".rsc": "text/x-component", ".ico": "image/x-icon", ".xml": "application/xml",
+  ".rsc": "text/x-component", ".ico": "image/x-icon", ".xml": "application/xml", ".mp4": "video/mp4",
 };
 
 async function dispatch(route) {
@@ -23,7 +25,7 @@ async function dispatch(route) {
   let candidates;
   if (pathname.startsWith("/_next/static/")) {
     candidates = [path.join(root, ".next", pathname.slice("/_next/".length))];
-  } else if (pathname.startsWith("/art/") || pathname === "/icon.png" || pathname === "/favicon.ico") {
+  } else if (pathname.startsWith("/art/") || pathname === "/video/milo.mp4" || pathname === "/icon.png" || pathname === "/favicon.ico") {
     candidates = [path.join(root, "public", pathname.substring(1))];
   } else if (pathname === "/_next/image") {
     const asset = url.searchParams.get("url") ?? "";
@@ -51,6 +53,31 @@ async function checkFit(page) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2), false, "layout overflows viewport");
 }
 
+async function checkMovie(file, width, height, duration, audio) {
+  const input = new Input({ source: new FilePathSource(file), formats: ALL_FORMATS });
+  try {
+    const track = await input.getPrimaryVideoTrack();
+    assert.ok(track);
+    assert.equal(await track.getDisplayWidth(), width);
+    assert.equal(await track.getDisplayHeight(), height);
+    assert.equal(Boolean(await input.getPrimaryAudioTrack()), audio);
+    assert.ok(Math.abs(await input.computeDuration() - duration) < .1);
+  } finally {
+    input.dispose();
+  }
+}
+
+async function downloadMovie(page) {
+  const link = page.getByRole("link", { name: /Download video/ });
+  await link.waitFor({ timeout: 60000 });
+  const download = page.waitForEvent("download");
+  await link.click();
+  const saved = await download;
+  const target = path.join(output, saved.suggestedFilename());
+  await saved.saveAs(target);
+  return target;
+}
+
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({
   executablePath: process.env.PAWSTORY_BROWSER_PATH || undefined,
@@ -73,13 +100,30 @@ try {
     assert.equal(await page.locator('link[rel="alternate"][hreflang]').count(), 6);
     assert.doesNotMatch(await page.locator("main").innerHTML(), /christmas|weihnacht|no[eë]l|\bnatal\b|navid/i);
     assert.deepEqual(await page.locator(".ps-theme-grid a").evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
-      [`/${locale}/create?theme=superhero`, `/${locale}/create?theme=secret-life`]);
+      adventures.map((theme) => `/${locale}/create?theme=${theme}`));
+    assert.equal(await page.locator(".ps-theme-grid .book-jacket").count(), 6);
+    assert.equal(await page.locator(`.ps-hero a[href="/${locale}/pet-video-maker"]`).count(), 1);
+    await checkFit(page);
+    await page.goto(`${origin}/${locale}/pet-video-maker`);
+    assert.equal(await page.locator("html").getAttribute("lang"), lang);
+    assert.equal(await page.locator("h1").count(), 1);
+    for (const selector of ['meta[property="og:image"]', 'meta[name="twitter:image"]']) {
+      assert.ok((await page.locator(selector).getAttribute("content")).endsWith(`/art/video-${locale}.jpg`));
+    }
+    assert.match(await page.locator('link[rel="canonical"]').getAttribute("href") ?? "", new RegExp(`/${locale}/pet-video-maker$`));
+    assert.equal(await page.locator('link[rel="alternate"][hreflang]').count(), 6);
+    const schemas = await page.locator('script[type="application/ld+json"]').evaluateAll((nodes) => nodes.map((node) => JSON.parse(node.textContent)));
+    const webApp = schemas.find((schema) => schema["@type"] === "WebApplication");
+    assert.equal(webApp.inLanguage, lang);
+    assert.equal(webApp.video.duration, "PT9S");
+    assert.ok(webApp.video.contentUrl.endsWith("/video/milo.mp4"));
     await checkFit(page);
   }
   await page.goto(`${origin}/en`);
   await page.evaluate(() => document.fonts.ready);
   await page.locator(".ps-opening img").evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
   await page.screenshot({ path: path.join(output, "pawstory-desktop.png"), fullPage: false });
+  await page.locator(".movie-spotlight").screenshot({ path: path.join(output, "pawstory-video-home.png") });
   const sample = page.getByRole("button", { name: /Read a sample/ });
   await sample.click();
   const book = page.getByRole("dialog", { name: "Super Milo!" });
@@ -107,9 +151,14 @@ try {
   await mobile.addCookies([{ name: "pawstory_consent", value: "essential", url: origin }]);
   const phone = await mobile.newPage();
   phone.on("pageerror", (error) => browserErrors.push(error.message));
-  for (const locale of Object.keys(languages)) {
-    await phone.goto(`${origin}/${locale}`);
-    await checkFit(phone);
+  for (const width of [320, 768, 390]) {
+    await phone.setViewportSize({ width, height: 844 });
+    for (const locale of Object.keys(languages)) {
+      await phone.goto(`${origin}/${locale}`);
+      await checkFit(phone);
+      await phone.goto(`${origin}/${locale}/pet-video-maker`);
+      await checkFit(phone);
+    }
   }
   await phone.goto(`${origin}/en`);
   await phone.evaluate(() => document.fonts.ready);
@@ -142,10 +191,14 @@ try {
   await phone.getByRole("button", { name: "Playful" }).click();
   await phone.getByRole("button", { name: "Continue" }).click();
   assert.equal(await phone.getByRole("radio", { name: /my pet is a superhero/i }).isChecked(), true);
-  assert.equal(await phone.getByRole("radio").count(), 2);
-  await phone.getByRole("radio", { name: /the secret life of my pet/i }).check();
+  assert.equal(await phone.getByRole("radio").count(), 6);
+  assert.equal(await phone.locator(".studio-option .book-jacket").count(), 6);
+  for (const theme of adventures) {
+    await phone.locator(`input[name="adventure"][value="${theme}"]`).check();
+  }
+  await phone.locator(".ps-theme-image img").evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
   await checkFit(phone);
-  await phone.screenshot({ path: path.join(output, "pawstory-adventures.png") });
+  await phone.locator(".studio-options").screenshot({ path: path.join(output, "pawstory-adventures.png") });
   await phone.getByRole("button", { name: "Continue" }).click();
   assert.equal(await phone.getByRole("radio").count(), 3);
   assert.equal(await phone.getByRole("radio", { name: /watercolor storybook/i }).isChecked(), true);
@@ -204,7 +257,38 @@ try {
   assert.match(await phone.locator("main").innerText(), /\$19\.99/);
   assert.equal(await phone.locator('main input[type=email][required], main input[type=checkbox][required]').count(), 2);
   assert.deepEqual(browserErrors, []);
-  console.log("Passed offline storefront, locale, book previews, slider, mobile wizard, admin test and customer checkout checks.");
+  await checkMovie(path.join(root, "public/video/milo.mp4"), 720, 1280, 9, true);
+  await page.goto(`${origin}/en/pet-video-maker`);
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: path.join(output, "pawstory-video-desktop.png") });
+  await page.getByRole("button", { name: "Try Milo’s photos" }).click();
+  await page.getByRole("button", { name: /Create my video · 9s/ }).click();
+  await checkMovie(await downloadMovie(page), 720, 1280, 9, true);
+  await page.getByRole("button", { name: "Start over" }).click();
+  await phone.goto(`${origin}/en/pet-video-maker`);
+  const uploads = [];
+  phone.on("request", (request) => { if (request.method() !== "GET") uploads.push(request.method()); });
+  const picker = phone.locator('input[type="file"]');
+  await picker.setInputFiles({ name: "broken.jpg", mimeType: "image/jpeg", buffer: Buffer.from("broken") });
+  await phone.getByRole("alert").getByText(/Use a clear/).waitFor();
+  const art = path.join(root, "public", "art");
+  await picker.setInputFiles(Array(7).fill(path.join(art, "real-pet.webp")));
+  await phone.getByRole("alert").getByText(/six photos/).waitFor();
+  await picker.setInputFiles(["real-pet", "milo-coast"].map((photo) => path.join(art, photo + ".webp")));
+  await phone.getByRole("button", { name: "Move earlier 2" }).click();
+  await phone.getByRole("button", { name: "Remove photo 2" }).click();
+  await phone.getByLabel("Pet’s name").fill("Jolly");
+  await phone.getByLabel(/Closing message/).fill("My best friend, always.");
+  await phone.getByRole("radio", { name: "Starlight" }).check();
+  await phone.getByRole("combobox", { name: "Music" }).selectOption("silent");
+  await phone.getByRole("combobox", { name: "Format" }).selectOption("square");
+  await checkFit(phone);
+  await phone.locator(".movie-maker").screenshot({ path: path.join(output, "pawstory-video-mobile.png") });
+  await phone.getByRole("button", { name: /Create my video · 6s/ }).click();
+  await checkMovie(await downloadMovie(phone), 960, 960, 6, false);
+  assert.deepEqual(uploads, []);
+  assert.deepEqual(browserErrors, []);
+  console.log("Passed offline storefront, six books, locale and SEO, wizard, admin, checkout, movie playback and download checks.");
 } finally {
   await browser.close();
 }

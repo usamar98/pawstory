@@ -23,7 +23,7 @@ export function LanguagePicker({ locale }: { locale: Locale }) {
     document.cookie = `pawstory_locale=${value}; Path=/; Max-Age=31536000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
     setSuggestion(undefined);
     const suffix = pathname.split("/").slice(2);
-    const preserve = ["create", "orders", "recover", "legal", "share"].includes(suffix[0] ?? "");
+    const preserve = ["create", "pet-video-maker", "orders", "recover", "legal", "share"].includes(suffix[0] ?? "");
     // Preview and recovery identifiers and other private URLs are not carried through language changes.
     const safe = preserve && (["legal", "share", "orders"].includes(suffix[0]) || suffix.length === 1);
     router.push(`/${value}${safe ? "/" + suffix.join("/") : ""}`);

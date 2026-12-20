@@ -1,8 +1,10 @@
 import { brandName, locales, type Locale, type Style, type Theme } from "@/lib/core";
+import { adventures } from "@/lib/adventures";
 
 const words = {
   skip: ["Skip to content","Zum Inhalt springen","Aller au contenu","Pular para o conteúdo","Ir al contenido"],
   examples: ["Example stories","Beispielgeschichten","Albums à découvrir","Histórias de exemplo","Historias de ejemplo"],
+  video: ["Pet video maker","Tiervideo erstellen","Créer une vidéo","Vídeo de pet","Video de mascotas"],
   how: ["How it works","So geht’s","Comment ça marche","Como funciona","Cómo funciona"],
   pricing: ["Pricing","Preise","Tarifs","Preços","Precios"],
   create: ["Create my comic","Meinen Comic gestalten","Créer ma BD","Criar meus quadrinhos","Crear mi cómic"],
@@ -153,11 +155,7 @@ const words = {
 export type PhraseKey = keyof typeof words;
 export function phrase(locale: Locale, key: PhraseKey) { return words[key][locales.indexOf(locale)].replaceAll("PawStory", brandName); }
 
-const themeWords: Record<Theme, readonly string[]> = {
-  christmas: ["Christmas Adventure","Weihnachtsabenteuer","L’aventure de Noël","Uma aventura de Natal","Aventura de Navidad"],
-  superhero: ["My Pet Is a Superhero","Mein Tier ist ein Superheld","Mon animal est un superhéros","Meu pet é um super-herói","Mi mascota es una superhéroe"],
-  "secret-life": ["The Secret Life of My Pet","Das geheime Leben meines Tieres","La vie secrète de mon animal","A vida secreta do meu pet","La vida secreta de mi mascota"],
-};
+const retiredChristmas = ["Christmas Adventure","Weihnachtsabenteuer","L’aventure de Noël","Uma aventura de Natal","Aventura de Navidad"];
 const styleWords: Record<Style, readonly string[]> = {
   classic: ["Classic comic","Klassischer Comic","BD classique","Quadrinhos clássicos","Cómic clásico"],
   cinematic: ["Cinematic 3D cartoon","3D-Kinoanimation","Dessin animé 3D","Animação 3D cinematográfica","Animación 3D cinematográfica"],
@@ -175,7 +173,7 @@ const traitWords: Record<string, readonly string[]> = {
   sleepy: ["Sleepy","Schläfrig","Dormeur","Sonolento","Dormilón"],
   foodie: ["Food obsessed","Futterverrückt","Gourmand","Comilão","Comelón"],
 };
-export const themeName = (locale: Locale, theme: Theme) => themeWords[theme][locales.indexOf(locale)];
+export const themeName = (locale: Locale, theme: Theme) => theme === "christmas" ? retiredChristmas[locales.indexOf(locale)] : adventures[locale][theme].title;
 export const styleName = (locale: Locale, style: Style) => styleWords[style][locales.indexOf(locale)];
 export const traitName = (locale: Locale, trait: string) => traitWords[trait]?.[locales.indexOf(locale)] ?? trait;
 

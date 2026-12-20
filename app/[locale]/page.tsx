@@ -2,9 +2,12 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowDown, ArrowRight, ArrowUpRight, Check, LockKeyhole, Mail, PawPrint, Plus, ShieldCheck } from "lucide-react";
-import { Hardcover } from "@/components/book";
+import { ArrowDown, ArrowRight, ArrowUpRight, Check, Clapperboard, Film, LockKeyhole, Mail, PawPrint, Plus, ShieldCheck } from "lucide-react";
+import { AdventureCover } from "@/components/adventure-cover";
 import { SampleBook } from "@/components/marketing/sample-book";
+import { SampleVideo } from "@/components/marketing/sample-video";
+import { moviePath, videoCopy } from "@/lib/marketing/video-copy";
+import { phrase } from "@/lib/messages";
 import { formatPrice, isLocale, isTierListed, plans, themes, type Locale, type Style, type Tier } from "../../lib/core";
 import { salesAvailability } from "../../lib/server/config";
 import { homeCopy } from "../../lib/marketing/home-copy";
@@ -17,7 +20,7 @@ import { StructuredData } from "../../components/marketing/structured-data";
 const styleOrder: Style[] = ["classic", "cinematic", "watercolor"];
 const tierOrder: Tier[] = ["basic", "premium", "ultimate"];
 const heroImage = "/art/pet-comic-hero.webp";
-const stripArt = ["comic-pet", "cinematic", "watercolor", "superhero", "secret-life", "classic"];
+const stripArt = ["birthday", "space-explorer", "superhero", "pirate-treasure", "the-day-i-found-you", "secret-life"];
 const stepImages = ["/art/real-pet.webp", "/art/comic-pet.webp", "/art/hero-book.webp"];
 const trustIcons = [LockKeyhole, ShieldCheck, Mail];
 
@@ -43,6 +46,7 @@ export default async function HomePage({ params }: PageProps) {
   if (!isLocale(locale)) notFound();
   const copy = homeCopy[locale];
   const createUrl = `/${locale}/create`;
+  const video = videoCopy[locale];
 
   return (
     <main id="main-content" className="ps-home ps-front">
@@ -56,7 +60,7 @@ export default async function HomePage({ params }: PageProps) {
               <p className="ps-hero-intro">{copy.intro}</p>
               <div className="ps-actions">
                 <Link className="ps-button" href={createUrl}>{copy.create}<ArrowRight size={19} aria-hidden="true" /></Link>
-                <a className="ps-text-link" href="#examples">{copy.examples}<ArrowDown size={17} aria-hidden="true" /></a>
+                <Link className="ps-button ps-button-outline" href={moviePath(locale)}><Film size={19} aria-hidden="true" />{video.cta}</Link>
               </div>
               <ul className="ps-hero-notes">
                 <li><Check size={16} aria-hidden="true" />{copy.free}</li>
@@ -66,18 +70,32 @@ export default async function HomePage({ params }: PageProps) {
             <SampleBook locale={locale} />
           </div>
         </section>
-        <figure className="ps-example-strip" aria-hidden="true">
-          <div className="ps-strip-images">
+        <a className="ps-example-strip" href="#examples">
+          <div className="ps-strip-images" aria-hidden="true">
             {stripArt.map((art) => (
               <div key={art}>
                 <Image src={`/art/${art}.webp`} alt="" fill sizes="(max-width: 599px) 33vw, (max-width: 1536px) 17vw, 260px" />
               </div>
             ))}
           </div>
-          <figcaption className="ps-example-label">{copy.exampleArt}</figcaption>
-        </figure>
+          <span className="ps-example-label">{copy.examples}<ArrowDown size={13} aria-hidden="true" /></span>
+        </a>
       </div>
       <div className="ps-sticky-create"><Link className="ps-button" href={createUrl}>{copy.create}<ArrowRight size={19} aria-hidden="true" /></Link></div>
+
+      <section className="ps-shell movie-spotlight" aria-labelledby="movie-title" id="video">
+        <div className="movie-story">
+          <span className="movie-kicker"><Clapperboard size={20} aria-hidden="true" />{phrase(locale, "video")}</span>
+          <h2 id="movie-title" className="ps-display">{video.headline}</h2>
+          <p>{video.pitch}</p>
+          <Link className="ps-button ps-button-light" href={moviePath(locale)}>{video.cta}<ArrowRight size={19} aria-hidden="true"/></Link>
+        </div>
+        <div className="movie-stage">
+          <Image src="/art/real-pet.webp" alt="" width={190} height={238} />
+          <Image src="/art/milo-coast.webp" alt="" width={190} height={238} />
+          <SampleVideo locale={locale} />
+        </div>
+      </section>
 
       <section className="ps-transform ps-shell ps-block" aria-labelledby="ps-transform-title">
         <div>
@@ -99,12 +117,7 @@ export default async function HomePage({ params }: PageProps) {
               return (
                 <article className="ps-theme-card" key={theme}>
                   <Link href={`${createUrl}?theme=${theme}`}>
-                    <div className={`ps-theme-image ps-theme-${theme}`}>
-                      <Hardcover>
-                        <Image src={`/art/${theme}.webp`} alt={story.alt} fill sizes="(max-width: 599px) 60vw, (max-width: 940px) 28vw, 260px" />
-                        <span className="ps-book-title">{story.sample}</span>
-                      </Hardcover>
-                    </div>
+                    <AdventureCover locale={locale} theme={theme} />
                     <div className="ps-theme-content">
                       <p className="ps-art-caption">{copy.example}</p>
                       <h3>{story.title}</h3>

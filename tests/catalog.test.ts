@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { readFile } from "node:fs/promises";
+import { createClient } from "@supabase/supabase-js";
+import { locales, themes } from "../lib/core";
+import { adventures } from "../lib/adventures";
+import { registerAdventures } from "../scripts/register-adventures";
+import { secondsFor } from "../lib/client/film";
+
+test("each language has six distinct covers with localized titles and an image", async () => {
+  for (const locale of locales) {
+    assert.equal(new Set(themes.map((id) => adventures[locale][id].sample)).size, 6);
+    for (const id of themes) assert.ok(adventures[locale][id].title && adventures[locale][id].alt);
+  }
+  for (const id of themes) {
+    const bytes = await readFile(`public/art/${id}.webp`);
+    assert.equal(bytes.subarray(8, 12).toString(), "WEBP");
+  }
+});
+
+test("the production catalog sync verifies the existing project and never resets disabled stories", async () => {
+  const catalog = new Map<string, boolean>();
+  const writes: string[] = [];
+  const client = createClient("https://db.invalid", "test", {
+    global: { fetch: async (input, init) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      assert.equal(url.pathname, "/rest/v1/story_templates");
+      if (request.method === "POST") {
+        assert.equal(url.searchParams.get("on_conflict"), "id");
+        assert.match(request.headers.get("prefer") ?? "", /resolution=ignore-duplicates/);
+        for (const { id } of await request.json()) {
+          writes.push(id);
+          catalog.set(id, true);
+        }
+        return new Response(null, { status: 201 });
+      }
+      const ids = url.searchParams.get("id") ?? "";
+      return Response.json([...catalog.keys()].filter((key) => ids.includes(key)).map((id) => ({ id })));
+    } },
+  });
+  await assert.rejects(registerAdventures(client), /verify/);
+  assert.equal(writes.length, 0);
+  catalog.set("superhero", true);
+  catalog.set("secret-life", true);
+  catalog.set("birthday", false);
+  await registerAdventures(client);
+  await registerAdventures(client);
+  assert.deepEqual(writes, ["space-explorer", "pirate-treasure", "the-day-i-found-you"]);
+  assert.equal(catalog.get("birthday"), false);
+});
+
+test("movie length matches the published one-to-six photo timeline", () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map(secondsFor), [6, 6, 9, 12, 15, 18]);
+});
