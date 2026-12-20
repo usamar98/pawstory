@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { Heart } from "lucide-react";
-import { type Locale } from "@/lib/core";
+import { brandName, type Locale } from "@/lib/core";
 import { homeCopy } from "@/lib/marketing/home-copy";
 import { phrase } from "@/lib/messages";
 import { BookIntro, BookSpread, Hardcover } from "../book";
@@ -14,7 +14,7 @@ export function SampleBook({ locale }: { locale: Locale }) {
       <span className="ps-hero-volume">
         <Hardcover>
           <Image src="/art/superhero.webp" alt={copy.bookAlt} fill preload sizes="(max-width: 700px) 61vw, (max-width: 819px) 390px, (max-width: 1350px) 32vw, 418px" />
-          <span className="ps-cover-logo">PawStory</span>
+          <span className="ps-cover-logo">{brandName}</span>
           <svg className="ps-cover-title" viewBox="0 0 380 90" aria-label={title} role="img">
             <g transform="translate(12,2) skewX(-9)">
               <text x="183" y="69" textAnchor="middle" textLength="344" lengthAdjust="spacingAndGlyphs">{title.toUpperCase()}</text>

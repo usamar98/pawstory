@@ -19,7 +19,7 @@ const config: NextConfig = {
         { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
       ] },
       { source: "/api/:path*", headers: privateHeaders },
-      { source: "/:locale/:privatePath(create|orders|recover|admin)/:path*", headers: privateHeaders },
+      { source: "/:locale/:privatePath(create|orders|recover|admin|checkout|comic|uploads)/:path*", headers: privateHeaders },
       { source: "/:locale/share/:path*", headers: privateHeaders },
     ];
   },

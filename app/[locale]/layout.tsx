@@ -13,9 +13,13 @@ import { SiteFooter, SiteHeader } from "@/components/site-chrome";
 import { Preferences } from "@/components/preferences";
 
 export const metadata: Metadata = {
+  applicationName: brandName,
+  ...(process.env.VERCEL_ENV === "preview" && { robots: { index: false, follow: false } }),
   metadataBase: new URL(siteUrl),
   title: { default: brandName, template: `%s | ${brandName}` },
 };
+
+export const dynamicParams = false;
 
 export function generateStaticParams() { return locales.map((locale) => ({ locale })); }
 

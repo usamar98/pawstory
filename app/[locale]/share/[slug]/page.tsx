@@ -4,7 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
 import { Hardcover } from "@/components/book";
-import { brandName, isLocale, siteUrl } from "@/lib/core";
+import { brandName, isLocale } from "@/lib/core";
+import { publicUrl } from "@/lib/brand";
 import { phrase } from "@/lib/messages";
 import { privateServicesReady } from "@/lib/server/config";
 import { getSharedCover } from "@/lib/server/orders";
@@ -20,10 +21,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
   if (!isLocale(locale)) notFound();
   const comic = await shared(slug);
-  const title = comic?.title ?? brandName;
+  const title = comic?.title ? `${comic.title} | ${brandName}` : brandName;
+  const robots = { index: false, follow: false };
+  if (!comic) return { title: { absolute: title }, robots };
+  const description = phrase(locale, "shareCta");
+  const images = [{ url: publicUrl(`/api/share/${slug}?social=1`), alt: title }];
   return {
-    title, robots: { index: false, follow: false },
-    ...(comic ? { openGraph: { title, description: phrase(locale, "shareCta"), images: [`${siteUrl}/api/share/${slug}?social=1`] } } : {}),
+    title: { absolute: title }, robots,
+    openGraph: { title, description, siteName: brandName, type: "website",
+      url: publicUrl(`/${locale}/share/${slug}`), images },
+    twitter: { card: "summary_large_image", title, description, images },
   };
 }
 

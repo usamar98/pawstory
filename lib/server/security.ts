@@ -2,7 +2,7 @@ import "server-only";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { siteUrl } from "@/lib/core";
+import { brandName, sessionOrigin } from "@/lib/brand";
 import { oneDay, orderLinkDays, requireSetting } from "./config";
 import { db, rpc } from "./db";
 export { isId } from "@/lib/core";
@@ -23,13 +23,14 @@ export class RequestError extends Error {
 
 export function errorResponse(error: unknown) {
   if (error instanceof RequestError) return noStore({ error: error.code }, error.status);
-  console.error("PawStory request failed", error instanceof Error ? error.name : "DatabaseError");
+  console.error(brandName + " request failed", error instanceof Error ? error.name : "DatabaseError");
   return noStore({ error: "unavailable" }, 503);
 }
 
 export function assertOrigin(request: Request) {
   const origin = request.headers.get("origin");
-  const expected = process.env.NODE_ENV === "production" ? siteUrl : new URL(request.url).origin;
+  const incoming = new URL(request.url).origin;
+  const expected = process.env.NODE_ENV === "production" ? sessionOrigin(incoming) : incoming;
   if (origin !== expected) throw new RequestError("unauthorized", 403);
 }
 

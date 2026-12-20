@@ -20,6 +20,8 @@ const providers = [
 
 type PageProps = { params: Promise<{ locale: string; policy: string }> };
 
+export const dynamicParams = false;
+
 export function generateStaticParams({ params }: { params: { locale: string } }) {
   return isLocale(params.locale) ? legalPages.map((policy) => ({ locale: params.locale, policy })) : [];
 }
@@ -38,7 +40,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title: document.title,
     description: document.intro,
     pathForLocale: (variant) => `/${variant}/legal/${page}`,
-    image: "/art/hero-book.webp",
+    image: "/art/social-legal.jpg",
     imageAlt: homeCopy[locale].bookAlt,
   });
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { brandName } from "@/lib/brand";
 import Image from "next/image";
 import { Check, Dog, Download, EyeClosed, Film, ImagePlus, LoaderCircle, LockKeyhole, Music2, Pause, PawPrint, Play, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -148,7 +149,7 @@ export function VideoMaker({ text: t, sample }: { text: EditorText; sample: Reac
         <Check size={32} aria-hidden="true" />
         <h2 className="ps-display">{partial ? t.partial : t.ready}</h2>
         <p>{t.save}</p>
-        <a className="site-button" ref={download} href={result} download="PawStory.mp4">
+        <a className="site-button" ref={download} href={result} download={`${brandName}.mp4`}>
           <Download size={18} aria-hidden="true" />{t.download} · {done * sceneSeconds} s · MP4
         </a>
         {partial && resume}

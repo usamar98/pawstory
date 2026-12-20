@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { brandName, languageTags, locales, siteUrl, type Locale } from "../core";
+import { brandName, languageTags, locales, type Locale } from "../core";
+import { publicUrl } from "../brand";
+
+export { publicUrl };
+export const publisherId = publicUrl("/#organization");
 
 const socialLocales: Record<Locale, string> = { en: "en_US", de: "de_DE", fr: "fr_FR", "pt-br": "pt_BR", es: "es_MX" };
-
-export function publicUrl(path: string) {
-  return new URL(path, siteUrl).href;
-}
 
 export function languageAlternates(pathForLocale: (locale: Locale) => string): Record<string, string> {
   return {
@@ -24,7 +24,10 @@ export function marketingMetadata({ locale, title, description, pathForLocale, i
 }): Metadata {
   const fullTitle = `${title} | ${brandName}`;
   const canonical = publicUrl(pathForLocale(locale));
-  const socialImage = publicUrl(image);
+  const socialImage = {
+    url: publicUrl(image), alt: brandName + " · " + imageAlt,
+    type: "image/jpeg", width: 1200, height: 630,
+  };
 
   return {
     title: { absolute: fullTitle },
@@ -38,9 +41,9 @@ export function marketingMetadata({ locale, title, description, pathForLocale, i
       url: canonical,
       locale: socialLocales[locale],
       alternateLocale: locales.filter((variant) => variant !== locale).map((variant) => socialLocales[variant]),
-      images: [{ url: socialImage, alt: imageAlt }],
+      images: [socialImage],
     },
-    twitter: { card: "summary_large_image", title: fullTitle, description, images: [{ url: socialImage, alt: imageAlt }] },
+    twitter: { card: "summary_large_image", title: fullTitle, description, images: [socialImage] },
   };
 }
 
@@ -50,11 +53,22 @@ export function organizationSchema() {
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
-    "@id": publicUrl("/#organization"),
+    "@id": publisherId,
     name: brandName,
-    url: publicUrl("/en"),
+    url: publicUrl("/"),
+    logo: publicUrl("/art/publisher.png"),
     ...(legalName && { legalName }),
     ...(email && { email }),
+  };
+}
+
+export function websiteSchema() {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite", "@id": publicUrl("/#website"),
+    name: brandName, url: publicUrl("/"),
+    publisher: { "@id": publisherId },
+    inLanguage: locales.map((locale) => languageTags[locale]),
   };
 }
 

@@ -4,7 +4,7 @@ import { test, type TestContext } from "node:test";
 import headers from "next/headers";
 import sharp from "sharp";
 
-const origin = "https://pawstory.test";
+const origin = "https://pawstory-eosin.vercel.app";
 
 async function setup(t: TestContext) {
   const environment = {

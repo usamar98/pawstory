@@ -1,6 +1,6 @@
 # Original example artwork
 
-Generated with the built-in ImageGen tool and optimized for the storefront. The images depict fictional examples. The book in the hero is a product mockup. PawStory sells digital comics.
+Generated with the built-in ImageGen tool and optimized for the storefront. The images depict fictional examples. The book in the hero is a product mockup. MyPawStory sells digital comics.
 
 ## Four additional book covers
 
@@ -40,7 +40,7 @@ Golden hour lifestyle photograph beside the sea. The corgi sits on a sandy beach
 
 ### public/video/milo-30.mp4
 
-Generated from `public/art/milo-run.webp` using the live PawStory endpoint, [fal Wan 2.2 Turbo](https://fal.ai/models/fal-ai/wan/v2.2-a14b/image-to-video/turbo/api), the playful run preset and 9:16 framing at 720p. Six successive renders use the last frame of each previous scene. The web copy is compressed at 720p for the homepage. Its frame at 2.15 seconds supplies the poster in `public/art/milo-movie.webp` and the center of the localized social cards. The earlier five-second silent render, `public/video/milo.mp4`, remains a test fixture.
+Generated from `public/art/milo-run.webp` using the live MyPawStory endpoint, [fal Wan 2.2 Turbo](https://fal.ai/models/fal-ai/wan/v2.2-a14b/image-to-video/turbo/api), the playful run preset and 9:16 framing at 720p. Six successive renders use the last frame of each previous scene. The web copy is compressed at 720p for the homepage. Its frame at 2.15 seconds supplies the poster in `public/art/milo-movie.webp` and the center of the localized social cards. The earlier five-second silent render, `public/video/milo.mp4`, remains a test fixture.
 
 ### public/music/
 
@@ -79,3 +79,7 @@ Use case: stylized-concept. Square demonstration tile of original cinematic 3D c
 ## watercolor.webp
 
 Use case: illustration-story. Square demonstration tile of genuine watercolor storybook illustration. Small luminous white terrier puppy with a tan patch over one eye and floppy ears discovering a tiny butterfly in pale green grass and yellow daisies. Loose traditional watercolor washes pooled on warm paper with tiny drawn detail, soft sage, pale golden, petal pink. Sophisticated European children's book feel with white space and good legibility. No words, no frame, no logos or watermark.
+
+### Public link previews
+
+Run `node scripts/social-cards.mjs` in the same Chrome environment used for the browser tests. It reads the local fonts, illustrations and the existing Milo recording, with browser network access blocked. It reproduces the five localized video cards with the MyPawStory wordmark, renders the six 1200 × 630 share cards for other public pages and renders the publisher icon from the header’s paw. It does not use customer photos or generate new video. The sample poster and publication date stay unchanged.

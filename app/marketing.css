@@ -333,6 +333,10 @@ body:has(#page-content > .ps-front) {
 
 .ps-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; min-height: 2.75rem; margin-bottom: clamp(1.2rem, 2.8vw, 2.25rem); color: var(--ps-muted); font-size: .85rem; }
 .ps-breadcrumb a { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--ps-accent); font-weight: 700; }
+/* Keep the original one-line breadcrumb where the longer home link would wrap. */
+@media (max-width: 420px) {
+  .ps-breadcrumb a { transform-origin: left; transform: scaleX(.76); margin-right: -1.46em; }
+}
 .ps-breadcrumb a:hover { text-decoration: underline; }
 .ps-breadcrumb svg { flex: none; }
 .ps-landing > .ps-shell:first-of-type, .ps-legal-shell { padding-block: 1.5rem clamp(3rem, 6vw, 6rem); }

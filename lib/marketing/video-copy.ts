@@ -1,3 +1,4 @@
+import { brandName } from "../brand";
 import type { Locale } from "@/lib/core";
 
 export const moviePath = (locale: Locale) => `/${locale}/pet-video-maker`;
@@ -43,7 +44,7 @@ export const videoCopy: Record<Locale, VideoPage> = {
       ["What does the AI change?", "Wan 2.2 Turbo on fal uses your photo as the first frame and generates the movement that follows. Markings, paws and scenery may change slightly. For best results, choose a clear picture of one pet without people."],
       ["Can I download the video?", "Yes. Choose 5 or 30 seconds, 1, 2 or 3 minutes. Your 720p MP4 includes the background music you select, or you can choose no music. Portrait, square and landscape formats can crop the edges."],
       ["Is it free?", "Yes, within daily site, browser and network limits. Each five-second scene uses one slot. Longer videos can take several days. Resume here in the same browser after midnight UTC, or save the scenes you have. Watching Milo is free."],
-      ["Where does my photo go?", "PawStory sends the resized photo and selected frames to fal to continue the motion. Completed scenes stay in this browser. Start over to remove them. We also clear them when you return after seven days of inactivity. We never publish your video."],
+      ["Where does my photo go?", `${brandName} sends the resized photo and selected frames to fal to continue the motion. Completed scenes stay in this browser. Start over to remove them. We also clear them when you return after seven days of inactivity. We never publish your video.`],
     ],
   },
   de: {
@@ -67,7 +68,7 @@ export const videoCopy: Record<Locale, VideoPage> = {
       ["Was verändert die KI?", "Wan 2.2 Turbo auf fal nutzt dein Foto als erstes Bild und erzeugt die Bewegung. Fellzeichnung, Pfoten und Umgebung können leicht abweichen. Nimm ein klares Bild eines einzelnen Tiers ohne Menschen."],
       ["Kann ich das Video herunterladen?", "Ja. Wähle 5 oder 30 Sekunden, 1, 2 oder 3 Minuten. Die MP4 in 720p enthält auf Wunsch Hintergrundmusik. Hochformat, Quadrat und Querformat können die Bildränder beschneiden."],
       ["Ist es kostenlos?", "Ja, im Rahmen der Tageslimits für die Website, den Browser und das Netzwerk. Jede Szene von fünf Sekunden verbraucht einen Platz. Längere Filme können mehrere Tage dauern. Mach ab Mitternacht UTC im selben Browser weiter oder speichere fertige Szenen. Milos Video ist frei zugänglich."],
-      ["Was passiert mit meinem Foto?", "PawStory sendet das verkleinerte Foto und einzelne Videobilder für die nächste Szene an fal. Fertige Szenen bleiben in diesem Browser. Beim Neustart oder beim nächsten Besuch nach sieben Tagen Inaktivität löschen wir sie. Dein Video bleibt privat."],
+      ["Was passiert mit meinem Foto?", `${brandName} sendet das verkleinerte Foto und einzelne Videobilder für die nächste Szene an fal. Fertige Szenen bleiben in diesem Browser. Beim Neustart oder beim nächsten Besuch nach sieben Tagen Inaktivität löschen wir sie. Dein Video bleibt privat.`],
     ],
   },
   fr: {
@@ -91,7 +92,7 @@ export const videoCopy: Record<Locale, VideoPage> = {
       ["Que change l’IA ?", "Wan 2.2 Turbo sur fal utilise la photo comme première image et génère la suite du mouvement. Le pelage, les pattes et le décor peuvent varier légèrement. Préférez une photo nette d’un seul animal sans personne dans le cadre."],
       ["Puis-je télécharger la vidéo ?", "Oui. Choisissez 5 ou 30 secondes, 1, 2 ou 3 minutes. Le fichier MP4 720p inclut la musique choisie si vous le souhaitez. Les formats portrait, carré et paysage peuvent rogner les bords."],
       ["Est-ce gratuit ?", "Oui, dans la limite des quotas quotidiens du site, du navigateur et du réseau. Chaque scène de cinq secondes utilise un crédit. Une longue vidéo peut prendre plusieurs jours. Reprenez après minuit UTC dans ce navigateur ou enregistrez les scènes terminées. Regarder Milo est gratuit."],
-      ["Où va ma photo ?", "PawStory transmet à fal la photo redimensionnée et certaines images pour enchaîner les scènes. Les scènes restent dans ce navigateur. Elles sont effacées si vous recommencez ou revenez après sept jours d’inactivité. La vidéo reste privée."],
+      ["Où va ma photo ?", `${brandName} transmet à fal la photo redimensionnée et certaines images pour enchaîner les scènes. Les scènes restent dans ce navigateur. Elles sont effacées si vous recommencez ou revenez après sept jours d’inactivité. La vidéo reste privée.`],
     ],
   },
   "pt-br": {
@@ -115,7 +116,7 @@ export const videoCopy: Record<Locale, VideoPage> = {
       ["O que a IA muda?", "O Wan 2.2 Turbo da fal usa a foto como primeiro quadro e cria os movimentos seguintes. A pelagem, as patas e o cenário podem variar um pouco. Prefira uma foto nítida de um pet só, sem pessoas."],
       ["Posso baixar o vídeo?", "Sim. Escolha 5 ou 30 segundos, 1, 2 ou 3 minutos. O MP4 em 720p inclui a música de fundo se você quiser. Os formatos vertical, quadrado e horizontal podem cortar as bordas."],
       ["É grátis?", "Sim, dentro dos limites diários do site, navegador e rede. Cada cena de cinco segundos usa uma vaga. Vídeos longos podem levar vários dias. Continue no mesmo navegador após a meia-noite UTC ou salve as cenas prontas. Assistir ao Milo é grátis."],
-      ["Para onde vai a minha foto?", "A PawStory envia a foto redimensionada e alguns quadros à fal para continuar o movimento. As cenas ficam neste navegador até você recomeçar ou voltar após sete dias de inatividade. Seu vídeo é privado."],
+      ["Para onde vai a minha foto?", `A ${brandName} envia a foto redimensionada e alguns quadros à fal para continuar o movimento. As cenas ficam neste navegador até você recomeçar ou voltar após sete dias de inatividade. Seu vídeo é privado.`],
     ],
   },
   es: {
@@ -139,7 +140,7 @@ export const videoCopy: Record<Locale, VideoPage> = {
       ["¿Qué cambia la IA?", "Wan 2.2 Turbo en fal usa la foto como primer cuadro y genera el movimiento que sigue. El pelaje, las patas y el entorno pueden variar un poco. Usa una foto clara de una sola mascota, sin personas."],
       ["¿Puedo descargar el video?", "Sí. Elige 5 o 30 segundos, 1, 2 o 3 minutos. El MP4 a 720p incluye la música de fondo si quieres. Los formatos vertical, cuadrado y horizontal pueden recortar los bordes."],
       ["¿Es gratis?", "Sí, dentro de los límites diarios del sitio, navegador y red. Cada escena de cinco segundos usa un turno. Los videos largos pueden tardar varios días. Continúa en el mismo navegador después de la medianoche UTC o guarda las escenas terminadas. Ver a Milo es gratis."],
-      ["¿A dónde va mi foto?", "PawStory envía a fal la foto ajustada y algunos fotogramas para continuar el movimiento. Las escenas se guardan en este navegador hasta que vuelvas a empezar o regreses tras siete días de inactividad. Tu video es privado."],
+      ["¿A dónde va mi foto?", `${brandName} envía a fal la foto ajustada y algunos fotogramas para continuar el movimiento. Las escenas se guardan en este navegador hasta que vuelvas a empezar o regreses tras siete días de inactividad. Tu video es privado.`],
     ],
   },
 };

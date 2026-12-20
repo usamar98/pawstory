@@ -1,5 +1,6 @@
 import "server-only";
-import { brandName, isLocale, languageTags, siteUrl, type Locale } from "@/lib/core";
+import { publicUrl } from "@/lib/brand";
+import { brandName, isLocale, languageTags, type Locale } from "@/lib/core";
 import { phrase } from "@/lib/messages";
 import { requireSetting, setting } from "./config";
 import { db } from "./db";
@@ -15,17 +16,24 @@ function escape(value: string) {
   return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character] ?? character);
 }
 
-async function sendOrderEmail(kind: MailKind, order: QueueOrder, locale: Locale, queueId = order.id) {
+export function senderAddress(configured: string) {
+  // Preserve the verified mailbox whether EMAIL_FROM includes a display name or not.
+  const mailbox = (configured.match(/^[^<>\r\n]*<([^<>\r\n]+)>$/)?.[1] ?? configured).trim();
+  if (!/^[^@<>\s,]+@[^@<>\s,]+$/.test(mailbox)) throw new Error("Invalid sender mailbox");
+  return `${brandName} <${mailbox}>`;
+}
+
+export async function sendOrderEmail(kind: MailKind, order: QueueOrder, locale: Locale, queueId = order.id) {
   if (!isLocale(locale)) throw new Error("Invalid order locale");
   const t = (key: Parameters<typeof phrase>[1]) => phrase(locale, key);
   const token = await issueOrderToken(order.id, `mail-${kind}-${queueId}`);
-  const url = `${siteUrl}/${locale}/recover#${token}`;
+  const url = publicUrl(`/${locale}/recover#${token}`);
   const subject = `${brandName} · ${t(kind === "completion" ? "delivered" : "orderTitle")}`;
   const heading = t(kind === "completion" ? "delivered" : kind === "recovery" ? "openOrder" : "orderTitle");
   const intro = t(kind === "completion" ? "deliveredEmail" : kind === "recovery" ? "openOrder" : "confirmEmail");
   const support = setting("SUPPORT_EMAIL");
-  const terms = `${siteUrl}/${locale}/legal/terms`;
-  const refunds = `${siteUrl}/${locale}/legal/refunds`;
+  const terms = publicUrl(`/${locale}/legal/terms`);
+  const refunds = publicUrl(`/${locale}/legal/refunds`);
   const total = new Intl.NumberFormat(languageTags[locale], { style: "currency", currency: order.currency.toUpperCase() })
     .format((order.total_cents ?? order.subtotal_cents) / 100);
   const consent = kind === "confirmation" ? `${new Date(order.consent_at).toISOString()} · ${t("payConsent")}` : "";
@@ -47,7 +55,7 @@ ${paragraphs.map((part) => `<p style="line-height:1.55">${escape(part)}</p>`).jo
       "Content-Type": "application/json",
       "Idempotency-Key": `pawstory/${kind}/${queueId}`,
     },
-    body: JSON.stringify({ from: requireSetting("EMAIL_FROM"), to: [order.email], subject, text, html, ...(support ? { reply_to: support } : {}) }),
+    body: JSON.stringify({ from: senderAddress(requireSetting("EMAIL_FROM")), to: [order.email], subject, text, html, ...(support ? { reply_to: support } : {}) }),
     signal: AbortSignal.timeout(9000),
   });
   if (!response.ok) throw new Error(`Email API status ${response.status}`);
@@ -74,7 +82,7 @@ async function runOrderMail(kind: "confirmation" | "completion") {
       const { error: saveError } = await db().from("orders").update({ [sent]: new Date().toISOString() }).eq("id", id).is(sent, null);
       if (saveError) throw saveError;
     } catch (error) {
-      console.error("PawStory order email retry queued", kind, error instanceof Error ? error.name : "DatabaseError");
+      console.error(brandName + " order email retry queued", kind, error instanceof Error ? error.name : "DatabaseError");
     }
   }
 }
@@ -103,7 +111,7 @@ async function runRecoveryMail() {
         .update({ processed_at: new Date().toISOString() }).eq("id", id);
       if (completeError) throw completeError;
     } catch (error) {
-      console.error("PawStory recovery email retry queued", error instanceof Error ? error.name : "DatabaseError");
+      console.error(brandName + " recovery email retry queued", error instanceof Error ? error.name : "DatabaseError");
     }
   }
 }
@@ -111,5 +119,5 @@ async function runRecoveryMail() {
 export async function runEmailQueue() {
   if (!setting("RESEND_API_KEY") || !setting("EMAIL_FROM")) return;
   const results = await Promise.allSettled([runOrderMail("confirmation"), runOrderMail("completion"), runRecoveryMail()]);
-  for (const result of results) if (result.status === "rejected") console.error("PawStory email queue unavailable");
+  for (const result of results) if (result.status === "rejected") console.error(brandName + " email queue unavailable");
 }

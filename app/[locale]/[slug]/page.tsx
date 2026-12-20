@@ -14,6 +14,8 @@ import { salesAvailability } from "../../../lib/server/config";
 
 type PageProps = { params: Promise<{ locale: string; slug: string }> };
 
+export const dynamicParams = false;
+
 export function generateStaticParams({ params }: { params: { locale: string } }) {
   return isLocale(params.locale) ? landingParams(params.locale) : [];
 }
@@ -30,13 +32,13 @@ async function getLanding(params: PageProps["params"]) {
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { locale, intent, art, artAlt, landing } = await getLanding(params);
+  const { locale, intent, artAlt, landing } = await getLanding(params);
   return marketingMetadata({
     locale,
     title: landing.title,
     description: landing.description,
     pathForLocale: (variant) => landingPath(variant, intent),
-    image: art.image,
+    image: `/art/social-${intent}.jpg`,
     imageAlt: artAlt,
   });
 }

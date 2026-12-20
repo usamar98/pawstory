@@ -51,6 +51,7 @@ test("renders the PDF and correctly sized export JPEGs offline", async () => {
     };
     const pdf = await PDFDocument.load(await renderPdf(story, locale, "standard", async () => art));
     assert.equal(pdf.getTitle(), title);
+    assert.equal(pdf.getCreator(), "MyPawStory");
     assert.equal(pdf.getPageCount(), 3);
   }
   const cover = await renderArtwork(coverLayout(titles.fr, "", "fr", true), art, 900);

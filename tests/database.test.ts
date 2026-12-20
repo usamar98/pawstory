@@ -141,7 +141,7 @@ function event(db: PGlite, order: string, type: string, outcome: string, eventId
   ]);
 }
 
-test("the migration keeps PawStory tables, RPCs and storage private", async () => {
+test("the migration keeps MyPawStory tables, RPCs and storage private", async () => {
   const db = await database();
   try {
     assert.equal(await value(db, "(select count(*)::int from pg_tables where schemaname = 'public' and not rowsecurity)"), 0);

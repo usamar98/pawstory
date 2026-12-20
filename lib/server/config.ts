@@ -27,12 +27,7 @@ export function hasDatabase() {
 }
 
 function hasProductionUrl() {
-  try {
-    const url = new URL(setting("NEXT_PUBLIC_APP_URL"));
-    return url.protocol === "https:" && url.origin === siteUrl && !url.hostname.endsWith(".example");
-  } catch {
-    return false;
-  }
+  return setting("NEXT_PUBLIC_APP_URL").replace(/\/$/, "") === siteUrl;
 }
 
 export function privateServicesReady() {

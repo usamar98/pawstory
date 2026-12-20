@@ -37,7 +37,7 @@ const words = {
   addPet: ["Add a second pet","Zweites Tier hinzufügen","Ajouter un deuxième animal","Adicionar outro pet","Agregar otra mascota"],
   secondPet: ["Second pet","Zweites Tier","Deuxième animal","Segundo pet","Segunda mascota"],
   secondPetNote: ["Premium includes up to two pets.","Mit Premium kannst du bis zu zwei Tiere auswählen.","L’offre Premium accepte jusqu’à deux animaux.","O pacote Premium inclui até dois pets.","Premium admite hasta dos mascotas."],
-  permissions: ["I have permission to use these photos and let PawStory process them for my comic.","Ich darf diese Fotos verwenden und erlaube PawStory, sie für meinen Comic zu verarbeiten.","J’ai l’autorisation d’utiliser ces photos et j’autorise PawStory à les traiter pour ma BD.","Tenho permissão para usar essas fotos e autorizo a PawStory a processá-las para criar meus quadrinhos.","Tengo permiso para usar estas fotos y autorizo a PawStory a procesarlas para crear mi cómic."],
+  permissions: [`I have permission to use these photos and let ${brandName} process them for my comic.`,`Ich darf diese Fotos verwenden und erlaube ${brandName}, sie für meinen Comic zu verarbeiten.`,`J’ai l’autorisation d’utiliser ces photos et j’autorise ${brandName} à les traiter pour ma BD.`,`Tenho permissão para usar essas fotos e autorizo a ${brandName} a processá-las para criar meus quadrinhos.`,`Tengo permiso para usar estas fotos y autorizo a ${brandName} a procesarlas para crear mi cómic.`],
   photoFormats: ["JPG, PNG or WebP · Up to 3 photos total","JPG, PNG oder WebP · Insgesamt bis zu 3 Fotos","JPG, PNG ou WebP · 3 photos maximum","JPG, PNG ou WebP · Até 3 fotos no total","JPG, PNG o WebP · Hasta 3 fotos en total"],
   photoPrivate: ["Your original photos stay private.","Deine Originalfotos bleiben privat.","Vos photos originales restent privées.","Suas fotos originais ficam privadas.","Tus fotos originales se mantienen privadas."],
   example: ["Example","Beispiel","Exemple","Exemplo","Ejemplo"],
@@ -153,7 +153,7 @@ const words = {
 } as const satisfies Record<string, readonly [string,string,string,string,string]>;
 
 export type PhraseKey = keyof typeof words;
-export function phrase(locale: Locale, key: PhraseKey) { return words[key][locales.indexOf(locale)].replaceAll("PawStory", brandName); }
+export function phrase(locale: Locale, key: PhraseKey) { return words[key][locales.indexOf(locale)]; }
 
 const retiredChristmas = ["Christmas Adventure","Weihnachtsabenteuer","L’aventure de Noël","Uma aventura de Natal","Aventura de Navidad"];
 const styleWords: Record<Style, readonly string[]> = {

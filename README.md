@@ -1,8 +1,8 @@
-# PawStory
+# MyPawStory
 
-PawStory turns dog and cat photos into personalized digital comics and AI-generated videos up to three minutes long. Customers can choose from six adventures and see a free watermarked comic cover before buying. The storefront, creation studio, checkout handoff, order reader, download interface, policies, and transactional emails support English, German, French, Brazilian Portuguese, and Mexican Spanish.
+MyPawStory turns dog and cat photos into personalized digital comics and AI-generated videos up to three minutes long. Customers can choose from six adventures and see a free watermarked comic cover before buying. The storefront, creation studio, checkout handoff, order reader, download interface, policies, and transactional emails support English, German, French, Brazilian Portuguese, and Mexican Spanish.
 
-The code is ready for provider configuration. The checkout and preview switches default to off. A credential-free build includes the storefront, example video, video controls and comic creation steps. AI generation and checkout require hosted credentials.
+The [MyPawStory migration guide](docs/domain-migration.md) covers the two production settings, provider checks, URL tests and rollback. Keep the current public origin until ownership, DNS and HTTPS checks pass. The checkout and preview switches default to off. A credential-free build includes the storefront, example video, video controls and comic creation steps. AI generation and checkout require hosted credentials.
 
 ## What is included
 
@@ -26,7 +26,7 @@ npm test
 npm run build
 ```
 
-Use `npm run test:browser` after the build with an installed Playwright Chromium browser. Set `PAWSTORY_BROWSER_PATH` to use an existing Chromium executable. The check intercepts browser requests and reads the production build from disk. It writes screenshots to `test-results/`.
+Use `npm run test:browser` after the build with an installed Playwright Chromium browser. Set `PAWSTORY_BROWSER_PATH` to use an existing Chromium executable. The check intercepts browser requests and reads the production build from disk. It writes screenshots to `test-results/`. Run `npm run test:brand` to verify the active origin in a staged build, or `node scripts/check-brand.mjs --apex` on a build configured for the new domain. Add `--live` only when checking the deployed public site.
 
 ## Pet video maker
 
@@ -42,7 +42,7 @@ At `/en/pet-video-maker` and its localized equivalents, visitors choose one JPG,
 
 ## Connect hosted Supabase
 
-For an existing PawStory database, the [adventure catalog migration](supabase/migrations/20261220133238_pawstory_more_adventures.sql) inserts only the four additional template IDs. During a Vercel production build with Supabase configured, the prebuild script checks the original catalog, adds any missing adventures and verifies the rows. It preserves owner-disabled entries. Builds outside Vercel production skip this step.
+For an existing MyPawStory database, the [adventure catalog migration](supabase/migrations/20261220133238_pawstory_more_adventures.sql) inserts only the four additional template IDs. During a Vercel production build with Supabase configured, the prebuild script checks the original catalog, adds any missing adventures and verifies the rows. It preserves owner-disabled entries. Builds outside Vercel production skip this step.
 
 1. Create a hosted Supabase project and open its SQL Editor. Apply the SQL files in [supabase/migrations](supabase/migrations) in timestamp order. A linked Supabase CLI deployment can also apply the migrations with `supabase db push` to a new hosted project.
 2. Leave the `pawstory-private` bucket private. The SQL grants application tables and RPCs only to the service role. Leave the public Data API schema exposed to the service role so the application can reach the RPCs.
@@ -95,7 +95,7 @@ Set tax treatment and checkout disclosures with your merchant adviser before ena
 
 ## Deploy and verify
 
-1. Import the source into Vercel, select Node.js 22, and configure the environment from [.env.example](.env.example). Use the exact HTTPS origin as `NEXT_PUBLIC_APP_URL`. Set `NEXT_PUBLIC_BRAND_NAME` when you settle on the brand. The build uses Webpack for Windows sandbox compatibility.
+1. Import the source into Vercel, select Node.js 22, and configure the environment from [.env.example](.env.example). Use the exact HTTPS origin as `NEXT_PUBLIC_APP_URL`. The display name is fixed in `lib/brand.ts`. Change `NEXT_PUBLIC_DOMAIN_VERIFIED` only at the verified cutover. The build uses Webpack for Windows sandbox compatibility.
 2. Deploy on Vercel Pro or Enterprise for the included minute cron in [vercel.json](vercel.json). Vercel sends the `CRON_SECRET` bearer value to `/api/cron`. A different hosted scheduler can call the same endpoint every minute if you remove the Vercel schedule and confirm the host’s function time limit. Check an authenticated cron run and monitor its failures. [Vercel cron limits](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing)
 3. On a hosted test deployment, enable previews and use Stripe test-mode credentials with `ENABLE_CHECKOUT=true`. Create a cover from your own photos and complete a Basic and a Premium test order. Verify email recovery from a fresh browser, paid job progress after closing the tab, the PDF and reader, a revoked public link, upload erasure, behavior under duplicate webhook delivery, and a partial and full test refund. Run a delayed test payment if you intend to offer delayed methods.
 4. Review provider invoices, rendering quality, locale copy, and end-to-end latency. Confirm compliance and the live Stripe price and webhook settings before enabling live checkout. The Ultimate bundle remains opt-in and includes the selected adventure plus two other distinct adventures in catalog order. Validate its margin and delivery time before enabling it.

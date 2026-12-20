@@ -1,3 +1,4 @@
+import { brandName } from "@/lib/brand";
 import { advanceJob, type GenerationJob, GenerationError, type JobAdvance } from "@/lib/generation/worker";
 import { hasDatabase, setting } from "@/lib/server/config";
 import { removePrivate, rpc, runtimeSettings } from "@/lib/server/db";
@@ -30,7 +31,7 @@ async function settleFailure(job: GenerationJob, error: unknown) {
     p_delay_seconds: delay,
     p_max_failures: 5,
   });
-  console.error("PawStory generation step failed", code);
+  console.error(brandName + " generation step failed", code);
 }
 
 async function advanceLeasedJob(job: GenerationJob) {
@@ -120,6 +121,6 @@ export async function GET(request: Request) {
   const maintenanceHealthy = maintenance.status === "fulfilled" && maintenance.value;
   const emailHealthy = email.status === "fulfilled";
   const ok = emailHealthy && workersHealthy && maintenanceHealthy;
-  if (!ok) console.error("PawStory cron incomplete", { emailHealthy, workersHealthy, maintenanceHealthy });
+  if (!ok) console.error(brandName + " cron incomplete", { emailHealthy, workersHealthy, maintenanceHealthy });
   return noStore({ ok, processed: jobs.status === "fulfilled" ? jobs.value.processed : 0 }, ok ? 200 : 503);
 }

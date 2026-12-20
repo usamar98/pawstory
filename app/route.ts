@@ -1,7 +1,8 @@
-import { isLocale } from "@/lib/core";
+import { rootLocation } from "@/lib/domain-routing";
 
 export function GET(request: Request) {
-  const choice = request.headers.get("cookie")?.match(/(?:^|;\s*)pawstory_locale=([a-z-]+)(?:;|$)/)?.[1];
-  const locale = choice && isLocale(choice) ? choice : "en";
-  return new Response(null, { status: 307, headers: { Location: `/${locale}`, "Cache-Control": "private, no-store" } });
+  const location = rootLocation(request.headers.get("cookie"), new URL(request.url).search);
+  return new Response(null, { status: 307, headers: {
+    Location: location, "Cache-Control": "private, no-store", Vary: "Cookie",
+  } });
 }

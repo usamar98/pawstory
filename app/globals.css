@@ -41,7 +41,11 @@ a { color: inherit; }
   display: inline-flex; align-items: center; text-decoration: none; gap: 9px; width: fit-content;
   white-space: nowrap; font: 400 2.14rem/1 var(--font-display); letter-spacing: -.065rem;
 }
+/* Reserve the former header footprint. The longer wordmark uses the free
+   space before the nav, without shifting the nav or the language control. */
+.site-header .site-wordmark { flex: 0 0 calc(40px + 2.98em); min-width: 0; }
 .site-wordmark-icon {
+  flex: none;
   display: grid; place-items: center; background: var(--accent); color: white; width: 31px; height: 31px;
   border-radius: 9px 9px 10px 6px; transform: rotate(-8deg);
 }
@@ -207,6 +211,7 @@ a { color: inherit; }
 @media (max-width: 600px) {
   .site-header-inner { min-height: 65px; gap: 8px; }
   .site-header-actions { gap: 5px; }
+  .site-header .site-wordmark { flex-basis: calc(32px + 2.91em); }
   .site-wordmark { font-size: 1.72rem; gap: 5px; }
   .site-wordmark-icon { width: 27px; height: 27px; }
   .site-wordmark-icon svg { width: 15px; }
@@ -224,4 +229,11 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: .01ms !important; }
+}
+
+@media (max-width: 345px), (min-width: 951px) and (max-width: 1110px) {
+  .site-header .site-wordmark > span:last-child { transform-origin: left; transform: scaleX(.76); }
+}
+@media (min-width: 346px) and (max-width: 382px) {
+  :is(:lang(de), :lang(pt)) .site-header .site-wordmark > span:last-child { transform-origin: left; transform: scaleX(.76); }
 }

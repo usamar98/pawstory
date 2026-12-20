@@ -50,6 +50,16 @@ async function dispatch(route) {
 }
 
 async function checkFit(page) {
+  const brand = page.locator(".site-header .site-wordmark");
+  if (await brand.count()) {
+    assert.equal(await brand.innerText(), "MyPawStory");
+    assert.ok(await brand.evaluate(mark => {
+      const box = mark.lastElementChild.getBoundingClientRect();
+      const nav = document.querySelector(".site-nav").getBoundingClientRect();
+      const language = document.querySelector(".site-language").getBoundingClientRect();
+      return box.right < (nav.width ? nav.left : language.left) && box.height > 0;
+    }), "Header wordmark collides with controls");
+  }
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2), false, "layout overflows viewport");
 }
 
@@ -73,6 +83,7 @@ async function downloadMovie(page) {
   const download = page.waitForEvent("download");
   await link.click();
   const saved = await download;
+  assert.equal(saved.suggestedFilename(), "MyPawStory.mp4");
   const target = path.join(output, saved.suggestedFilename());
   await saved.saveAs(target);
   return target;
@@ -107,6 +118,7 @@ try {
     await page.goto(`${origin}/${locale}/pet-video-maker`);
     assert.equal(await page.locator("html").getAttribute("lang"), lang);
     assert.equal(await page.locator("h1").count(), 1);
+    assert.deepEqual(await page.locator(".site-wordmark").allTextContents(), ["MyPawStory", "MyPawStory"]);
     for (const selector of ['meta[property="og:image"]', 'meta[name="twitter:image"]']) {
       assert.ok((await page.locator(selector).getAttribute("content")).endsWith(`/art/video-${locale}.jpg`));
     }
@@ -157,7 +169,7 @@ try {
   await mobile.addCookies([{ name: "pawstory_consent", value: "essential", url: origin }]);
   const phone = await mobile.newPage();
   phone.on("pageerror", (error) => browserErrors.push(error.message));
-  for (const width of [320, 768, 390]) {
+  for (const width of [320, 360, 768, 951, 1440, 390]) {
     await phone.setViewportSize({ width, height: 844 });
     for (const locale of Object.keys(languages)) {
       await phone.goto(`${origin}/${locale}`);

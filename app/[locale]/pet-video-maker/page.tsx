@@ -7,7 +7,7 @@ import { StructuredData } from "@/components/marketing/structured-data";
 import { VideoMaker } from "@/components/studio/video-maker";
 import { brandName, isLocale, languageTags } from "@/lib/core";
 import { phrase } from "@/lib/messages";
-import { breadcrumbSchema, marketingMetadata, publicUrl } from "@/lib/marketing/seo";
+import { breadcrumbSchema, marketingMetadata, publicUrl, publisherId } from "@/lib/marketing/seo";
 import { moviePath, sampleDate, sampleMovie, samplePoster, videoCopy } from "@/lib/marketing/video-copy";
 import { editorText } from "@/lib/marketing/video-editor";
 
@@ -33,11 +33,13 @@ export default async function MoviePage({ params }: Props) {
     <StructuredData value={breadcrumbSchema(locale, phrase(locale, "video"), moviePath(locale))} />
     <StructuredData value={{
       "@context": "https://schema.org", "@type": "WebApplication", "@id": url + "#app",
+      publisher: { "@id": publisherId },
       url, name: copy.title, description: copy.description, inLanguage: languageTags[locale],
       applicationCategory: "MultimediaApplication", operatingSystem: "Web",
       offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
       video: {
-        "@type": "VideoObject", name: copy.sample, description: copy.transcript, thumbnailUrl: publicUrl(samplePoster),
+        "@type": "VideoObject", "@id": url + "#milo", publisher: { "@id": publisherId },
+        name: copy.sample, description: copy.transcript, thumbnailUrl: publicUrl(samplePoster),
         contentUrl: publicUrl(sampleMovie), uploadDate: sampleDate, duration: "PT30S",
         width: 720, height: 1280,
       },

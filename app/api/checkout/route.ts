@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { siteUrl, type Locale } from "@/lib/core";
+import { sessionOrigin } from "@/lib/brand";
+import type { Locale } from "@/lib/core";
 import { prepareComicOrder } from "@/lib/server/comic-order";
 import { setting, stripePriceId } from "@/lib/server/config";
 import { db, rpc } from "@/lib/server/db";
@@ -43,6 +44,7 @@ export async function POST(request: Request) {
     }
 
     const metadata = { order_id: orderId };
+    const siteUrl = sessionOrigin(new URL(request.url).origin);
     const checkout = await stripe.checkout.sessions.create({
       mode: "payment", line_items: [{ price: priceId, quantity: 1 }], adaptive_pricing: { enabled: false },
       client_reference_id: orderId, metadata, payment_intent_data: { metadata },

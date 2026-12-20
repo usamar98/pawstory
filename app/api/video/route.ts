@@ -1,3 +1,4 @@
+import { brandName } from "@/lib/brand";
 import { z } from "zod";
 import { GenerationError } from "@/lib/generation/config";
 import { readVideo, submitVideo } from "@/lib/generation/video";
@@ -62,7 +63,7 @@ export async function GET(request: Request) {
     const continuation = nextScene(owner, plan);
     return new Response(result.stream, { headers: {
       ...(continuation && { "X-Pawstory-Next": continuation }),
-      "Content-Type": "video/mp4", "Content-Disposition": 'attachment; filename="PawStory.mp4"',
+      "Content-Type": "video/mp4", "Content-Disposition": `attachment; filename="${brandName}.mp4"`,
       "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, noarchive", "X-Content-Type-Options": "nosniff",
     } });
   } catch (error) {

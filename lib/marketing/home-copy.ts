@@ -1,3 +1,4 @@
+import { brandName } from "../brand";
 import type { ActiveTheme, Locale, Style } from "../core";
 import { adventures, type Adventure } from "../adventures";
 
@@ -48,7 +49,7 @@ type HomeCopy = {
 export const homeCopy: Record<Locale, HomeCopy> = {
   en: {
     title: "Personalized Pet Comics & AI Pet Videos",
-    description: "Create a personalized comic book or animate a dog or cat photo with AI. Explore six illustrated adventures, preview your cover or download a short pet video.",
+    description: `Turn a favorite pet photo into a personalized comic book or AI pet video with ${brandName}. Preview your pet’s illustrated comic cover for free.`,
     hero: ["Your Pet.", "Their Adventure."],
     intro: "Turn your favorite pet photo into a personalized comic book or an AI video. Watch that familiar head tilt come to life.",
     create: "Create My Pet’s Comic", examples: "See Example Stories", free: "Free cover preview", guest: "No account needed",
@@ -93,7 +94,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
   },
   de: {
     title: "Persönliche Tiercomics und KI-Tiervideos",
-    description: "Gestalte einen persönlichen Comic oder animiere ein Foto deines Hundes oder deiner Katze mit KI. Entdecke sechs Geschichten und lade dein Tiervideo herunter.",
+    description: `Mach mit ${brandName} aus deinem Lieblingsfoto einen persönlichen Tiercomic oder ein KI-Tiervideo. Sieh dir das illustrierte Cover kostenlos an.`,
     hero: ["Dein Tier.", "Sein Abenteuer."],
     intro: "Mach aus deinem Lieblingsfoto einen persönlichen Comic oder ein KI-Video. Sieh zu, wie dein Tier neugierig den Kopf neigt.",
     create: "Comic für mein Tier erstellen", examples: "Beispielgeschichten ansehen", free: "Kostenlose Covervorschau", guest: "Ohne Kundenkonto",
@@ -137,7 +138,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
   },
   fr: {
     title: "BD personnalisées et vidéos IA de chiens et chats",
-    description: "Créez une BD personnalisée ou animez une photo de votre chien ou chat avec l’IA. Découvrez six aventures, prévisualisez la couverture ou téléchargez la vidéo.",
+    description: `Avec ${brandName}, transformez une photo de votre animal en BD personnalisée ou en vidéo IA. Découvrez gratuitement la couverture illustrée de votre BD.`,
     hero: ["Votre animal.", "Son aventure."],
     intro: "Faites de votre animal la vedette d’une BD personnalisée ou d’une vidéo IA. Retrouvez sa façon de pencher la tête à partir d’une seule photo.",
     create: "Créer la BD de mon animal", examples: "Voir des exemples de BD", free: "Couverture gratuite à découvrir", guest: "Sans création de compte",
@@ -181,7 +182,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
   },
   "pt-br": {
     title: "Quadrinhos personalizados e vídeos de pets com IA",
-    description: "Crie um gibi personalizado ou anime uma foto do seu gato ou cachorro com IA. Conheça seis aventuras, veja a prévia da capa ou baixe o vídeo do seu pet.",
+    description: `Com a ${brandName}, transforme a foto do seu pet em um gibi personalizado ou vídeo com IA. Veja grátis a prévia da capa ilustrada do seu gibi.`,
     hero: ["Seu pet.", "A aventura é dele."],
     intro: "Transforme a foto favorita do seu pet em um gibi personalizado ou em um vídeo com IA. Veja aquele jeitinho de inclinar a cabeça ganhar vida.",
     create: "Criar o gibi do meu pet", examples: "Ver exemplos de histórias", free: "Prévia grátis da capa", guest: "Sem precisar criar conta",
@@ -225,7 +226,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
   },
   es: {
     title: "Cómics personalizados y videos de mascotas con IA",
-    description: "Crea un cómic personalizado o anima una foto de tu perro o gato con IA. Explora seis aventuras, conoce la portada o descarga un video de tu mascota.",
+    description: `Con ${brandName}, convierte la foto de tu mascota en un cómic personalizado o un video con IA. Mira gratis la portada ilustrada de tu cómic.`,
     hero: ["Tu mascota.", "Su gran aventura."],
     intro: "Convierte tu foto favorita en un cómic personalizado o en un video con IA. Vuelve a ver cómo tu mascota ladea la cabeza con curiosidad.",
     create: "Crear el cómic de mi mascota", examples: "Ver historias de ejemplo", free: "Vista previa gratis", guest: "Sin crear una cuenta",

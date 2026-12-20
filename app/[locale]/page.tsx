@@ -12,7 +12,7 @@ import { formatPrice, isLocale, isTierListed, plans, themes, type Locale, type S
 import { salesAvailability } from "../../lib/server/config";
 import { homeCopy } from "../../lib/marketing/home-copy";
 import { landingCopy, landingIntents, landingPath } from "../../lib/marketing/landings";
-import { marketingMetadata, organizationSchema } from "../../lib/marketing/seo";
+import { marketingMetadata, organizationSchema, websiteSchema } from "../../lib/marketing/seo";
 import { Compare } from "../../components/marketing/compare";
 import { ProductStructuredData } from "../../components/marketing/product-structured-data";
 import { StructuredData } from "../../components/marketing/structured-data";
@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title: copy.title,
     description: copy.description,
     pathForLocale: (variant) => `/${variant}`,
-    image: heroImage,
+    image: "/art/social-home.jpg",
     imageAlt: copy.heroAlt,
   });
 }
@@ -50,6 +50,7 @@ export default async function HomePage({ params }: PageProps) {
 
   return (
     <main id="main-content" className="ps-home ps-front">
+      <StructuredData value={websiteSchema()} />
       <StructuredData value={organizationSchema()} />
       <ProductStructuredData locale={locale} name={copy.title} description={copy.description} image={heroImage} />
       <div className="ps-opening">

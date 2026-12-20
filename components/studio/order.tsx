@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Copy, Download, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
+import { publicUrl } from "@/lib/brand";
 import type { Locale, Theme } from "@/lib/core";
 import { errorText, phrase, themeName, type PhraseKey } from "@/lib/messages";
 import { track } from "@/lib/client/analytics";
@@ -87,7 +88,7 @@ function Comic({ item, id, locale }: { item: DeliveredItem; id: string; locale: 
   const title = item.title ?? themeName(locale, item.theme);
   const asset = (kind: string, more = "") => `/api/orders/${id}/asset?item=${item.id}&kind=${kind}${more}`;
   const sharePath = slug ? `/${locale}/share/${slug}` : "";
-  const shareUrl = typeof window === "undefined" || !sharePath ? "" : location.origin + sharePath;
+  const shareUrl = sharePath ? publicUrl(sharePath) : "";
   const shareEncoded = encodeURIComponent(shareUrl);
 
   async function updateShare(publish: boolean) {

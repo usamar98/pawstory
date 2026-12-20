@@ -18,8 +18,7 @@ export function preferredLocale(language: string): Locale | undefined {
   return isLocale(prefix) ? prefix : undefined;
 }
 
-export const brandName = process.env.NEXT_PUBLIC_BRAND_NAME?.trim() || "PawStory";
-export const siteUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://pawstory.example").replace(/\/+$/, "");
+export { brandName, siteUrl } from "./brand";
 
 export const themes = ["superhero", "secret-life", "birthday", "space-explorer", "pirate-treasure", "the-day-i-found-you"] as const;
 export type ActiveTheme = (typeof themes)[number];
