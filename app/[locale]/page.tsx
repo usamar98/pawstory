@@ -8,8 +8,8 @@ import { SampleBook } from "@/components/marketing/sample-book";
 import { SampleVideo } from "@/components/marketing/sample-video";
 import { moviePath, videoCopy } from "@/lib/marketing/video-copy";
 import { phrase } from "@/lib/messages";
-import { formatPrice, isLocale, isTierListed, plans, themes, type Locale, type Style, type Tier } from "../../lib/core";
-import { previewEnabled, salesAvailability } from "../../lib/server/config";
+import { isLocale, themes, type Style } from "../../lib/core";
+import { Pricing } from "@/components/marketing/pricing";
 import { homeCopy } from "../../lib/marketing/home-copy";
 import { landingCopy, landingIntents, landingPath } from "../../lib/marketing/landings";
 import { marketingMetadata, organizationSchema, pageSchema, websiteSchema } from "../../lib/marketing/seo";
@@ -18,7 +18,6 @@ import { ProductStructuredData } from "../../components/marketing/product-struct
 import { StructuredData } from "../../components/marketing/structured-data";
 
 const styleOrder: Style[] = ["classic", "cinematic", "watercolor"];
-const tierOrder: Tier[] = ["basic", "premium", "ultimate"];
 const heroImage = "/art/superhero.webp";
 const stripArt = ["birthday", "space-explorer", "superhero", "pirate-treasure", "the-day-i-found-you", "secret-life"];
 const stepImages = ["/art/real-pet.webp", "/art/comic-pet.webp", "/art/hero-book.webp"];
@@ -220,45 +219,5 @@ export default async function HomePage({ params }: PageProps) {
         <ul>{landingIntents.map((intent) => <li key={intent}><Link href={landingPath(locale, intent)}>{landingCopy[locale][intent].title}</Link></li>)}</ul>
       </nav>
     </main>
-  );
-}
-
-function Pricing({ locale }: { locale: Locale }) {
-  const copy = homeCopy[locale];
-  const purchasable = salesAvailability(locale);
-  const acceptingOrders = Object.values(purchasable).some(Boolean);
-  const hasBundle = isTierListed("ultimate");
-
-  return (
-    <section id="pricing" className="ps-pricing ps-shell ps-block" aria-labelledby="ps-pricing-title">
-      <header className="ps-section-head">
-        <h2 id="ps-pricing-title" className="ps-display">{copy.pricingTitle}</h2>
-        <p>{acceptingOrders ? copy.pricingIntro : copy.ordersPaused}</p>
-      </header>
-      <div className={`ps-price-grid${hasBundle ? " ps-price-grid-three" : ""}`}>
-        {tierOrder.map((tier, index) => {
-          if (!isTierListed(tier)) return null;
-          const plan = plans[tier];
-          return (
-            <article className={`ps-plan${tier === "premium" && purchasable[tier] ? " ps-plan-featured" : ""}`} key={tier}>
-              {tier === "premium" && purchasable[tier] && <p className="ps-plan-tag">{copy.planTag}</p>}
-              <h3>{copy.planNames[index]}</h3>
-              <p className="ps-plan-description">{copy.planDescriptions[index]}</p>
-              <p className="ps-price"><strong>{formatPrice(locale, tier)}</strong><span>{copy.priceUnit}</span></p>
-              <ul>{copy.planFeatures[index].map((feature) => <li key={feature}><Check size={18} aria-hidden="true" />{feature.replace("{pages}", `${plan.pages}`).replace("{stories}", `${plan.stories}`)}</li>)}</ul>
-              {purchasable[tier]
-                ? <Link className={tier === "premium" ? "ps-button" : "ps-button ps-button-outline"} href={`/${locale}/create?tier=${tier}`}>{copy.available}<ArrowRight size={18} aria-hidden="true" /></Link>
-                : <p className="ps-plan-unavailable">{copy.unavailable}</p>}
-            </article>
-          );
-        })}
-      </div>
-      {acceptingOrders ? <p className="ps-tax-note">{copy.tax}</p> : (
-        <div className="ps-actions ps-pricing-options">
-          {previewEnabled() && <Link className="ps-button" href={`/${locale}/create`}>{copy.available}<ArrowRight size={18} aria-hidden="true" /></Link>}
-          <a className="ps-button ps-button-outline" href="#examples">{copy.examples}</a>
-        </div>
-      )}
-    </section>
   );
 }

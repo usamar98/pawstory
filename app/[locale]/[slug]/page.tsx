@@ -3,7 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, ArrowUpRight, ChevronRight } from "lucide-react";
-import { brandName, formatPrice, isLocale } from "../../../lib/core";
+import { brandName, formatPrice, isLocale, tiers } from "../../../lib/core";
+import { comicFeatures } from "../../../lib/messages";
 import { Compare } from "../../../components/marketing/compare";
 import { ProductStructuredData } from "../../../components/marketing/product-structured-data";
 import { StructuredData } from "../../../components/marketing/structured-data";
@@ -51,7 +52,6 @@ export default async function LandingPage({ params }: PageProps) {
   const actionPath = isMemorial ? `/${locale}#examples` : createPath;
   const actionLabel = isMemorial ? copy.examples : copy.create;
   const available = salesAvailability(locale);
-  const tiers = ["basic", "premium", "ultimate"] as const;
 
   return (
     <main id="main-content" className="ps-home ps-landing">
@@ -93,7 +93,18 @@ export default async function LandingPage({ params }: PageProps) {
         {!isMemorial && Object.values(available).some(Boolean) && (
           <section className="ps-landing-prices">
             <h2>{copy.pricingTitle}</h2>
-            <ul>{tiers.map((tier, index) => available[tier] && <li key={tier}>{copy.planNames[index]} <strong>{formatPrice(locale, tier)}</strong></li>)}</ul>
+            <ul>{tiers.map((tier, index) => {
+              if (!available[tier]) return null;
+              const features = comicFeatures(locale, tier);
+              const query = new URLSearchParams({ tier });
+              if (art.theme) query.set("theme", art.theme);
+              return <li key={tier}>
+                <Link href={`/${locale}/create?${query}`}>
+                  <strong>{copy.planNames[index]} · {formatPrice(locale, tier)}<ArrowUpRight size={16} aria-hidden="true" /></strong>
+                  <span>{features.pages} · {features.pets}</span>
+                </Link>
+              </li>;
+            })}</ul>
             <p>{copy.tax}</p>
           </section>
         )}

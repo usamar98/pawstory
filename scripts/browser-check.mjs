@@ -128,6 +128,22 @@ try {
     assert.deepEqual(await page.locator(".ps-theme-grid a").evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
       adventures.map((theme) => `/${locale}/create?theme=${theme}`));
     assert.equal(await page.locator(".ps-theme-grid .book-jacket").count(), 6);
+    const prices = page.locator("#pricing");
+    const comicLinks = await prices.locator('a[href*="/create?tier="]').evaluateAll(links => links.map(link => link.href));
+    const products = await page.locator('script[type="application/ld+json"]').evaluateAll(nodes =>
+      nodes.map(node => JSON.parse(node.textContent)).filter(data => data["@type"] === "Product"));
+    assert.deepEqual(comicLinks.map(href => new URL(href).search), products.flatMap(product =>
+      product.offers.map(offer => new URL(offer.url).search)));
+    for (const [tier, pages] of [["basic", "6"], ["premium", "12"]]) {
+      const plan = prices.locator(".ps-plan-" + tier);
+      assert.match(await plan.locator("li").first().innerText(), new RegExp("^" + pages + " "));
+      assert.match(await plan.locator("ul").innerText(), /PDF/);
+      assert.equal(await plan.locator(".book-jacket").count(), 1);
+    }
+    const videoPlan = prices.locator(".ps-plan-video");
+    assert.match(await videoPlan.innerText(), /720p/);
+    assert.ok(["#video", `/${locale}/pet-video-maker`].includes(await videoPlan.locator(".ps-button").getAttribute("href")));
+    assert.equal(await videoPlan.locator('a[href*="create"]').count(), 0);
     assert.equal(await page.locator(`.ps-hero a[href="/${locale}/pet-video-maker"]`).count(), 1);
     const comicAnswers = page.locator("#faq details");
     await comicAnswers.nth(1).locator("summary").click();
@@ -184,6 +200,10 @@ try {
   await shelf.scrollIntoViewIfNeeded();
   await shelf.locator("img").evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
   await shelf.screenshot({ path: path.join(output, "pawstory-books.png") });
+  const comparison = page.locator("#pricing");
+  await comparison.scrollIntoViewIfNeeded();
+  await comparison.locator("img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
+  await comparison.screenshot({ path: path.join(output, "pawstory-pricing.png") });
   const slider = page.getByRole("slider").first();
   const old = Number(await slider.inputValue());
   await slider.focus();
@@ -201,11 +221,14 @@ try {
     for (const locale of Object.keys(languages)) {
       await phone.goto(`${origin}/${locale}`);
       await checkFit(phone);
+      assert.ok(await phone.locator(".ps-plan .ps-price").evaluateAll(prices =>
+        prices.every(price => price.scrollWidth <= price.clientWidth + 1)), "Price overflows in " + locale + " at " + width);
       await phone.goto(`${origin}/${locale}/pet-video-maker`);
       await checkFit(phone);
     }
   }
   await phone.goto(`${origin}/en`);
+  const previewsAvailable = await phone.locator('#pricing a[href^="/en/create"]').count() > 0;
   await phone.evaluate(() => document.fonts.ready);
   for (const image of await phone.locator("main img").all()) {
     await image.scrollIntoViewIfNeeded();
@@ -247,7 +270,7 @@ try {
   await phone.getByRole("button", { name: "Continue" }).click();
   assert.equal(await phone.getByRole("radio").count(), 3);
   assert.equal(await phone.getByRole("radio", { name: /watercolor storybook/i }).isChecked(), true);
-  assert.equal(await phone.getByRole("button", { name: "Create my free preview" }).isDisabled(), true);
+  assert.equal(await phone.getByRole("button", { name: "Create my free preview" }).isEnabled(), previewsAvailable);
   await checkFit(phone);
   await phone.screenshot({ path: path.join(output, "pawstory-wizard.png") });
 
@@ -301,6 +324,23 @@ try {
   assert.equal(await generate.count(), 0);
   assert.match(await phone.locator("main").innerText(), /\$19\.99/);
   assert.equal(await phone.locator('main input[type=email][required], main input[type=checkbox][required]').count(), 2);
+  const basic = phone.locator(".plan").filter({ has: phone.locator('input[value="basic"]') });
+  const premium = phone.locator(".plan").filter({ has: phone.locator('input[value="premium"]') });
+  assert.match(await basic.innerText(), /6 illustrated pages · 1 pet/);
+  assert.match(await premium.innerText(), /12 illustrated pages · Up to 2 pets/);
+  assert.match(await basic.innerText(), /Square and vertical cover images/);
+  assert.doesNotMatch(await basic.innerText(), /dedication/);
+  assert.match(await premium.innerText(), /dedication/);
+  await phone.goto(previewUrl + "&tier=basic");
+  await phone.getByRole("button", { name: "Continue to secure checkout" }).waitFor();
+  assert.equal(await basic.locator("input").isChecked(), true);
+  assert.equal(await phone.getByLabel(/Gift dedication/).count(), 0);
+  snapshot.petCount = 2;
+  await phone.reload();
+  await basic.getByText("Choose Premium for two pets.").waitFor();
+  assert.equal(await basic.locator("input").isDisabled(), true);
+  assert.equal(await premium.locator("input").isChecked(), true);
+  snapshot.petCount = 1;
   assert.deepEqual(browserErrors, []);
   const sampleClip = path.join(root, "public/video/milo.mp4");
   await checkMovie(sampleClip, 720, 1280, 5, false);

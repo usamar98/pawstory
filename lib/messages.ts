@@ -1,4 +1,4 @@
-import { brandName, locales, type Locale, type Style, type Theme } from "@/lib/core";
+import { brandName, locales, plans, styles, themes, type Locale, type Style, type Theme, type Tier } from "@/lib/core";
 import { adventures } from "@/lib/adventures";
 
 const words = {
@@ -71,8 +71,15 @@ const words = {
   ultimate: ["Ultimate Gift Bundle","Großes Geschenkpaket","Grand coffret cadeau","Pacote Presente Completo","Paquete de regalo completo"],
   recommended: ["Recommended","Empfohlen","Recommandé","Recomendado","Recomendado"],
   pages: ["illustrated pages","illustrierte Seiten","pages illustrées","páginas ilustradas","páginas ilustradas"],
-  storyCount: [" adventures"," Abenteuer"," aventures"," aventuras"," aventuras"],
-  pdfIncluded: ["Digital comic and PDF included","Digitaler Comic und PDF inklusive","BD numérique et PDF inclus","Quadrinhos digitais e PDF inclusos","Incluye cómic digital y PDF"],
+  bundlePages: ["{stories} stories of {pages} pages each","{stories} Geschichten mit je {pages} Seiten","{stories} aventures de {pages} pages chacune","{stories} histórias de {pages} páginas cada","{stories} historias de {pages} páginas cada una"],
+  singlePet: ["1 pet","1 Haustier","1 animal","1 pet","1 mascota"],
+  petLimit: ["Up to {pets} pets","Bis zu {pets} Haustiere","Jusqu’à {pets} animaux","Até {pets} pets","Hasta {pets} mascotas"],
+  comicChoices: ["{themes} story themes and {styles} art styles","{themes} Themen und {styles} Zeichenstile","{themes} thèmes et {styles} styles de dessin","{themes} temas e {styles} estilos de arte","{themes} temas y {styles} estilos de dibujo"],
+  pdfIncluded: ["Online flipbook and PDF download","Online blättern und PDF herunterladen","BD à feuilleter et PDF à télécharger","Gibi para folhear e PDF para baixar","Cómic para hojear y PDF descargable"],
+  coverFormats: ["Square and vertical cover images","Coverbilder im Quadrat- und Hochformat","Couvertures carrées et verticales","Capas quadradas e verticais","Portadas cuadradas y verticales"],
+  highRes: ["Higher-resolution illustrations","Bilder in höherer Auflösung","Illustrations en plus haute résolution","Ilustrações em maior resolução","Ilustraciones de mayor resolución"],
+  giftNote: ["Optional dedication in the PDF","Persönliche Widmung im PDF auf Wunsch","Dédicace en option dans le PDF","Dedicatória opcional no PDF","Dedicatoria opcional en el PDF"],
+  payOnce: ["One-time payment","Einmalzahlung","Paiement unique","Pagamento único","Pago único"],
   offerUnavailable: ["Currently unavailable","Derzeit nicht verfügbar","Indisponible pour le moment","Indisponível no momento","No disponible por ahora"],
   adminComic: ["Admin test comic","Testcomic für Admins","BD de test admin","Quadrinhos de teste do administrador","Cómic de prueba del administrador"],
   adminTestNote: ["Admin test. You can skip checkout. Generation uses your AI budget.","Admin-Test ohne Bezahlung. Die Erstellung wird auf dein KI-Budget angerechnet.","Test admin sans paiement. La création utilise votre budget IA.","Teste de administrador sem pagamento. A criação usa seu orçamento de IA.","Prueba de administrador sin pago. La creación usa tu presupuesto de IA."],
@@ -153,6 +160,20 @@ const words = {
 
 export type PhraseKey = keyof typeof words;
 export function phrase(locale: Locale, key: PhraseKey) { return words[key][locales.indexOf(locale)]; }
+
+// Keep the public comparison and the package picker tied to the same order limits.
+export function comicFeatures(locale: Locale, tier: Tier) {
+  const { stories, pages, maxPets, quality } = plans[tier];
+  return {
+    pages: stories === 1 ? `${pages} ${phrase(locale, "pages")}`
+      : phrase(locale, "bundlePages").replace("{stories}", String(stories)).replace("{pages}", String(pages)),
+    pets: maxPets === 1 ? phrase(locale, "singlePet") : phrase(locale, "petLimit").replace("{pets}", String(maxPets)),
+    choices: phrase(locale, "comicChoices").replace("{themes}", String(themes.length)).replace("{styles}", String(styles.length)),
+    reader: phrase(locale, "pdfIncluded"),
+    covers: phrase(locale, "coverFormats"),
+    extras: quality === "premium" ? [phrase(locale, "highRes"), phrase(locale, "giftNote")] : [],
+  };
+}
 
 const retiredChristmas = ["Christmas Adventure","Weihnachtsabenteuer","L’aventure de Noël","Uma aventura de Natal","Aventura de Navidad"];
 const styleWords: Record<Style, readonly string[]> = {

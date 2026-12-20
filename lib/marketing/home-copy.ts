@@ -29,13 +29,18 @@ type HomeCopy = {
   styleIntro: string;
   styles: Record<Style, StyleCopy>;
   pricingTitle: string;
+  comparisonTitle: string;
   pricingIntro: string;
+  videoPlan: {
+    price: string;
+    limit: string;
+    paused: string;
+    sample: string;
+    features: string[];
+  };
   ordersPaused: string;
   planNames: [string, string, string];
   planTag: string;
-  planDescriptions: [string, string, string];
-  planFeatures: [string[], string[], string[]];
-  priceUnit: string;
   tax: string;
   available: string;
   unavailable: string;
@@ -76,11 +81,14 @@ export const homeCopy: Record<Locale, HomeCopy> = {
       cinematic: { title: "Cinematic 3D", body: "Expressive faces and soft, movie-like lighting.", alt: "Example pet in a three-dimensional animated style" },
       watercolor: { title: "Watercolor Storybook", body: "Soft washes and the warmth of a hand-painted book.", alt: "Example pet painted in soft watercolor washes" },
     },
-    pricingTitle: "Choose your comic", pricingIntro: "Preview the cover for free, then pay once for the finished digital comic.",
+    pricingTitle: "Choose your comic", comparisonTitle: "Comics & AI videos",
+    pricingIntro: "Preview your pet’s cover for free. Pay once for the finished digital comic.",
+    videoPlan: {
+      price: "Free", limit: "Daily limits apply", paused: "Video creation paused", sample: "Watch the sample",
+      features: ["One photo of your dog or cat", "5 or 30 seconds, 1, 2 or 3 minutes", "Head tilt, playful run or slow blink", "Portrait, square or landscape", "Two soundtracks or no music", "Download a 720p MP4"],
+    },
     planNames: ["Basic", "Premium", "Ultimate Gift Bundle"], planTag: "Recommended",
-    planDescriptions: ["A short adventure with their name on the cover.", "A longer story with room for two furry heroes.", "Three different adventures, made to give."],
-    planFeatures: [["One pet", "{pages} illustrated pages", "Online comic and PDF"], ["Up to two pets", "{pages} illustrated pages", "Online flipbook and PDF", "Personal dedication and social images"], ["Up to two pets", "{stories} adventures with {pages} pages each", "Online flipbooks and PDFs", "Personal dedications and social images"]],
-    priceUnit: "one-time", tax: "You’ll see the final total, including applicable tax, before you pay.", available: "Start With a Free Cover", unavailable: "Currently unavailable",
+    tax: "You’ll see the final total, including applicable tax, before you pay.", available: "Preview my cover", unavailable: "Currently unavailable",
     faqTitle: "A few things you might be wondering",
     ordersPaused: "Paid comic orders are currently unavailable.",
     faq: [
@@ -88,7 +96,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
       { title: "How many pages are in a personalized pet comic?", body: `Basic gives one pet a ${plans.basic.pages}-page adventure. Premium has ${plans.premium.pages} illustrated pages for up to two pets in the same story. Both include an online comic and a PDF you can download.` },
       { title: "Will the comic look like my pet?", body: "We use your own photos to guide the illustrations, including the colors, ears, and markings. Artwork is AI-assisted and stylized. The free cover lets you see how your pet comes out before you decide to buy." },
       { title: "What photos work best?", body: "Use a sharp JPG, PNG, or WebP taken in good light. Include a clear view of your cat or dog’s face. A second angle helps if your pet has distinctive patches or markings." },
-      { title: "What exactly will I receive?", body: "Your order includes a personalized digital comic and a downloadable PDF. Premium includes a personal dedication and additional sharing images. Physical printing and shipping aren’t included." },
+      { title: "What exactly will I receive?", body: "Every comic comes with an online flipbook, a downloadable PDF and square and vertical images of the cover. Premium adds higher-resolution artwork and an optional dedication in the PDF. We deliver digital files only." },
       { title: "Do I have to stay on the site?", body: "After confirmed payment, we make your illustrations and assemble the pages. You can close this tab. Use the secure link in your email to return to your order, check progress, and download the PDF when it’s ready." },
       { title: "Can I make one as a gift?", body: "Yes. Order with your own email and share the finished PDF with the recipient. Make sure you have permission to use the photographs. Premium includes a dedication for a personal note." },
       { title: "Who can see the pet photos I upload?", body: "Your photos are stored privately and used to make your comic. A public sharing page only appears if you choose to publish an illustration. It contains the artwork you approve and keeps the original photos private." },
@@ -124,11 +132,14 @@ export const homeCopy: Record<Locale, HomeCopy> = {
       cinematic: { title: "3D wie im Kino", body: "Ausdrucksstarke Gesichter und warmes Licht wie im Animationsfilm.", alt: "Dreidimensional illustrierte Haustierfigur" },
       watercolor: { title: "Aquarell-Bilderbuch", body: "Zarte Farbverläufe wie in einem handgemalten Bilderbuch.", alt: "Haustier in sanften Aquarellfarben" },
     },
-    pricingTitle: "Wähle dein Comicpaket", pricingIntro: "Die Covervorschau ist kostenlos. Für den fertigen digitalen Comic zahlst du einmalig.",
+    pricingTitle: "Wähle dein Comicpaket", comparisonTitle: "Comics & KI-Videos",
+    pricingIntro: "Die Covervorschau ist kostenlos. Für den fertigen digitalen Comic zahlst du einmalig.",
+    videoPlan: {
+      price: "Kostenlos", limit: "Mit Tageslimit", paused: "Videoerstellung pausiert", sample: "Beispiel ansehen",
+      features: ["Ein Foto von Hund oder Katze", "5 oder 30 Sekunden, 1, 2 oder 3 Minuten", "Kopf neigen, loslaufen oder blinzeln", "Hochformat, Quadrat oder Querformat", "Zwei Musikstücke oder ohne Musik", "MP4 in 720p zum Herunterladen"],
+    },
     planNames: ["Basis", "Premium", "Großes Geschenkpaket"], planTag: "Empfohlen",
-    planDescriptions: ["Ein kurzes Abenteuer mit dem Namen deines Tiers auf dem Cover.", "Eine längere Geschichte für bis zu zwei tierische Helden.", "Drei unterschiedliche Geschichten zum Verschenken."],
-    planFeatures: [["Ein Haustier", "{pages} illustrierte Seiten", "Online-Comic und PDF"], ["Bis zu zwei Haustiere", "{pages} illustrierte Seiten", "Online-Blätterbuch und PDF", "Persönliche Widmung und Bilder zum Teilen"], ["Bis zu zwei Haustiere", "{stories} Abenteuer mit je {pages} Seiten", "Online-Blätterbücher und PDFs", "Widmungen und Bilder zum Teilen"]],
-    priceUnit: "einmalig", tax: "Den Gesamtbetrag inklusive anfallender Steuern siehst du vor der Zahlung.", available: "Kostenloses Cover gestalten", unavailable: "Derzeit nicht verfügbar",
+    tax: "Den Gesamtbetrag inklusive anfallender Steuern siehst du vor der Zahlung.", available: "Kostenlose Covervorschau", unavailable: "Derzeit nicht verfügbar",
     faqTitle: "Häufige Fragen",
     ordersPaused: "Zurzeit kannst du keinen kostenpflichtigen Comic bestellen.",
     faq: [
@@ -136,7 +147,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
       { title: "Wie viele Seiten hat mein Tiercomic?", body: `Im Basispaket erlebt ein Tier ein Abenteuer auf ${plans.basic.pages} Seiten. Bei Premium teilen sich bis zu zwei Tiere eine Geschichte mit ${plans.premium.pages} illustrierten Seiten. Beide Pakete enthalten den Online-Comic und ein PDF zum Herunterladen.` },
       { title: "Erkenne ich mein Tier im Comic wieder?", body: "Wir nutzen deine Fotos als Vorlage für Fellfarben, Ohren und besondere Merkmale. Die Illustrationen entstehen mit KI-Unterstützung. In der kostenlosen Covervorschau siehst du vor dem Kauf, wie die Figur aussieht." },
       { title: "Welche Fotos eignen sich am besten?", body: "Ein gut belichtetes Bild im JPG-, PNG- oder WebP-Format eignet sich am besten. Das Gesicht sollte scharf zu sehen sein. Ein Foto aus einer anderen Perspektive hilft bei besonderen Fellzeichnungen." },
-      { title: "Was bekomme ich nach dem Kauf?", body: "Du erhältst deinen personalisierten Online-Comic und ein PDF zum Herunterladen. Premium enthält eine Widmung und separate Bilder zum Teilen. Druck und Versand sind nicht enthalten." },
+      { title: "Was bekomme ich nach dem Kauf?", body: "Jeden Comic kannst du online durchblättern und als PDF herunterladen. Die Coverbilder gibt es im Quadrat- und Hochformat. Premium bietet Bilder in höherer Auflösung und auf Wunsch eine Widmung im PDF. Alle Ausgaben sind digital." },
       { title: "Muss ich auf der Seite bleiben?", body: "Nach bestätigter Zahlung erstellen wir deinen Comic. Du kannst die Seite schließen und später über den sicheren E-Mail-Link den Stand prüfen und das fertige PDF herunterladen." },
       { title: "Kann ich den Comic verschenken?", body: "Ja. Bestelle mit deiner eigenen E-Mail-Adresse und verschenke das fertige PDF. Achte darauf, dass du die Fotos verwenden darfst. Mit Premium kannst du eine persönliche Widmung hinzufügen." },
       { title: "Wer sieht meine hochgeladenen Fotos?", body: "Wir speichern deine Fotos privat und verwenden sie zur Erstellung deines Comics. Du entscheidest selbst, ob du eine freigegebene Illustration über eine öffentliche Seite teilen möchtest. Die Originalfotos bleiben privat." },
@@ -172,11 +183,14 @@ export const homeCopy: Record<Locale, HomeCopy> = {
       cinematic: { title: "Animation 3D", body: "Des regards expressifs et la lumière douce d’un film d’animation.", alt: "Personnage animal illustré dans un style d’animation 3D" },
       watercolor: { title: "Album à l’aquarelle", body: "Des touches de couleur légères, comme dans un album peint à la main.", alt: "Animal illustré à l’aquarelle avec des couleurs douces" },
     },
-    pricingTitle: "Choisissez votre formule", pricingIntro: "La couverture est à découvrir gratuitement. La BD numérique s’achète en un seul paiement.",
+    pricingTitle: "Choisissez votre formule", comparisonTitle: "BD et vidéos IA",
+    pricingIntro: "Découvrez la couverture gratuitement. Payez votre BD numérique en une seule fois.",
+    videoPlan: {
+      price: "Gratuit", limit: "Quota quotidien", paused: "Création vidéo en pause", sample: "Voir l’exemple",
+      features: ["Une photo de votre chien ou chat", "5 ou 30 secondes, 1, 2 ou 3 minutes", "Tête penchée, course ou clignement des yeux", "Portrait, carré ou paysage", "Deux musiques au choix ou sans son", "Téléchargement en MP4 720p"],
+    },
     planNames: ["Essentiel", "Premium", "Coffret cadeau"], planTag: "Recommandé",
-    planDescriptions: ["Une aventure courte avec son nom sur la couverture.", "Une histoire plus longue pour un ou deux compagnons.", "Trois aventures différentes à offrir."],
-    planFeatures: [["Un animal", "{pages} pages illustrées", "BD en ligne et PDF"], ["Jusqu’à deux animaux", "{pages} pages illustrées", "BD à feuilleter et PDF", "Dédicace personnelle et images à partager"], ["Jusqu’à deux animaux", "{stories} aventures de {pages} pages", "BD à feuilleter et PDF", "Dédicaces et images à partager"]],
-    priceUnit: "paiement unique", tax: "Le montant total, taxes applicables comprises, s’affiche avant le paiement.", available: "Créer une couverture gratuite", unavailable: "Indisponible pour le moment",
+    tax: "Le montant total, taxes applicables comprises, s’affiche avant le paiement.", available: "Voir ma couverture gratuite", unavailable: "Indisponible pour le moment",
     faqTitle: "Vos questions, nos réponses",
     ordersPaused: "Les commandes de BD payantes sont indisponibles pour le moment.",
     faq: [
@@ -184,7 +198,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
       { title: "Combien de pages contient ma BD personnalisée ?", body: `La formule Essentiel raconte l’aventure d’un animal en ${plans.basic.pages} pages. La formule Premium réunit jusqu’à deux animaux dans une histoire de ${plans.premium.pages} pages illustrées. Les deux formules incluent la BD en ligne et un PDF à télécharger.` },
       { title: "Est-ce que je reconnaîtrai vraiment mon animal ?", body: "Ses photos guident les illustrations, notamment pour la couleur du pelage, les oreilles et les marques distinctives. La création est assistée par IA. La couverture gratuite vous permet de juger du résultat avant l’achat." },
       { title: "Quelles photos dois-je choisir ?", body: "Privilégiez une photo JPG, PNG ou WebP bien éclairée, avec un visage net. Un deuxième angle peut aider à reproduire les taches particulières du pelage." },
-      { title: "Que vais-je recevoir ?", body: "Votre commande comprend la BD personnalisée en ligne et un PDF à télécharger. Avec Premium, vous recevez aussi une dédicace et des images à partager. Aucune impression ni livraison postale n’est prévue." },
+      { title: "Que vais-je recevoir ?", body: "Chaque BD se feuillette en ligne et se télécharge en PDF, avec des images de couverture aux formats carré et vertical. Premium ajoute des illustrations en plus haute résolution et une dédicace en option dans le PDF. La livraison est uniquement numérique." },
       { title: "Dois-je garder la page ouverte ?", body: "La création démarre après confirmation du paiement. Vous pouvez fermer la page. Le lien sécurisé reçu par e-mail vous permet de suivre la commande et de télécharger le PDF une fois prêt." },
       { title: "Puis-je offrir une BD ?", body: "Oui, commandez avec votre adresse e-mail puis offrez le PDF. Assurez-vous de pouvoir utiliser les photos de départ. Avec Premium, ajoutez une dédicace en quelques mots." },
       { title: "Qui peut voir mes photos ?", body: "Les photos sont conservées dans un espace privé pour créer votre BD. Une page publique n’est créée que si vous décidez de partager l’illustration de votre choix. Les photos d’origine restent privées." },
@@ -220,11 +234,14 @@ export const homeCopy: Record<Locale, HomeCopy> = {
       cinematic: { title: "Animação 3D", body: "Expressões cheias de vida e luz suave de filme.", alt: "Exemplo de personagem pet em estilo de animação 3D" },
       watercolor: { title: "Livro em Aquarela", body: "Cores suaves com o encanto de um livro pintado à mão.", alt: "Exemplo de pet ilustrado em tons suaves de aquarela" },
     },
-    pricingTitle: "Escolha seu pacote", pricingIntro: "Veja a capa de graça e faça um pagamento único pelo gibi digital completo.",
+    pricingTitle: "Escolha seu pacote", comparisonTitle: "Gibis e vídeos com IA",
+    pricingIntro: "Veja a capa de graça e pague uma só vez pelo gibi digital completo.",
+    videoPlan: {
+      price: "Grátis", limit: "Com limite diário", paused: "Criação de vídeos pausada", sample: "Ver o exemplo",
+      features: ["Uma foto do seu cão ou gato", "5 ou 30 segundos, 1, 2 ou 3 minutos", "Inclinar a cabeça, correr ou piscar", "Formato vertical, quadrado ou horizontal", "Duas trilhas sonoras ou sem música", "Download em MP4 de 720p"],
+    },
     planNames: ["Básico", "Premium", "Pacote Presente"], planTag: "Recomendado",
-    planDescriptions: ["Uma aventura curtinha com o nome dele na capa.", "Uma história mais longa para até dois companheiros.", "Três aventuras diferentes para presentear."],
-    planFeatures: [["Um pet", "{pages} páginas ilustradas", "Gibi online e PDF"], ["Até dois pets", "{pages} páginas ilustradas", "Gibi para folhear e PDF", "Dedicatória e imagens para compartilhar"], ["Até dois pets", "{stories} aventuras de {pages} páginas", "Gibis para folhear e PDFs", "Dedicatórias e imagens para compartilhar"]],
-    priceUnit: "pagamento único", tax: "O total com os impostos aplicáveis aparece antes do pagamento.", available: "Começar pela capa grátis", unavailable: "Indisponível no momento",
+    tax: "O total com os impostos aplicáveis aparece antes do pagamento.", available: "Ver minha capa grátis", unavailable: "Indisponível no momento",
     faqTitle: "Perguntas frequentes",
     ordersPaused: "No momento, os pedidos de gibis pagos estão indisponíveis.",
     faq: [
@@ -232,7 +249,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
       { title: "Quantas páginas tem o gibi personalizado?", body: `No Básico, um pet vive uma aventura de ${plans.basic.pages} páginas. No Premium, até dois pets dividem a mesma história em ${plans.premium.pages} páginas ilustradas. Os dois pacotes incluem o gibi online e um PDF para baixar.` },
       { title: "Meu pet vai ficar parecido com o desenho?", body: "As fotos servem de referência para a cor do pelo, o formato das orelhas e as marcas. As ilustrações estilizadas são feitas com auxílio de IA. Você pode conferir a capa grátis antes de comprar." },
       { title: "Quais fotos posso enviar?", body: "Use uma foto JPG, PNG ou WebP, em boa luz e com o rosto do seu cachorro ou gato em foco. Uma segunda foto de outro ângulo ajuda a mostrar as marquinhas dele." },
-      { title: "O que vou receber?", body: "Seu pedido inclui um gibi digital e o PDF para baixar. O Premium inclui dedicatória e imagens extras para compartilhar. Impressão e entrega física não estão incluídas." },
+      { title: "O que vou receber?", body: "Você pode folhear o gibi online, baixar o PDF e salvar a capa nos formatos quadrado e vertical. O Premium oferece ilustrações em maior resolução e uma dedicatória opcional no PDF. A entrega é apenas digital." },
       { title: "Preciso ficar com a página aberta?", body: "Depois que o pagamento for confirmado, a gente prepara as ilustrações e monta as páginas. Você pode sair e voltar pelo link seguro que chega por e-mail. Quando ficar pronto, é só baixar o PDF." },
       { title: "Posso fazer um gibi de presente?", body: "Sim. Use seu e-mail na compra e mande o PDF pronto para a pessoa. Confira se você tem permissão para usar as fotos. Com o Premium, dá para incluir uma dedicatória." },
       { title: "Quem pode ver as fotos que eu enviar?", body: "As fotos ficam em um espaço privado e servem para criar seu gibi. Uma página pública só é criada se você decidir compartilhar um desenho. As fotos originais continuam privadas." },
@@ -268,11 +285,14 @@ export const homeCopy: Record<Locale, HomeCopy> = {
       cinematic: { title: "Animación 3D", body: "Caritas expresivas y la luz cálida de una película animada.", alt: "Personaje animal dibujado con estilo de animación 3D" },
       watercolor: { title: "Cuento en Acuarela", body: "Tonos suaves como los de un álbum pintado a mano.", alt: "Mascota de ejemplo ilustrada con tonos suaves de acuarela" },
     },
-    pricingTitle: "Elige tu paquete", pricingIntro: "Mira la portada gratis y haz un solo pago por el cómic digital completo.",
+    pricingTitle: "Elige tu paquete", comparisonTitle: "Cómics y videos con IA",
+    pricingIntro: "Mira la portada gratis y paga una sola vez por el cómic digital completo.",
+    videoPlan: {
+      price: "Gratis", limit: "Con límite diario", paused: "Creación de videos en pausa", sample: "Ver el ejemplo",
+      features: ["Una foto de tu perro o gato", "5 o 30 segundos, 1, 2 o 3 minutos", "Inclinar la cabeza, correr o parpadear", "Formato vertical, cuadrado u horizontal", "Dos pistas musicales o sin música", "Descarga en MP4 de 720p"],
+    },
     planNames: ["Básico", "Premium", "Paquete de Regalo"], planTag: "Recomendado",
-    planDescriptions: ["Una aventura corta con su nombre en la portada.", "Una historia más larga para hasta dos mascotas.", "Tres aventuras distintas para regalar."],
-    planFeatures: [["Una mascota", "{pages} páginas ilustradas", "Cómic en línea y PDF"], ["Hasta dos mascotas", "{pages} páginas ilustradas", "Cómic para hojear y PDF", "Dedicatoria e imágenes para compartir"], ["Hasta dos mascotas", "{stories} aventuras de {pages} páginas", "Cómics para hojear y PDF", "Dedicatorias e imágenes para compartir"]],
-    priceUnit: "pago único", tax: "Verás el total con los impuestos aplicables antes de pagar.", available: "Empezar con una portada gratis", unavailable: "Por ahora no está disponible",
+    tax: "Verás el total con los impuestos aplicables antes de pagar.", available: "Ver mi portada gratis", unavailable: "Por ahora no está disponible",
     faqTitle: "Preguntas frecuentes",
     ordersPaused: "Por el momento no se pueden comprar cómics.",
     faq: [
@@ -280,7 +300,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
       { title: "¿Cuántas páginas tiene el cómic personalizado?", body: `El paquete Básico cuenta la aventura de una mascota en ${plans.basic.pages} páginas. Con Premium, hasta dos mascotas comparten una historia de ${plans.premium.pages} páginas ilustradas. Ambos incluyen el cómic en línea y un PDF para descargar.` },
       { title: "¿Voy a reconocer a mi mascota en el cómic?", body: "Las fotos guían el color del pelo, la forma de las orejas y las marcas distintivas. Los dibujos tienen un estilo propio y se crean con ayuda de IA. Puedes revisar la portada gratis antes de decidirte." },
       { title: "¿Qué fotos funcionan mejor?", body: "Sube una foto JPG, PNG o WebP bien iluminada, con la cara de tu perro o gato en foco. Un segundo ángulo ayuda si tiene manchas o marcas particulares." },
-      { title: "¿Qué incluye mi compra?", body: "Recibes un cómic digital y un PDF para descargar. Premium incluye dedicatoria e imágenes extra para compartir. La impresión y el envío físico no están incluidos." },
+      { title: "¿Qué incluye mi compra?", body: "Cada cómic incluye una versión para hojear en línea, un PDF descargable y la portada en formato cuadrado y vertical. Premium añade ilustraciones de mayor resolución y una dedicatoria opcional en el PDF. La entrega es exclusivamente digital." },
       { title: "¿Tengo que esperar en la página?", body: "Empezamos a ilustrar y armar las páginas cuando se confirma el pago. Puedes cerrar la pestaña. Con el enlace seguro que llega por correo puedes revisar el avance y descargar el PDF cuando esté listo." },
       { title: "¿Puedo hacerlo para regalar?", body: "Claro. Haz el pedido con tu correo y regala el PDF terminado. Recuerda usar fotos para las que tengas permiso. Premium te deja agregar unas palabras con una dedicatoria." },
       { title: "¿Quién puede ver mis fotos?", body: "Guardamos tus fotos en un espacio privado y las usamos para hacer tu cómic. La página pública solo se crea si decides compartir una ilustración. Las fotos originales se quedan privadas." },

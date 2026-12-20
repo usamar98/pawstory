@@ -184,12 +184,19 @@ a { color: inherit; }
 .studio-option-note { display: block; color: var(--muted); font-size: .73rem; font-weight: 600; margin-top: 6px; }
 .studio-cover-grid { display: grid; grid-template-columns: minmax(180px, .7fr) minmax(0, 1.3fr); gap: clamp(18px, 5vw, 54px); align-items: center; }
 .studio-offers { margin: 27px 0; }
-.studio-offer-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr)); }
-.studio-option.plan { padding: 19px 14px 17px 41px; cursor: pointer; }
-.studio-option.plan input { height: 18px; width: 18px; top: 20px; left: 13px; }
-.studio-option.plan:has(:disabled) { opacity: .68; cursor: default; }
-.studio-option.plan strong { display: block; font-size: 1.1rem; }
-.studio-option.plan .studio-price { display: block; font: 400 2rem/1.14 var(--font-display); margin-block: 8px; }
+.studio-offer-options { grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr)); min-width: 0; }
+.studio-option.plan { padding: 18px; cursor: pointer; }
+.studio-option.plan input { height: 18px; width: 18px; top: 22px; left: 17px; }
+.studio-option.plan:has(:checked) { background: #fff5ec; }
+.studio-option.plan:has(:disabled) { background: #f6eee5; color: var(--muted); cursor: default; }
+.studio-plan-name { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; justify-content: space-between; padding-left: 26px; }
+.studio-plan-name strong { font-size: 1.15rem; }
+.studio-plan-name > span { color: var(--accent-dark); font-size: .75rem; font-weight: 700; }
+.studio-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .58rem; margin-block: .7rem; font-size: 1.85rem; font-weight: 700; line-height: 1.1; }
+.studio-price small { color: var(--muted); font-size: .78rem; font-weight: 500; }
+.studio-plan-spec { display: block; font-size: .9rem; font-weight: 600; margin-top: .6rem; }
+.studio-plan-feature { display: flex; gap: .4rem; align-items: start; color: var(--muted); margin-top: .42rem; font-size: .86rem; }
+.studio-plan-feature svg { flex: none; color: var(--accent); margin-top: .15rem; }
 .studio-progress {
   appearance: none; width: 100%; height: 9px; background: var(--line); border: none; border-radius: 999px; overflow: hidden;
 }

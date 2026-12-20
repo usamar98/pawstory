@@ -2,10 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Camera, CircleCheck, CloudUpload, LockKeyhole, PawPrint, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Camera, Check, CircleCheck, CloudUpload, LockKeyhole, PawPrint, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { formatPrice, isId, isTierListed, plans, styles, themes, tiers, traits, type ActiveTheme, type Locale, type PetInput, type ProjectInput, type Style, type Theme, type Tier } from "@/lib/core";
-import { errorText, phrase, styleName, themeName, traitName, type PhraseKey } from "@/lib/messages";
+import { comicFeatures, errorText, phrase, styleName, themeName, traitName, type PhraseKey } from "@/lib/messages";
 import { browserAttribution, rememberAttribution, track } from "@/lib/client/analytics";
 import { compressPhoto, photoTypes } from "@/lib/client/photos";
 import { BookIntro, BookSpread, Hardcover } from "@/components/book";
@@ -244,13 +244,22 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
     ) : <form onSubmit={submitOrder}>
       <fieldset className="studio-options studio-offers studio-offer-options">
         <legend className="sr-only">{t(adminTest ? "adminComic" : "pricing")}</legend>
-        {tiers.filter((option) => isTierListed(option) && (!adminTest || canSelect(option))).map((option) => <label className="studio-option plan" key={option}>
-          <input type="radio" name="package" value={option} checked={selectedTier === option} disabled={!canSelect(option)} onChange={() => setTier(option)} />
-          {!adminTest && option === "premium" && <span className="studio-option-note">{t("recommended")}</span>}
-          <strong>{t(option)}</strong>{!adminTest && <span className="studio-price">{formatPrice(locale, option)}</span>}
-          <span className="studio-note">{plans[option].stories > 1 ? `${plans[option].stories}${t("storyCount")} · ` : ""}{plans[option].pages} {t("pages")}</span>
-          {!adminTest && <span className="studio-option-note">{canSelect(option) ? t("pdfIncluded") : t("offerUnavailable")}</span>}
-        </label>)}
+        {tiers.filter(option => isTierListed(option) && (!adminTest || canSelect(option))).map(option => {
+          const selectable = canSelect(option);
+          const features = comicFeatures(locale, option);
+          return <label className="studio-option plan" key={option}>
+            <input type="radio" name="package" value={option} checked={selectedTier === option} disabled={!selectable} onChange={() => setTier(option)} />
+            <span className="studio-plan-name">
+              <strong>{t(option)}</strong>
+              {!adminTest && selectable && option === "premium" && <span>{t("recommended")}</span>}
+            </span>
+            {!adminTest && <span className="studio-price">{formatPrice(locale, option)} <small>{t("payOnce")}</small></span>}
+            <span className="studio-plan-spec">{features.pages} · {features.pets}</span>
+            {selectable ? !adminTest && [features.reader, features.covers, ...features.extras].map(feature => (
+              <span className="studio-plan-feature" key={feature}><Check size={15} aria-hidden="true" />{feature}</span>
+            )) : <span className="studio-option-note">{t(preview.available[option] ? "planPets" : "offerUnavailable")}</span>}
+          </label>;
+        })}
       </fieldset>
       {canSelect(selectedTier) ? <section className="studio-card">
         <div className="studio-fields">
