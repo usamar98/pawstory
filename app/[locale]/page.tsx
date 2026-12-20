@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowDown, ArrowRight, ArrowUpRight, Check, Clapperboard, Film, LockKeyhole, Mail, PawPrint, Plus, ShieldCheck } from "lucide-react";
 import { AdventureCover } from "@/components/adventure-cover";
+import { CreatorLinks } from "@/components/site-chrome";
 import { SampleBook } from "@/components/marketing/sample-book";
 import { SampleVideo } from "@/components/marketing/sample-video";
 import { moviePath, videoCopy } from "@/lib/marketing/video-copy";
@@ -84,7 +85,7 @@ export default async function HomePage({ params }: PageProps) {
           <span className="ps-example-label">{copy.examples}<ArrowDown size={13} aria-hidden="true" /></span>
         </a>
       </div>
-      <div className="ps-sticky-create"><Link className="ps-button" href={createUrl}>{copy.create}<ArrowRight size={19} aria-hidden="true" /></Link></div>
+      <div className="ps-sticky-create"><CreatorLinks locale={locale} /></div>
 
       <section className="ps-shell movie-spotlight" aria-labelledby="movie-title" id="video">
         <div className="movie-story">

@@ -60,6 +60,15 @@ function one(items, key) {
   assert.ok(items[0], key);
   return items[0];
 }
+function checkCreatorLinks(html, path, locale) {
+  const header = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0] ?? "";
+  const links = tags(header, /<a [^>]*>/g);
+  for (const tool of ["pet-video-maker", "create"]) {
+    const href = `/${locale}/${tool}`;
+    const link = one(links.filter(link => link.href === href), path + " header " + tool);
+    assert.match(link.class ?? "", /\bsite-button\b/, path + " header " + tool);
+  }
+}
 const sitemap = await body("/sitemap.xml");
 const robots = await body("/robots.txt");
 const guide = await body("/llms.txt");
@@ -111,6 +120,7 @@ for (const row of paths) {
     const url = host + path;
     const html = await body(path);
     checkNames(html, path);
+    checkCreatorLinks(html, path, locales[i]);
     assert.equal((html.match(/<h1[ >]/gi) ?? []).length, 1, path);
     for (const {href} of tags(html, /<a [^>]*>/g)) {
       if (!href?.startsWith("/") || href.startsWith("//")) continue;
@@ -217,9 +227,10 @@ for (const locale of locales) {
     const html = live ? await (await request(path)).text() : await body(path);
     assert.match(html, /<meta name="robots" content="noindex/);
     checkNames(html, path);
+    checkCreatorLinks(html, path, locale);
   }
 }
-console.log(host, "55 public pages, 4 icon assets, reciprocal alternates, JSON-LD, robots, 10 private pages and 11 social images passed");
+console.log(host, "55 public pages, 4 icon assets, reciprocal alternates, JSON-LD, robots, 10 private pages, 65 localized creator menus and 11 social images passed");
 if (live) {
   for (const alias of [previousOrigin, apexOrigin]) {
     for (const path of ["/sitemap.xml", "/en", "/de/personalisierter-hunde-comic?utm_source=meta&fbclid=test"]) {

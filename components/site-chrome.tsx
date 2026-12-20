@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { ArrowUpRight, PawPrint } from "lucide-react";
+import { BookOpen, Film, PawPrint } from "lucide-react";
 import { brandName, type Locale } from "@/lib/core";
 import { phrase } from "@/lib/messages";
-import { moviePath } from "@/lib/marketing/video-copy";
+import { moviePath, videoCopy } from "@/lib/marketing/video-copy";
 import { LanguagePicker } from "./language-picker";
 
 function Wordmark({ locale }: { locale: Locale }) {
@@ -12,23 +12,29 @@ function Wordmark({ locale }: { locale: Locale }) {
   </Link>;
 }
 
+export function CreatorLinks({ locale }: { locale: Locale }) {
+  return <div className="site-creator-links">
+    <Link className="site-button site-video-cta" href={moviePath(locale)}>
+      <Film size={17} aria-hidden="true" />{videoCopy[locale].cta}
+    </Link>
+    <Link className="site-button" href={`/${locale}/create`}>
+      <BookOpen size={17} aria-hidden="true" />{phrase(locale, "makeComic")}
+    </Link>
+  </div>;
+}
+
 export function SiteHeader({ locale }: { locale: Locale }) {
-  const t = (key: "examples" | "how" | "pricing" | "create") => phrase(locale, key);
+  const t = (key: "examples" | "how" | "pricing") => phrase(locale, key);
   return <header className="site-header">
     <div className="site-shell site-header-inner">
       <Wordmark locale={locale} />
       <nav className="site-nav">
         <Link href={`/${locale}#examples`}>{t("examples")}</Link>
-        <Link href={moviePath(locale)}>{phrase(locale, "video")}</Link>
         <Link href={`/${locale}#how-it-works`}>{t("how")}</Link>
         <Link href={`/${locale}#pricing`}>{t("pricing")}</Link>
       </nav>
-      <div className="site-header-actions">
-        <LanguagePicker locale={locale} />
-        <Link className="site-button site-header-cta" href={`/${locale}/create`}>
-          {t("create")}<ArrowUpRight size={16} aria-hidden="true" />
-        </Link>
-      </div>
+      <LanguagePicker locale={locale} />
+      <CreatorLinks locale={locale} />
     </div>
   </header>;
 }

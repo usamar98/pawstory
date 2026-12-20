@@ -8,6 +8,7 @@ const words = {
   how: ["How it works","So geht’s","Comment ça marche","Como funciona","Cómo funciona"],
   pricing: ["Pricing","Preise","Tarifs","Preços","Precios"],
   create: ["Create my comic","Meinen Comic gestalten","Créer ma BD","Criar meus quadrinhos","Crear mi cómic"],
+  makeComic: ["Make a comic","Comic erstellen","Créer une BD","Criar um gibi","Crear un cómic"],
   language: ["Language","Sprache","Langue","Idioma","Idioma"],
   suggest: ["Read in","Lesen auf","Lire en","Ler em","Leer en"],
   privacy: ["Privacy","Datenschutz","Confidentialité","Privacidade","Privacidad"],

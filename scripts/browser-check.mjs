@@ -60,6 +60,15 @@ async function checkFit(page) {
       const language = document.querySelector(".site-language").getBoundingClientRect();
       return box.right < (nav.width ? nav.left : language.left) && box.height > 0;
     }), "Header wordmark collides with controls");
+    const locale = new URL(page.url()).pathname.split("/")[1];
+    const actions = page.locator(".site-header .site-creator-links a");
+    assert.deepEqual(await actions.evaluateAll(links => links.map(link => link.getAttribute("href"))),
+      [`/${locale}/pet-video-maker`, `/${locale}/create`]);
+    assert.ok(await actions.evaluateAll(links => links.every(link => {
+      const rect = link.getBoundingClientRect();
+      return rect.height >= 44 && rect.height <= 48 && rect.width > 0 && rect.left >= 0 && rect.right <= innerWidth &&
+        link.scrollWidth <= link.clientWidth + 1 && link.innerText.trim().length > 0;
+    })), "Creator buttons do not fit on " + page.url());
   }
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2), false, "layout overflows viewport");
 }
@@ -145,6 +154,8 @@ try {
     assert.ok(["#video", `/${locale}/pet-video-maker`].includes(await videoPlan.locator(".ps-button").getAttribute("href")));
     assert.equal(await videoPlan.locator('a[href*="create"]').count(), 0);
     assert.equal(await page.locator(`.ps-hero a[href="/${locale}/pet-video-maker"]`).count(), 1);
+    assert.equal(await page.locator(".site-header .site-video-cta").innerText(),
+      await page.locator(`.ps-hero a[href="/${locale}/pet-video-maker"]`).innerText());
     const comicAnswers = page.locator("#faq details");
     await comicAnswers.nth(1).locator("summary").click();
     const answer = comicAnswers.nth(1).locator("p");
@@ -182,6 +193,12 @@ try {
   assert.equal(await page.locator(".ps-landing-question a").getAttribute("href"), "/de#pricing");
   await page.locator(".site-language select").selectOption("en");
   await page.waitForURL(`${origin}/en/personalized-dog-comic`);
+  await page.goto(`${origin}/de/legal/contact`);
+  await page.getByRole("link", { name: "KI-Video erstellen", exact: true }).click();
+  await page.waitForURL(`${origin}/de/pet-video-maker`);
+  await page.locator(".site-language select").selectOption("fr");
+  await page.waitForURL(`${origin}/fr/pet-video-maker`);
+  await page.locator(".site-header").getByRole("link", { name: "Créer ma vidéo IA" }).waitFor();
   await page.goto(`${origin}/en`);
   await page.evaluate(() => document.fonts.ready);
   await page.locator(".ps-opening img").evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
@@ -223,9 +240,17 @@ try {
     for (const locale of Object.keys(languages)) {
       await phone.goto(`${origin}/${locale}`);
       await checkFit(phone);
+      const stickyVideo = phone.locator(".ps-sticky-create .site-video-cta");
+      assert.equal(await stickyVideo.isVisible(), width < 600);
+      assert.equal(await stickyVideo.getAttribute("href"), `/${locale}/pet-video-maker`);
       assert.ok(await phone.locator(".ps-plan .ps-price").evaluateAll(prices =>
         prices.every(price => price.scrollWidth <= price.clientWidth + 1)), "Price overflows in " + locale + " at " + width);
-      await phone.goto(`${origin}/${locale}/pet-video-maker`);
+      if (width === 390) {
+        await stickyVideo.click();
+        await phone.waitForURL(`${origin}/${locale}/pet-video-maker`);
+      } else {
+        await phone.goto(`${origin}/${locale}/pet-video-maker`);
+      }
       await checkFit(phone);
     }
   }

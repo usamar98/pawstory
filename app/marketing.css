@@ -499,7 +499,6 @@ body:has(#page-content > .ps-front) {
   .ps-trust { text-align: left; }
   .ps-trust-item > svg { margin-inline: 0; }
   .ps-sticky-create { display: block; position: sticky; inset-block-start: 0; z-index: 6; border-bottom: 1px solid var(--ps-line); padding: max(.54rem, env(safe-area-inset-top)) .8rem .54rem; background: var(--ps-paper); }
-  .ps-sticky-create .ps-button { display: flex; width: 100%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
