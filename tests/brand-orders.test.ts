@@ -4,7 +4,7 @@ import test from "node:test";
 import headers from "next/headers";
 import type Stripe from "stripe";
 import { previousOrigin, siteUrl } from "../lib/brand";
-import { locales, marketPricing, themes, tiers, type Locale } from "../lib/core";
+import { languageTags, locales, marketPricing, themes, tiers, type Locale } from "../lib/core";
 import { phrase } from "../lib/messages";
 import { salesAvailability } from "../lib/server/config";
 import { sendOrderEmail, senderAddress } from "../lib/server/email";
@@ -57,6 +57,7 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
       assert.equal(body.from, "MyPawStory <verified@example.invalid>");
       assert.equal(body.reply_to, config.SUPPORT_EMAIL);
       assert.match(body.subject, /^MyPawStory · /);
+      assert.ok(body.html.includes(`lang="${languageTags[order.locale]}"`));
       for (const content of [body.html, body.text]) {
         assert.ok(content.includes(siteUrl + "/" + order.locale + "/recover#"));
         assert.ok(content.includes(siteUrl + "/" + order.locale + "/legal/refunds"));
@@ -167,6 +168,7 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     assert.equal(saved.p_subtotal_cents, market[tier]);
     assert.equal(saved.p_currency, market.currency);
     assert.equal(session.mode, "payment");
+    assert.equal(session.locale, { en: "en", de: "de", fr: "fr", "pt-br": "pt-BR", es: "es-419" }[locale]);
     assert.deepEqual(session.line_items, [{
       quantity: 1, price_data: {
         currency: saved.p_currency, unit_amount: saved.p_subtotal_cents,
@@ -174,7 +176,7 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
       },
     }]);
     assert.equal(session.success_url, origin + "/" + locale + "/orders/" + id);
-    assert.equal(session.cancel_url, origin + "/" + locale + "/create?preview=" + projectId);
+    assert.equal(session.cancel_url, origin + "/" + locale + "/create?preview=" + projectId + "&tier=" + tier);
     assert.equal(session.metadata?.order_id, id);
     assert.equal(session.adaptive_pricing?.enabled, false);
   }

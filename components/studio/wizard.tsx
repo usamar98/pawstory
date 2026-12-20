@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Camera, Check, CircleCheck, CloudUpload, LockKeyhole, PawPrint, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { formatPrice, isId, isTierListed, plans, styles, themes, tiers, traits, type ActiveTheme, type Locale, type PetInput, type ProjectInput, type Style, type Theme, type Tier } from "@/lib/core";
+import { formatPrice, isLocale, isId, isTierListed, plans, styles, themes, tiers, traits, type ActiveTheme, type Locale, type PetInput, type ProjectInput, type Style, type Theme, type Tier } from "@/lib/core";
 import { comicFeatures, errorText, phrase, styleName, themeName, traitName, type PhraseKey } from "@/lib/messages";
 import { browserAttribution, rememberAttribution, track } from "@/lib/client/analytics";
 import { compressPhoto, photoTypes } from "@/lib/client/photos";
@@ -22,6 +22,8 @@ type Preview = {
   style?: Style;
   theme?: Theme;
   petCount: number;
+  locale?: Locale;
+  pets?: Pick<PetInput, "name" | "habits">[];
   cover?: string;
   adminTest?: boolean;
   adminOrderId?: string;
@@ -34,12 +36,12 @@ const stepTitles = ["uploadTitle", "detailsTitle", "themeTitle", "styleTitle"] a
 const stepDescriptions = ["uploadSubtitle", "detailsSubtitle", "themeSubtitle", "styleSubtitle"] as const;
 const cancelPhotoLinks = (photos: Photo[]) => photos.forEach(({ url }) => URL.revokeObjectURL(url));
 
-export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }) {
+export function Wizard({ locale, enabled, seller }: { locale: Locale; enabled: boolean; seller: string[] }) {
   const t = (key: PhraseKey) => phrase(locale, key);
   const [step, setStep] = useState(0);
   const [pets, setPets] = useState<PetDraft[]>([emptyPet()]);
   const [permission, setPermission] = useState(false);
-  const [theme, setTheme] = useState<ActiveTheme>(themes[0]);
+  const [theme, setTheme] = useState<ActiveTheme | undefined>(themes[0]);
   const [style, setStyle] = useState<Style>("classic");
   const [tier, setTier] = useState<Tier>("premium");
   const [project, setProject] = useState<string>();
@@ -54,10 +56,18 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
   const heading = useRef<HTMLHeadingElement>(null);
   const requestId = useRef<string | undefined>(undefined);
   const uploadLock = useRef(false);
+  const draftUrls = useRef(new Set<string>());
   const trackedPricing = useRef(false);
+  const [coverState, setCoverState] = useState<"loading" | "ready" | "error">("loading");
+  const photoCount = pets.reduce((sum, pet) => sum + pet.photos.length, 0);
   const adminTest = preview?.adminTest === true;
   const canSelect = (option: Tier) => Boolean(preview?.available[option] && preview.petCount <= plans[option].maxPets);
   const selectedTier = canSelect(tier) ? tier : tiers.find(canSelect) ?? tier;
+
+  useEffect(() => {
+    const urls = draftUrls.current;
+    return () => { urls.forEach(url => URL.revokeObjectURL(url)); urls.clear(); };
+  }, []);
 
   useEffect(() => {
     rememberAttribution(`/${locale}/create`);
@@ -68,13 +78,33 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
       const initialStyle = styles.find((choice) => choice === initial.get("style"));
       const initialTier = tiers.find((choice) => choice === initial.get("tier"));
       const initialProject = initial.get("preview");
-      if (initialTheme) setTheme(initialTheme);
+      const species = initial.get("species");
+      if (species === "cat" || species === "dog") setPets([{ ...emptyPet(), species }]);
+      if (initialTheme || species === "dog") setTheme(initialTheme);
       if (initialStyle) setStyle(initialStyle);
       if (initialTier) setTier(initialTier);
       if (isId(initialProject)) setProject(initialProject.toLowerCase());
     });
     return () => cancelAnimationFrame(frame);
   }, [locale]);
+
+  useEffect(() => {
+    const goBack = (event: PopStateEvent) => {
+      if (location.pathname !== `/${locale}/create`) return;
+      const saved = new URLSearchParams(location.search).get("preview");
+      const target = event.state?.comicStep;
+      const lastValid = !permission || pets.some(pet => !pet.photos.length) ? 0 :
+        pets.some(pet => !pet.name.trim()) ? 1 : theme ? 3 : 2;
+      setStep(Number.isInteger(target) && target >= 0 ? Math.min(target, lastValid) : 0);
+      setProject(isId(saved) ? saved : undefined);
+      setPreview(undefined);
+      setCoverState("loading");
+      trackedPricing.current = false;
+      setError("");
+    };
+    window.addEventListener("popstate", goBack);
+    return () => window.removeEventListener("popstate", goBack);
+  }, [locale, permission, pets, theme]);
 
   useEffect(() => {
     if (!project || preview?.status === "completed" || preview?.status === "failed") return;
@@ -87,13 +117,13 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
         if (controller.signal.aborted) return;
         if (response.status === 404) { setError("notFound"); return; }
         if (!response.ok) throw new Error(result.error || "unavailable");
+        if (result.locale && isLocale(result.locale) && result.locale !== locale) {
+          location.replace(`/${result.locale}/create?preview=${project}`);
+          return;
+        }
         setPreview(result);
         setError("");
         if (result.status === "completed") {
-          if (!result.adminTest && !trackedPricing.current) {
-            trackedPricing.current = true;
-            track("pricing_viewed", locale, result.theme ? { theme: result.theme } : {});
-          }
           return;
         }
         if (result.status === "failed") return;
@@ -108,6 +138,13 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
     return () => { controller.abort(); window.clearTimeout(timer); };
   }, [locale, project, preview?.status]);
 
+  useEffect(() => {
+    if (coverState !== "ready" || !project || !preview?.cover || preview.adminTest || trackedPricing.current) return;
+    trackedPricing.current = true;
+    track("pricing_viewed", locale, preview.theme ? { theme: preview.theme } : {});
+    track("cover_ready", locale, {}, project);
+  }, [coverState, locale, preview, project]);
+
   function updatePet(index: number, update: Partial<PetDraft>) {
     setPets((current) => current.map((pet, position) => position === index ? { ...pet, ...update } : pet));
     requestId.current = undefined;
@@ -116,17 +153,26 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
   async function addPhotos(index: number, collection: FileList | null) {
     if (uploadLock.current || !collection?.length) return;
     setError("");
-    const max = 3 - pets.reduce((count, pet) => count + pet.photos.length, 0);
+    const max = 3 - photoCount;
     if (collection.length > max) { setError("photoLimit"); return; }
     uploadLock.current = true;
     setProcessing(index);
     try {
       const newPhotos: Photo[] = [];
       for (const file of Array.from(collection)) {
-        const normalized = await compressPhoto(file);
-        newPhotos.push({ file: normalized, url: "" });
+        try {
+          const normalized = await compressPhoto(file);
+          newPhotos.push({ file: normalized, url: "" });
+        } catch (error) {
+          setError(error instanceof Error && ["heicHelp", "photoLarge"].includes(error.message) ? error.message : "photoInvalid");
+        }
       }
-      updatePet(index, { photos: [...pets[index].photos, ...newPhotos.map((photo) => ({ ...photo, url: URL.createObjectURL(photo.file) }))] });
+      if (!newPhotos.length) return;
+      for (const photo of newPhotos) {
+        photo.url = URL.createObjectURL(photo.file);
+        draftUrls.current.add(photo.url);
+      }
+      updatePet(index, { photos: [...pets[index].photos, ...newPhotos] });
       track("photo_uploaded", locale);
     } catch { setError("photoInvalid"); }
     finally { uploadLock.current = false; setProcessing(undefined); }
@@ -134,6 +180,8 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
 
   function move(to: number) {
     setError("");
+    if (to > step) history.pushState({ comicStep: to }, "", location.href);
+    else history.replaceState({ comicStep: to }, "", location.href);
     setStep(to);
     requestAnimationFrame(() => heading.current?.focus());
   }
@@ -147,6 +195,7 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
     setDedication("");
     requestId.current = undefined;
     trackedPricing.current = false;
+    setCoverState("loading");
     history.replaceState(null, "", `/${locale}/create`);
     move(0);
   }
@@ -156,8 +205,9 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
     if (processing !== undefined || submitting) return;
     if (step === 0 && pets.some((pet) => !pet.photos.length)) { setError("photoMissing"); return; }
     if (step === 1 && pets.some((pet) => !pet.name.trim())) { setError("invalid"); return; }
+    if (step >= 2 && !theme) { setError("chooseStory"); return; }
     if (step < 3) { move(step + 1); return; }
-    if (!enabled) return;
+    if (!enabled || !theme) return;
     setError("");
     setSubmitting(true);
     try {
@@ -169,7 +219,7 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
       form.append("permission", permission ? "yes" : "no");
       form.append("attribution", JSON.stringify(browserAttribution()));
       pets.forEach((pet, index) => pet.photos.forEach((photo, position) => form.append(`photo-${index}-${position}`, photo.file)));
-      const response = await fetch("/api/preview", { method: "POST", body: form });
+      const response = await fetch("/api/preview", { method: "POST", body: form, signal: AbortSignal.timeout?.(90_000) });
       const output = await response.json() as { projectId?: string; error?: string };
       if (!response.ok || !output.projectId) {
         if (response.status === 409) requestId.current = undefined;
@@ -177,7 +227,7 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
         return;
       }
       setProject(output.projectId);
-      history.replaceState(null, "", `/${locale}/create?preview=${output.projectId}`);
+      history.replaceState(null, "", `/${locale}/create?preview=${output.projectId}&tier=${tier}`);
       requestAnimationFrame(() => heading.current?.focus());
     } catch { setError("network"); }
     finally { setSubmitting(false); }
@@ -185,18 +235,18 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
 
   async function submitOrder(event: FormEvent) {
     event.preventDefault();
-    if (submitting || !canSelect(selectedTier) || (!adminTest && !consent)) return;
+    if (submitting || !canSelect(selectedTier) || (!adminTest && (!consent || coverState !== "ready"))) return;
     setError("");
     setSubmitting(true);
     try {
-      const order = { projectId: project, tier: selectedTier, dedication };
+      const order = { projectId: project, tier: selectedTier, dedication: selectedTier === "basic" ? "" : dedication };
       const response = await fetch(adminTest ? "/api/admin/comics" : "/api/checkout", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+        method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout?.(55_000),
         body: JSON.stringify(adminTest ? order : { ...order, email, consent }),
       });
       const result = await response.json() as { url?: string; error?: string };
       if (!response.ok || !result.url) { setError(result.error || "unavailable"); return; }
-      if (!adminTest) track("checkout_started", locale, { tier: selectedTier });
+      if (!adminTest && result.url.startsWith("https://")) track("checkout_started", locale, { tier: selectedTier });
       location.assign(result.url);
     } catch { setError("network"); }
     finally { setSubmitting(false); }
@@ -222,7 +272,7 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
     <section className="studio-cover-grid">
       {preview.cover && <div className="studio-book">
         <BookPreview title={preview.title ?? t("coverIntro")} label={t("openPreview")} closeLabel={t("closeBook")}
-          cover={<Hardcover><Image src={preview.cover} unoptimized width={900} height={1200} alt={preview.title ?? t("coverIntro")} /></Hardcover>}>
+          cover={<Hardcover><Image onLoad={() => setCoverState("ready")} onError={() => setCoverState("error")} src={preview.cover} unoptimized width={900} height={1200} alt={preview.title ?? t("coverIntro")} /></Hardcover>}>
           <BookSpread
             left={<Image src={preview.cover} unoptimized width={900} height={1200} alt={preview.title ?? t("coverIntro")} />}
             right={<BookIntro title={preview.title ?? t("coverIntro")}>
@@ -235,7 +285,14 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
       <div className="studio-heading">
         <h1 ref={heading} tabIndex={-1}>{preview.title}</h1>
         <p>{t("coverIntro")}</p>
-        <p style={{ marginTop: "16px" }}>{preview.intro}</p>
+        {coverState === "error" && <p role="alert" className="studio-error">{t("loadingCoverError")}</p>}
+        {preview.intro && <div className="studio-excerpt">
+          <strong>{t("storyExcerpt")}</strong><p>{preview.intro}</p>
+          {!!preview.pets?.length && <>
+            <small>{t("checkDetails")}</small>
+            {preview.pets.map((pet, index) => <p key={index}><b>{pet.name}</b>{pet.habits && " · " + pet.habits}</p>)}
+          </>}
+        </div>}
         {preview.style && <p className="studio-note" style={{ marginTop: "12px" }}>{styleName(locale, preview.style)}</p>}
       </div>
     </section>
@@ -255,24 +312,36 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
             </span>
             {!adminTest && <span className="studio-price">{formatPrice(locale, option)} <small>{t("payOnce")}</small></span>}
             <span className="studio-plan-spec">{features.pages} · {features.pets}</span>
-            {selectable ? !adminTest && [features.reader, features.covers, ...features.extras].map(feature => (
+            {selectable ? !adminTest && [features.reader, features.resolution, features.covers, ...features.extras].map(feature => (
               <span className="studio-plan-feature" key={feature}><Check size={15} aria-hidden="true" />{feature}</span>
             )) : <span className="studio-option-note">{t(preview.available[option] ? "planPets" : "offerUnavailable")}</span>}
           </label>;
         })}
       </fieldset>
+      {canSelect(selectedTier) && !adminTest && <p className="studio-note">{t("deliverySteps")}</p>}
       {canSelect(selectedTier) ? <section className="studio-card">
         <div className="studio-fields">
           {adminTest ? <p className="studio-note">{t("adminTestNote")}</p> :
             <label className="studio-field"><span>{t("email")}</span><input type="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value.trimStart())} /><small className="studio-note">{t("emailNote")}</small></label>}
-          {selectedTier !== "basic" && <label className="studio-field"><span>{t("dedication")} <small>({t("optional")})</small></span><input maxLength={200} value={dedication} onChange={(event) => setDedication(event.target.value)} /></label>}
+          {selectedTier !== "basic" && <div>
+            <label className="studio-field"><span>{t("dedication")} <small>({t("optional")})</small></span>
+              <input maxLength={200} value={dedication} onChange={(event) => setDedication(event.target.value)} />
+            </label>
+            {dedication.trim() && <blockquote className="studio-dedication">{dedication.trim()}</blockquote>}
+          </div>}
         </div>
         {!adminTest && <>
+          <div className="studio-seller">
+            <strong>{t(selectedTier)} · {formatPrice(locale, selectedTier)}</strong>
+            <p>{t("digitalFormat")}</p>
+            <Link className="underline" href={`/${locale}/legal/contact#impressum`}>{t("sellerInfo")}</Link>
+            {seller.map((line, index) => <span key={index}>{line}</span>)}
+          </div>
           <label className="studio-checkbox"><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>{t("payConsent")}</span></label>
           <p className="studio-note">{t("taxNote")} <Link className="underline" href={`/${locale}/legal/terms`}>{t("terms")}</Link> · <Link className="underline" href={`/${locale}/legal/refunds`}>{t("refunds")}</Link></p>
         </>}
         {feedback}
-        <button type="submit" className="site-button" disabled={submitting}>
+        <button type="submit" className="site-button" disabled={submitting || (!adminTest && coverState !== "ready")}>
           {!adminTest && <LockKeyhole size={16} aria-hidden="true"/>}
           {t(submitting ? "busy" : adminTest ? "generateTestComic" : "goCheckout")}
           {adminTest && <ArrowRight size={16} aria-hidden="true"/>}
@@ -294,11 +363,12 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
     <div className="studio-heading"><h1 ref={heading} tabIndex={-1}>{t(stepTitles[step])}</h1><p>{t(stepDescriptions[step])}</p></div>
     <form onSubmit={continueWizard}>
       {step === 0 && <>
+        <p className="studio-upload-price">{t("digitalPrice").replace("{price}", formatPrice(locale, "basic"))} · {t("digitalFormat")}</p>
         {pets.map((pet, index) => <section key={index} className="studio-card">
           {index > 0 && <div className="studio-card-head"><h2>{t("secondPet")}</h2><button type="button" className="site-button quiet" disabled={processing !== undefined} onClick={() => {
             cancelPhotoLinks(pet.photos); setPets((current) => current.slice(0, 1)); requestId.current = undefined;
           }}>{t("remove")}</button></div>}
-          <div className="studio-drop" data-dragging={dragging === index}
+          {photoCount < 3 && <><div className="studio-drop" data-dragging={dragging === index}
             onDragOver={(event) => { event.preventDefault(); setDragging(index); }}
             onDragLeave={() => setDragging(undefined)}
             onDrop={(event) => { event.preventDefault(); setDragging(undefined); void addPhotos(index, event.dataTransfer.files); }}>
@@ -313,7 +383,7 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
           <label className="studio-camera"><Camera size={16} aria-hidden="true"/>{t("camera")}
             <input type="file" className="sr-only" aria-label={t("camera")} accept="image/*" capture="environment" disabled={processing !== undefined}
               onChange={(event) => { void addPhotos(index, event.target.files); event.currentTarget.value = ""; }} />
-          </label>
+          </label></>}
           {pet.photos.length > 0 && <div className="studio-photo-grid">
             {pet.photos.map((photo, position) => <div key={photo.url} className="studio-photo">
               <Image unoptimized width={200} height={200} src={photo.url} alt={`${t("photos")} ${position + 1}`}/>
@@ -324,10 +394,10 @@ export function Wizard({ locale, enabled }: { locale: Locale; enabled: boolean }
           </div>}
         </section>)}
         {pets.length === 1 && <div className="studio-actions">
-          <button type="button" className="site-button secondary" disabled={processing !== undefined} onClick={() => { setPets([...pets, emptyPet()]); requestId.current = undefined; }}>
+          <button type="button" className="site-button secondary" disabled={processing !== undefined || photoCount >= 3} onClick={() => { setPets([...pets, emptyPet()]); requestId.current = undefined; }}>
             <PawPrint size={17} aria-hidden="true"/>{t("addPet")}
           </button>
-          <span className="studio-note">{t("secondPetNote")}</span>
+          <span className="studio-note">{t("secondPetNote").replace("{price}", formatPrice(locale, "premium"))}{photoCount >= 3 && " · " + t("photoLimit")}</span>
         </div>}
         <label className="studio-checkbox"><input required type="checkbox" checked={permission} onChange={(event) => setPermission(event.target.checked)} /><span>{t("permissions")} <Link className="underline" href={`/${locale}/legal/privacy`}>{t("privacy")}</Link></span></label>
       </>}

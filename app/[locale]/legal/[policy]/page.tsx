@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, ChevronRight } from "lucide-react";
+import { metaSettings } from "@/lib/server/meta";
 import { brandName, isLocale } from "../../../../lib/core";
 import { phrase } from "../../../../lib/messages";
 import { CookiePreferences } from "../../../../components/marketing/cookie-preferences";
 import { StructuredData } from "../../../../components/marketing/structured-data";
 import { homeCopy } from "../../../../lib/marketing/home-copy";
-import { legalCopy, legalPages, type LegalPage } from "../../../../lib/marketing/legal";
+import { legalCopy, legalPages, metaNotice, type LegalPage } from "../../../../lib/marketing/legal";
 import { breadcrumbSchema, marketingMetadata, pageSchema } from "../../../../lib/marketing/seo";
 
 const providers = [
@@ -51,6 +52,7 @@ export default async function LegalDocumentPage({ params }: PageProps) {
   const merchant = process.env.MERCHANT_NAME?.trim();
   const address = process.env.MERCHANT_ADDRESS?.trim();
   const support = process.env.SUPPORT_EMAIL?.trim();
+  const details = process.env.MERCHANT_DETAILS?.trim();
   const contactHeading = merchant || address ? copy.merchant : phrase(locale, "contact");
 
   return (
@@ -67,10 +69,13 @@ export default async function LegalDocumentPage({ params }: PageProps) {
           {page === "cookies" && <CookiePreferences label={copy.preferences} />}
           {page === "contact" && <Link className="ps-button ps-button-outline" href={`/${locale}/recover`}>{copy.order}<ArrowRight size={19} aria-hidden="true" /></Link>}
           {document.sections.map(([title, body]) => <section key={title}><h2>{title}</h2><p>{body}</p></section>)}
+          {(page === "privacy" || page === "cookies") && metaSettings() && (
+            <section><h2>Meta</h2><p>{metaNotice[locale]}</p><a className="underline" href="https://www.facebook.com/privacy/policy/">Meta · {phrase(locale, "privacy")}</a></section>
+          )}
           {page === "privacy" && <section><h2>{copy.processors}</h2><ul className="ps-providers">{providers.map(([name, url]) => <li key={name}><a href={url}>{name}</a></li>)}</ul></section>}
-          <section>
-            <h2>{contactHeading}</h2>
-            {(merchant || address || support) && <address>{merchant && <strong>{merchant}</strong>}{address && <span>{address}</span>}{support && <a href={`mailto:${support}`}>{support}</a>}</address>}
+          <section id="impressum">
+            <h2>{locale === "de" && merchant && address ? "Impressum" : contactHeading}</h2>
+            {(merchant || address || support) && <address>{merchant && <strong>{merchant}</strong>}{address && <span>{address}</span>}{details && <span>{details}</span>}{support && <a href={`mailto:${support}`}>{support}</a>}</address>}
             {!support && <p>{copy.soon}</p>}
           </section>
         </article>

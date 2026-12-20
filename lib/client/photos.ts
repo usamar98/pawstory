@@ -1,4 +1,4 @@
-export const photoTypes = ["image/jpeg", "image/png", "image/webp"];
+export const photoTypes = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", ".heic", ".heif"];
 
 async function browserImage(file: File) {
   try {
@@ -19,10 +19,14 @@ async function browserImage(file: File) {
 }
 
 export async function compressPhoto(file: File) {
-  if (!photoTypes.includes(file.type) || file.size > 25_000_000) throw new Error("photoInvalid");
-  const source = await browserImage(file);
+  if (file.size > 25_000_000) throw new Error("photoLarge");
+  const heic = /^image\/hei[cf]$/i.test(file.type) || /\.hei[cf]$/i.test(file.name);
+  if (!heic && !photoTypes.includes(file.type)) throw new Error("photoInvalid");
+  // Use the OS decoder where available. Only the re-encoded JPEG can leave the device.
+  const source = await browserImage(file).catch(() => { throw new Error(heic ? "heicHelp" : "photoInvalid"); });
   try {
-    if (Math.min(source.width, source.height) < 128 || source.width * source.height > 65_000_000) throw new Error("photoInvalid");
+    if (source.width * source.height > 65_000_000) throw new Error("photoLarge");
+    if (Math.min(source.width, source.height) < 128) throw new Error("photoInvalid");
     const scale = Math.min(1, 1440 / Math.max(source.width, source.height));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(source.width * scale);

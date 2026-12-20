@@ -3,8 +3,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, ArrowUpRight, ChevronRight } from "lucide-react";
-import { brandName, formatPrice, isLocale, tiers } from "../../../lib/core";
-import { comicFeatures } from "../../../lib/messages";
+import { brandName, formatPrice, isLocale, isTierListed, tiers } from "../../../lib/core";
+import { comicFeatures, phrase } from "../../../lib/messages";
+import { SampleBook } from "@/components/marketing/sample-book";
+import { IllustrationSample } from "@/components/marketing/illustration-sample";
+import { comicPath } from "@/lib/marketing/landing-paths";
 import { Compare } from "../../../components/marketing/compare";
 import { ProductStructuredData } from "../../../components/marketing/product-structured-data";
 import { StructuredData } from "../../../components/marketing/structured-data";
@@ -48,31 +51,39 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function LandingPage({ params }: PageProps) {
   const { locale, intent, art, artAlt, copy, landing } = await getLanding(params);
   const isMemorial = intent === "memorial";
-  const createPath = art.theme ? `/${locale}/create?theme=${art.theme}` : `/${locale}/create`;
+  const createPath = comicPath(locale, intent);
   const actionPath = isMemorial ? `/${locale}#examples` : createPath;
-  const actionLabel = isMemorial ? copy.examples : copy.create;
+  const actionLabel = isMemorial ? copy.examples : phrase(locale, "freePreview");
   const available = salesAvailability(locale);
 
   return (
-    <main id="main-content" className="ps-home ps-landing">
+    <main id="main-content" className="ps-home ps-landing" data-offer={isMemorial ? undefined : intent}>
       <StructuredData value={pageSchema({
         locale, path: landingPath(locale, intent), title: landing.title, description: landing.description, image: art.image,
       })} />
       <StructuredData value={breadcrumbSchema(locale, landing.title, landingPath(locale, intent))} />
-      {!isMemorial && <ProductStructuredData path={landingPath(locale, intent)} locale={locale} name={landing.title} description={landing.description} image={art.image} theme={art.theme} />}
+      {!isMemorial && <ProductStructuredData path={landingPath(locale, intent)} locale={locale} name={landing.title} description={landing.description} image={art.image} />}
       <div className="ps-shell">
         <div className="ps-breadcrumb"><Link href={`/${locale}`}>{brandName}</Link><ChevronRight size={17} aria-hidden="true" /><span aria-current="page">{landing.title}</span></div>
         <section className="ps-landing-hero" aria-labelledby="ps-landing-title">
-          <div>
+          <div className="ps-offer-copy">
             <h1 id="ps-landing-title" className="ps-display">{landing.headline}</h1>
             <p className="ps-hero-intro">{landing.description}</p>
             <Link className="ps-button" href={actionPath}>{actionLabel}<ArrowRight size={19} aria-hidden="true" /></Link>
-            {!isMemorial && <p className="ps-landing-free">{copy.free} · {copy.guest}</p>}
+            {!isMemorial && <p className="ps-landing-free">
+              {copy.guest} · <strong>{phrase(locale, "digitalPrice").replace("{price}", formatPrice(locale, "basic"))}</strong>
+              <span>{phrase(locale, "digitalFormat")}</span>
+            </p>}
           </div>
-          <figure className="ps-landing-art">
-            <Image src={art.image} alt={artAlt} fill preload sizes="(max-width: 759px) 92vw, (max-width: 1200px) 46vw, 535px" />
+          {isMemorial ? <figure className="ps-landing-art">
+            <Image src={art.image} alt={artAlt} fill preload sizes="(max-width: 759px) 92vw, 535px" />
             <figcaption className="ps-example-label">{copy.example}</figcaption>
-          </figure>
+          </figure> : <div className="ps-proof">
+            {intent === "superhero" ? <SampleBook locale={locale} /> : intent === "dog" ? <>
+              <Compare before={copy.transform.before} after={copy.transform.after} label={copy.transform.slider} example={copy.example} priority />
+              <SampleBook locale={locale} linkOnly />
+            </> : <IllustrationSample locale={locale} theme="secret-life" image={art.image} alt={artAlt} />}
+          </div>}
         </section>
         <div className="ps-landing-details">
           {landing.details.map((detail) => (
@@ -82,30 +93,37 @@ export default async function LandingPage({ params }: PageProps) {
             </section>
           ))}
         </div>
-        {intent === "dog" && <div className="ps-landing-compare"><Compare before={copy.transform.before} after={copy.transform.after} label={copy.transform.slider} example={copy.example} /></div>}
         <section className="ps-landing-question">
           <h2 className="ps-display">{landing.question.title}</h2>
           <p>{landing.question.body}</p>
           {!isMemorial && (
-            <p><Link className="ps-text-link" href={`/${locale}#pricing`}>{copy.pricingTitle}<ArrowRight size={16} aria-hidden="true" /></Link></p>
+            <p><Link className="ps-text-link" href="#pricing">{copy.pricingTitle}<ArrowRight size={16} aria-hidden="true" /></Link></p>
           )}
         </section>
-        {!isMemorial && Object.values(available).some(Boolean) && (
-          <section className="ps-landing-prices">
+        {!isMemorial && (
+          <section className="ps-landing-prices" id="pricing">
             <h2>{copy.pricingTitle}</h2>
+            <p>{phrase(locale, "deliverySteps")}</p>
             <ul>{tiers.map((tier, index) => {
-              if (!available[tier]) return null;
+              if (!isTierListed(tier)) return null;
               const features = comicFeatures(locale, tier);
-              const query = new URLSearchParams({ tier });
-              if (art.theme) query.set("theme", art.theme);
-              return <li key={tier}>
-                <Link href={`/${locale}/create?${query}`}>
-                  <strong>{copy.planNames[index]} · {formatPrice(locale, tier)}<ArrowUpRight size={16} aria-hidden="true" /></strong>
-                  <span>{features.pages} · {features.pets}</span>
-                </Link>
-              </li>;
+              const offer = <>
+                <strong>{copy.planNames[index]} · {formatPrice(locale, tier)}{available[tier] && <ArrowUpRight size={16} aria-hidden="true" />}</strong>
+                <span>{features.pages} · {features.pets}</span>
+                <span>{features.reader}</span>
+                <span>{features.resolution}</span>
+                {features.extras.map(feature => <span key={feature}>{feature}</span>)}
+              </>;
+              return <li key={tier}>{available[tier]
+                ? <Link href={comicPath(locale, intent, tier)}>{offer}</Link>
+                : <div>{offer}<span>{phrase(locale, "offerUnavailable")}</span></div>}</li>;
             })}</ul>
             <p>{copy.tax}</p>
+            <nav className="ps-offer-help">
+              {(["contact", "privacy", "refunds"] as const).map(key =>
+                <Link key={key} href={`/${locale}/legal/${key}`}>{phrase(locale, key)}</Link>)}
+              <Link href={`/${locale}/recover`}>{phrase(locale, "recovery")}</Link>
+            </nav>
           </section>
         )}
       </div>

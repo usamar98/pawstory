@@ -52,6 +52,7 @@ export type ProjectInput = {
 };
 
 export const tiers = ["basic", "premium", "ultimate"] as const;
+export const pageWidth = { standard: 960, premium: 1536 } as const;
 export type Tier = (typeof tiers)[number];
 export const plans = {
   basic: { pages: 6, stories: 1, maxPets: 1, quality: "standard" },

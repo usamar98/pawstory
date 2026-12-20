@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Wizard } from "@/components/studio/wizard";
 import { isLocale } from "@/lib/core";
 import { phrase } from "@/lib/messages";
-import { previewEnabled } from "@/lib/server/config";
+import { previewEnabled, setting } from "@/lib/server/config";
 
 type Props = { params: Promise<{ locale: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -15,5 +15,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function CreatePage({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
-  return <Wizard locale={locale} enabled={previewEnabled()} />;
+  const seller = [setting("MERCHANT_NAME"), setting("MERCHANT_ADDRESS"), setting("MERCHANT_DETAILS"), setting("SUPPORT_EMAIL")].filter(Boolean);
+  return <Wizard locale={locale} enabled={previewEnabled()} seller={seller} />;
 }

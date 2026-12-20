@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type ProjectInput, storedThemes } from "../core";
+import { pageWidth, type ProjectInput, storedThemes } from "../core";
 import { db, putPrivate, readPrivate, signPrivate } from "../server/db";
 import { storedProjectSchema } from "../server/input";
 import { coverLayout, normalizeArtwork, panelLayout, renderArtwork, renderPdf, renderShare } from "./compose";
@@ -318,7 +318,7 @@ async function advanceComic(progress: Progress, project: ProjectInput) {
       const pageNumber = cover ? 0 : Number(key.replace("page-", ""));
       const layout = cover ? coverLayout(story.title, story.subtitle, project.locale) : panelLayout(story.pages[pageNumber - 1], project.locale, pageNumber);
       const artwork = await readPrivate(image.artPath);
-      const composed = await renderArtwork(layout, artwork, quality === "premium" ? 1536 : 960);
+      const composed = await renderArtwork(layout, artwork, pageWidth[quality]);
       const pagePath = `${prefix}/${key}.jpg`;
       await putPrivate(pagePath, composed, jpeg);
       return { ...image, pagePath };

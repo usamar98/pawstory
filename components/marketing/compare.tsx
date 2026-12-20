@@ -4,7 +4,8 @@ import { ChevronsLeftRight } from "lucide-react";
 import Image from "next/image";
 import { useId, useState, type CSSProperties } from "react";
 
-export function Compare({ before, after, label, example }: {
+export function Compare({ before, after, label, example, priority = false }: {
+  priority?: boolean;
   before: string;
   after: string;
   label: string;
@@ -16,9 +17,9 @@ export function Compare({ before, after, label, example }: {
 
   return (
     <div className="ps-compare" style={styles}>
-      <Image src="/art/comic-pet.webp" alt={after} fill sizes="(max-width: 759px) 93vw, 48vw" className="ps-compare-image" />
+      <Image src="/art/comic-pet.webp" alt={after} fill preload={priority} sizes="(max-width: 759px) 93vw, 48vw" className="ps-compare-image" />
       <div className="ps-compare-before">
-        <Image src="/art/real-pet.webp" alt={before} fill sizes="(max-width: 759px) 93vw, 48vw" className="ps-compare-image" />
+        <Image src="/art/real-pet.webp" alt={before} fill preload={priority} sizes="(max-width: 759px) 93vw, 48vw" className="ps-compare-image" />
       </div>
       <span className="ps-compare-divider" aria-hidden="true" />
       <span className="ps-compare-handle" aria-hidden="true"><ChevronsLeftRight size={22} /></span>

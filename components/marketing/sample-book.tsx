@@ -1,4 +1,6 @@
 import Image from "next/image";
+import Link from "next/link";
+import { comicPath } from "@/lib/marketing/landing-paths";
 import { Heart } from "lucide-react";
 import { brandName, type Locale } from "@/lib/core";
 import { homeCopy } from "@/lib/marketing/home-copy";
@@ -6,7 +8,7 @@ import { phrase } from "@/lib/messages";
 import { BookIntro, BookSpread, Hardcover } from "../book";
 import { BookPreview } from "../book-preview";
 
-export function SampleBook({ locale }: { locale: Locale }) {
+export function SampleBook({ locale, linkOnly = false }: { locale: Locale; linkOnly?: boolean }) {
   const copy = homeCopy[locale];
   const title = locale === "es" ? "¡Súper Milo!" : "Super Milo!";
   const cover = (
@@ -36,12 +38,13 @@ export function SampleBook({ locale }: { locale: Locale }) {
     </span>
   );
 
-  return <div className="ps-hero-art">
-    <BookPreview cover={cover} title={title} label={phrase(locale, "readSample")} closeLabel={phrase(locale, "closeBook")}>
+  return <div className={linkOnly ? "ps-sample-link" : "ps-hero-art"}>
+    <BookPreview cover={linkOnly ? null : cover} title={title} label={phrase(locale, "readSample")} closeLabel={phrase(locale, "closeBook")}>
       <BookSpread
         left={<Image src="/art/comic-pet.webp" alt={copy.transform.after} width={760} height={950} sizes="(max-width: 640px) 80vw, 446px" />}
         right={<BookIntro title={title}>{copy.sampleStory.map((line) => <p key={line}>{line}</p>)}</BookIntro>}
       />
+      <Link href={comicPath(locale, "superhero")} className="site-button book-create">{phrase(locale, "sampleCTA")}</Link>
     </BookPreview>
   </div>;
 }

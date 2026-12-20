@@ -11,7 +11,7 @@ The [MyPawStory migration guide](docs/domain-migration.md) covers the www domain
 - Private uploads for one or two pets, up to three photos total. The browser compresses the images. The server verifies and re-encodes them before private storage.
 - A reference-based OpenAI and fal pipeline that creates a cover first, then generates paid stories, illustrations, selectable-text PDFs, web pages, and social images. Stripe Checkout and Supabase-backed job leases connect the stages.
 - Guest checkout, localized emails, expiring recovery links, private downloads, and an opt-in public cover link that can be revoked.
-- First-party conversion events, consent preferences, referral attribution, and a protected founder dashboard for orders, estimated spend, job retries, budgets, theme toggles, and advertising costs.
+- First-party conversion events, consent preferences, referral attribution, optional Meta measurement and a protected founder dashboard for orders, estimated spend, job retries, budgets, theme toggles, and advertising costs. See the [comic launch checklist](docs/comic-launch.md) for setup and QA.
 - Localized canonicals, hreflang and x-default, a [multilingual sitemap](https://www.mypawstory.app/sitemap.xml) with images and video, robots rules, a plain-text guide and linked page, publisher, product and video structured data.
 
 ## Verify without a server
@@ -126,6 +126,6 @@ The reservations leave room for two extra paid illustrations per story or one ex
 
 ## Scope still open
 
-Hosted provider integration and deployment are pending. Live authorization, Checkout, webhook delivery, provider privacy and likeness, consumer disclosures, and actual unit costs need verification with the merchant’s accounts. Additional paid themes and four additional art styles, upsells, referral rewards, an account library, and third-party ad pixels remain outside the included launch scope. The memorial landing pages describe an upcoming product. The Ship or Die traffic tracker needs the organizer’s real snippet before inclusion.
+Live authorization, Checkout, webhook delivery, provider privacy and likeness, consumer disclosures, and actual unit costs need verification with the merchant’s accounts. Additional paid themes and four additional art styles, upsells, referral rewards and an account library remain outside the included launch scope. The memorial landing pages describe an upcoming product. The Ship or Die traffic tracker needs the organizer’s real snippet before inclusion.
 
 The original example asset paths and ImageGen prompts are in [docs/artwork.md](docs/artwork.md).

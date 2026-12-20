@@ -5,13 +5,13 @@ import { usePathname } from "next/navigation";
 import { useReducedMotion, motion } from "framer-motion";
 import type { Locale } from "@/lib/core";
 import { phrase } from "@/lib/messages";
-import { browserConsent, rememberAttribution, track, type Consent } from "@/lib/client/analytics";
+import { browserConsent, rememberAttribution, syncMarketing, track, type Consent } from "@/lib/client/analytics";
 
-export function Preferences({ locale }: { locale: Locale }) {
+export function Preferences({ locale, marketingEnabled }: { locale: Locale; marketingEnabled: boolean }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const reducedMotion = useReducedMotion();
-  const privatePath = /^\/[^/]+\/(create|orders|recover|admin)(\/|$)/.test(pathname);
+  const privatePath = /^\/[^/]+\/(create|orders|recover|admin|share)(\/|$)/.test(pathname);
 
   useEffect(() => {
     const show = () => setOpen(true);
@@ -26,14 +26,20 @@ export function Preferences({ locale }: { locale: Locale }) {
   }, [privatePath]);
 
   useEffect(() => {
+    syncMarketing(marketingEnabled, !privatePath);
     if (privatePath) return;
     rememberAttribution(pathname);
     track("landing_viewed", locale);
-  }, [locale, pathname, privatePath]);
+  }, [locale, pathname, privatePath, marketingEnabled]);
 
   function choose(value: Consent) {
+    const previous = browserConsent();
     document.cookie = `pawstory_consent=${value}; Path=/; Max-Age=15552000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
     setOpen(false);
+    syncMarketing(marketingEnabled, !privatePath);
+    if (previous === "marketing" && value !== "marketing") {
+      void fetch("/api/analytics", { method: "DELETE", keepalive: true }).catch(() => {});
+    }
     if (value === "essential") {
       try { sessionStorage.removeItem("pawstory_attribution"); } catch { /* Storage is optional. */ }
     } else {
@@ -42,7 +48,7 @@ export function Preferences({ locale }: { locale: Locale }) {
     }
   }
 
-  if (!open) return null;
+  if (!open || privatePath) return null;
   return <motion.aside
     aria-labelledby="consent-title"
     className="site-consent"

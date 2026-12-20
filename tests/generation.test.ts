@@ -4,12 +4,12 @@ import { test, type TestContext } from "node:test";
 import { PDFDocument } from "pdf-lib";
 import sharp from "sharp";
 import { GET as runCron } from "../app/api/cron/route";
-import { type Locale, type ProjectInput } from "../lib/core";
+import { languageTags, locales, plans, type Locale, type ProjectInput } from "../lib/core";
 import { coverLayout, renderArtwork, renderPdf, renderShare } from "../lib/generation/compose";
 import { GenerationError } from "../lib/generation/config";
 import { imageProvider } from "../lib/generation/images";
 import { type StorySpec } from "../lib/generation/schemas";
-import { writePreview } from "../lib/generation/story";
+import { writePreview, writeStory } from "../lib/generation/story";
 import { advanceJob, type GenerationJob } from "../lib/generation/worker";
 
 const pet = { name: "Nöel", species: "dog", photoCount: 1, traits: ["curious"] } as const;
@@ -37,6 +37,35 @@ function environment(t: TestContext, variables: Record<string, string>) {
     });
   }
 }
+
+test("the preview and both paid story sizes explicitly request the project's language", async t => {
+  environment(t, { OPENAI_API_KEY: "fixture" });
+  let expected = "", count = 0;
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const body = await new Request(input, init).json();
+    assert.ok(body.input[1].content[0].text.includes(expected));
+    const reply = count ? {
+      title: "Milo", subtitle: "", summary: "Milo", tone: "warm", ending: "Milo", dedication: "",
+      characters: preview.characters, coverScene: preview.coverScene,
+      pages: Array.from({ length: count }, () => ({ text: expected, scene: "Milo", dialogue: "" })),
+    } : preview;
+    return Response.json({ id: "fixture", model: body.model, status: "completed",
+      output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify(reply) }] }] });
+  });
+  for (const locale of locales) {
+    expected = languageTags[locale];
+    count = 0;
+    const input: ProjectInput = { ...project, locale, theme: "superhero" };
+    await writePreview(input, []);
+    for (const tier of ["basic", "premium"] as const) {
+      count = plans[tier].pages;
+      const story = await writeStory(input, preview, "superhero", count, tier === "premium" ? "Milo" : "");
+      assert.equal(story.result.pages.length, count);
+      assert.equal(story.result.pages[0].text, expected);
+      assert.equal(story.result.dedication, tier === "basic" ? "" : "Milo");
+    }
+  }
+});
 
 test("renders the PDF and correctly sized export JPEGs offline", async () => {
   const titles: Record<Locale, string> = {

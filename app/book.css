@@ -173,6 +173,7 @@ html:has(.book-dialog[open]) { overflow: hidden; }
 .book-dialog::backdrop { background: #22130eda; }
 .book-close { position: fixed; top: 12px; right: 16px; width: 44px; padding: 0; z-index: 2; }
 .book-sample { width: min(100%, 980px, max(650px, 124dvh)); margin: auto; }
+.book-sample .book-create { display: flex; width: fit-content; text-align: center; margin: 1.25rem auto .5rem; }
 @media (max-width: 640px) {
   .book-sample .book-spread { grid-template-columns: 1fr; }
   .book-sample .book-leaf { border-radius: 0; box-shadow: none; }

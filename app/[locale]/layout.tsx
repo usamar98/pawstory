@@ -10,6 +10,7 @@ import "../globals.css";
 import { brandName, isLocale, languageTags, locales, siteUrl } from "@/lib/core";
 import { phrase } from "@/lib/messages";
 import { SiteFooter, SiteHeader } from "@/components/site-chrome";
+import { metaSettings } from "@/lib/server/meta";
 import { Preferences } from "@/components/preferences";
 
 export const metadata: Metadata = {
@@ -44,7 +45,7 @@ export default async function LocaleLayout({ children, params }: {
         <SiteHeader locale={locale} />
         <div id="page-content" tabIndex={-1}>{children}</div>
         <SiteFooter locale={locale} />
-        <Preferences locale={locale} />
+        <Preferences locale={locale} marketingEnabled={Boolean(metaSettings())} />
       </body>
     </html>
   );

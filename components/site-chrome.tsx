@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { BookOpen, Film, PawPrint } from "lucide-react";
+import { Film, PawPrint } from "lucide-react";
 import { brandName, type Locale } from "@/lib/core";
 import { phrase } from "@/lib/messages";
 import { moviePath, videoCopy } from "@/lib/marketing/video-copy";
+import { ComicLink, PriceLink } from "./comic-link";
 import { LanguagePicker } from "./language-picker";
 
 function Wordmark({ locale }: { locale: Locale }) {
@@ -17,9 +18,7 @@ export function CreatorLinks({ locale }: { locale: Locale }) {
     <Link className="site-button site-video-cta" href={moviePath(locale)}>
       <Film size={17} aria-hidden="true" />{videoCopy[locale].cta}
     </Link>
-    <Link className="site-button" href={`/${locale}/create`}>
-      <BookOpen size={17} aria-hidden="true" />{phrase(locale, "makeComic")}
-    </Link>
+    <ComicLink locale={locale} label={phrase(locale, "makeComic")} />
   </div>;
 }
 
@@ -31,7 +30,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
       <nav className="site-nav">
         <Link href={`/${locale}#examples`}>{t("examples")}</Link>
         <Link href={`/${locale}#how-it-works`}>{t("how")}</Link>
-        <Link href={`/${locale}#pricing`}>{t("pricing")}</Link>
+        <PriceLink locale={locale} label={t("pricing")} />
       </nav>
       <LanguagePicker locale={locale} />
       <CreatorLinks locale={locale} />
@@ -45,6 +44,8 @@ export function SiteFooter({ locale }: { locale: Locale }) {
       <div className="site-footer-brand"><Wordmark locale={locale} /><p>{phrase(locale, "footer")}</p></div>
       <nav className="site-footer-links">
         <Link href={moviePath(locale)}>{phrase(locale, "video")}</Link>
+        {locale === "de" && process.env.MERCHANT_NAME?.trim() && process.env.MERCHANT_ADDRESS?.trim() &&
+          <Link href="/de/legal/contact#impressum">Impressum</Link>}
         <Link href={`/${locale}/recover`}>{phrase(locale, "recovery")}</Link>
         {(["privacy", "terms", "refunds", "cookies", "contact"] as const).map((policy) =>
           <Link key={policy} href={`/${locale}/legal/${policy}`}>{phrase(locale, policy)}</Link>)}

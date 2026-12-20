@@ -1,7 +1,20 @@
-import { brandName, locales, plans, styles, themes, type Locale, type Style, type Theme, type Tier } from "@/lib/core";
+import { brandName, locales, pageWidth, plans, styles, themes, type Locale, type Style, type Theme, type Tier } from "@/lib/core";
 import { adventures } from "@/lib/adventures";
 
 const words = {
+  freePreview: ["Preview my cover for free","Cover kostenlos ansehen","Voir ma couverture gratuite","Ver minha capa grátis","Ver mi portada gratis"],
+  digitalPrice: ["Digital comic from {price}","Digitaler Comic ab {price}","BD numérique dès {price}","Gibi digital a partir de {price}","Cómic digital desde {price}"],
+  digitalFormat: ["PDF + online flipbook · No printed book","Als PDF und zum Online-Durchblättern · Kein gedrucktes Buch","PDF et livre à feuilleter en ligne · Pas de version papier","PDF e livro para folhear online · Sem versão impressa","PDF y libro para hojear en línea · Sin versión impresa"],
+  deliverySteps: ["Preview the cover free. After you buy the comic, we’ll email you a private link when it’s ready. Read it online, download the PDF or choose to share the cover.","Sieh dir das Cover kostenlos an. Nach dem Kauf bekommst du einen privaten Link per E-Mail, sobald der Comic fertig ist. Lies ihn online, lade das PDF herunter oder teile das Cover, wenn du möchtest.","Découvrez gratuitement la couverture. Après l’achat, vous recevrez un lien privé par e-mail dès que la BD sera prête. Lisez-la en ligne, téléchargez le PDF et partagez la couverture si vous le souhaitez.","Veja a capa grátis. Após a compra, você recebe um link privado por e-mail assim que o gibi estiver pronto. Leia online, baixe o PDF ou compartilhe a capa se quiser.","Revisa la portada gratis. Después de la compra te enviaremos un enlace privado por correo cuando esté listo tu cómic. Léelo en línea, descarga el PDF o comparte la portada si quieres."],
+  sampleCTA: ["Make my pet a superhero","Mein Tier zum Comic-Helden machen","Faire de mon animal un super-héros","Transformar meu pet em super-herói","Convertir a mi mascota en superhéroe"],
+  illustrationExample: ["Sample illustration","Beispielillustration","Exemple d’illustration","Ilustração de exemplo","Ejemplo de ilustración"],
+  storyExcerpt: ["Your story preview","Deine Leseprobe","Aperçu de votre histoire","Prévia da sua história","Avance de tu historia"],
+  checkDetails: ["Check the name and habit before ordering","Prüfe vor dem Kauf den Namen und die Eigenheiten","Vérifiez le nom et les habitudes avant l’achat","Confira o nome e os hábitos antes da compra","Revisa el nombre y los hábitos antes de comprar"],
+  sellerInfo: ["Seller and support","Impressum und Kontakt","Vendeur et assistance","Vendedor e atendimento","Vendedor y atención al cliente"],
+  heicHelp: ["This browser can’t open this HEIC photo. Export it as a JPEG or choose a JPG, PNG or WebP from your gallery.","Dieser Browser kann das HEIC-Foto nicht öffnen. Exportiere es als JPEG oder wähle ein JPG, PNG oder WebP aus deiner Galerie.","Ce navigateur ne peut pas ouvrir cette photo HEIC. Exportez-la en JPEG ou choisissez un fichier JPG, PNG ou WebP dans votre galerie.","Este navegador não abre a foto HEIC. Exporte como JPEG ou escolha um JPG, PNG ou WebP na galeria.","Este navegador no puede abrir la foto HEIC. Expórtala como JPEG o elige un JPG, PNG o WebP de tu galería."],
+  photoLarge: ["Choose a smaller photo, up to 25 MB and 65 megapixels.","Wähle ein kleineres Foto mit maximal 25 MB und 65 Megapixeln.","Choisissez une photo plus petite de 25 Mo et 65 mégapixels maximum.","Escolha uma foto menor, de até 25 MB e 65 megapixels.","Elige una foto más pequeña, de hasta 25 MB y 65 megapíxeles."],
+  chooseStory: ["Choose your pet’s story to continue.","Wähle eine Geschichte für dein Tier aus.","Choisissez une histoire pour continuer.","Escolha uma história para continuar.","Elige una historia para continuar."],
+  loadingCoverError: ["The cover didn’t load. Reload to try again.","Das Cover konnte nicht geladen werden. Lade die Seite erneut.","La couverture ne s’affiche pas. Rechargez la page.","Não foi possível exibir a capa. Recarregue a página.","No se pudo mostrar la portada. Vuelve a cargar la página."],
   skip: ["Skip to content","Zum Inhalt springen","Aller au contenu","Pular para o conteúdo","Ir al contenido"],
   examples: ["Example stories","Beispielgeschichten","Albums à découvrir","Histórias de exemplo","Historias de ejemplo"],
   video: ["AI pet videos","KI-Tiervideos","Vidéos IA","Vídeos com IA","Videos con IA"],
@@ -20,7 +33,7 @@ const words = {
   footer: ["Little adventures for the pets we love.","Kleine Abenteuer für die Tiere, die wir lieben.","De grandes petites aventures pour nos compagnons.","Pequenas aventuras para os pets que a gente ama.","Pequeñas aventuras para las mascotas que queremos."],
   home: ["Back to home","Zur Startseite","Retour à l’accueil","Voltar ao início","Volver al inicio"],
   uploadTitle: ["Start with a photo","Alles beginnt mit einem Foto","Tout commence par une photo","Tudo começa com uma foto","Todo empieza con una foto"],
-  uploadSubtitle: ["Pick up to three clear photos. Face, ears and markings help us make your hero look familiar.","Wähle bis zu drei scharfe Fotos. Gesicht, Ohren und Fellzeichnung machen deinen Helden wiedererkennbar.","Choisissez jusqu’à trois photos nettes. Le visage, les oreilles et les marques du pelage aident à reconnaître votre héros.","Escolha até três fotos nítidas. Rosto, orelhas e marcas do pelo ajudam a deixar seu herói parecido com ele mesmo.","Elige hasta tres fotos claras. La cara, las orejas y las manchas del pelaje ayudan a reconocer a tu héroe."],
+  uploadSubtitle: ["One clear photo per pet is enough. Extra angles are optional. Show the face and markings.","Ein scharfes Foto pro Tier reicht. Weitere Fotos sind optional. Gesicht und Fellzeichnung sollten gut zu sehen sein.","Une photo nette par animal suffit. Les autres sont facultatives. Montrez bien la tête et les marques du pelage.","Uma foto nítida por pet é suficiente. Fotos extras são opcionais. Mostre o rosto e as marcas do pelo.","Una foto clara por mascota es suficiente. Las demás son opcionales. Procura que se vean la cara y las manchas."],
   detailsTitle: ["Meet the main character","Wer spielt die Hauptrolle?","Rencontrons le personnage principal","Quem é a estrela da história?","¿Quién protagoniza la aventura?"],
   detailsSubtitle: ["The little things you love about your pet make this story personal.","Die kleinen Dinge, die du an deinem Tier liebst, machen die Geschichte persönlich.","Les petits détails que vous aimez chez votre animal rendent son histoire unique.","Os detalhes que você mais ama no seu pet fazem a história ficar com a cara dele.","Los detalles que más quieres de tu mascota hacen de esta historia algo muy suyo."],
   themeTitle: ["Choose their adventure","Wähle das Abenteuer","Choisissez son aventure","Escolha a aventura","Elige su aventura"],
@@ -37,10 +50,10 @@ const words = {
   remove: ["Remove","Entfernen","Retirer","Remover","Quitar"],
   addPet: ["Add a second pet","Zweites Tier hinzufügen","Ajouter un deuxième animal","Adicionar outro pet","Agregar otra mascota"],
   secondPet: ["Second pet","Zweites Tier","Deuxième animal","Segundo pet","Segunda mascota"],
-  secondPetNote: ["Premium includes up to two pets.","Mit Premium kannst du bis zu zwei Tiere auswählen.","L’offre Premium accepte jusqu’à deux animaux.","O pacote Premium inclui até dois pets.","Premium admite hasta dos mascotas."],
+  secondPetNote: ["Two pets require Premium · {price}","Zwei Tiere erfordern Premium · {price}","Pour deux animaux, choisissez Premium · {price}","Dois pets precisam do Premium · {price}","Para dos mascotas necesitas Premium · {price}"],
   permissions: [`I have permission to use these photos and let ${brandName} process them for my comic.`,`Ich darf diese Fotos verwenden und erlaube ${brandName}, sie für meinen Comic zu verarbeiten.`,`J’ai l’autorisation d’utiliser ces photos et j’autorise ${brandName} à les traiter pour ma BD.`,`Tenho permissão para usar essas fotos e autorizo a ${brandName} a processá-las para criar meus quadrinhos.`,`Tengo permiso para usar estas fotos y autorizo a ${brandName} a procesarlas para crear mi cómic.`],
-  photoFormats: ["JPG, PNG or WebP · Up to 3 photos total","JPG, PNG oder WebP · Insgesamt bis zu 3 Fotos","JPG, PNG ou WebP · 3 photos maximum","JPG, PNG ou WebP · Até 3 fotos no total","JPG, PNG o WebP · Hasta 3 fotos en total"],
-  photoPrivate: ["Your original photos stay private.","Deine Originalfotos bleiben privat.","Vos photos originales restent privées.","Suas fotos originais ficam privadas.","Tus fotos originales se mantienen privadas."],
+  photoFormats: ["JPG, PNG or WebP · 25 MB · Up to 3 photos total","JPG, PNG oder WebP · 25 MB · Insgesamt bis zu 3 Fotos","JPG, PNG ou WebP · 25 Mo · 3 photos maximum","JPG, PNG ou WebP · 25 MB · Até 3 fotos no total","JPG, PNG o WebP · 25 MB · Hasta 3 fotos en total"],
+  photoPrivate: ["We use your photos to create the comic with our AI providers. Sharing the cover is optional. You can request photo deletion from your preview.","Unsere KI-Dienste verarbeiten deine Fotos für den Comic. Du entscheidest, ob du das Cover teilst. In der Vorschau kannst du die Löschung der Fotos beantragen.","Nos prestataires d’IA utilisent vos photos pour créer la BD. Le partage de la couverture est facultatif. Vous pouvez demander la suppression des photos depuis l’aperçu.","Nossos provedores de IA usam as fotos para criar o gibi. Compartilhar a capa é opcional. Você pode solicitar a exclusão das fotos na prévia.","Nuestros proveedores de IA usan tus fotos para crear el cómic. Tú decides si compartes la portada. Puedes solicitar que se eliminen tus fotos desde la vista previa."],
   example: ["Example","Beispiel","Exemple","Exemplo","Ejemplo"],
   openPreview: ["Open preview","Vorschau öffnen","Ouvrir l’aperçu","Abrir prévia","Abrir vista previa"],
   readSample: ["Read a sample","Leseprobe öffnen","Lire un extrait","Ler uma amostra","Leer una muestra"],
@@ -171,6 +184,7 @@ export function comicFeatures(locale: Locale, tier: Tier) {
     pets: maxPets === 1 ? phrase(locale, "singlePet") : phrase(locale, "petLimit").replace("{pets}", String(maxPets)),
     choices: phrase(locale, "comicChoices").replace("{themes}", String(themes.length)).replace("{styles}", String(styles.length)),
     reader: phrase(locale, "pdfIncluded"),
+    resolution: `JPG · ${pageWidth[quality]} × ${pageWidth[quality] * 4 / 3} px`,
     covers: phrase(locale, "coverFormats"),
     extras: quality === "premium" ? [phrase(locale, "highRes"), phrase(locale, "giftNote")] : [],
   };
@@ -199,7 +213,7 @@ export const styleName = (locale: Locale, style: Style) => styleWords[style][loc
 export const traitName = (locale: Locale, trait: string) => traitWords[trait]?.[locales.indexOf(locale)] ?? trait;
 
 export function errorText(locale: Locale, code: string) {
-  const known: PhraseKey[] = ["invalid","unavailable","photoInvalid","photoMissing","photoLimit","limited","conflict",
+  const known: PhraseKey[] = ["heicHelp","photoLarge","chooseStory","invalid","unavailable","photoInvalid","photoMissing","photoLimit","limited","conflict",
     "notFound","unauthorized","network","previewFailed","planPets","checkoutActive","adminRequired","adminBudget","adminUnavailable"];
   return phrase(locale, known.includes(code as PhraseKey) ? code as PhraseKey : "unavailable");
 }

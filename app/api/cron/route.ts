@@ -2,6 +2,7 @@ import { brandName } from "@/lib/brand";
 import { advanceJob, type GenerationJob, GenerationError, type JobAdvance } from "@/lib/generation/worker";
 import { hasDatabase, setting } from "@/lib/server/config";
 import { removePrivate, rpc, runtimeSettings } from "@/lib/server/db";
+import { deliverMarketingPurchases } from "@/lib/server/meta";
 import { runEmailQueue } from "@/lib/server/email";
 import { noStore, secretEquals } from "@/lib/server/security";
 
@@ -98,7 +99,7 @@ async function cleanPhotos() {
 }
 
 async function runMaintenance(started: number) {
-  const work: Promise<unknown>[] = [cleanPhotos()];
+  const work: Promise<unknown>[] = [cleanPhotos(), deliverMarketingPurchases().catch(() => console.warn("Marketing delivery unavailable"))];
   // Run across two nearby ticks so ordinary scheduler jitter does not skip all cleanup.
   if (Math.floor(started / 60_000) % 10 < 2) work.push(rpc("cleanup_database_ephemera", {}));
   const settled = await Promise.allSettled(work);

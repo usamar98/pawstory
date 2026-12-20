@@ -4,6 +4,7 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import { ALL_FORMATS, FilePathSource, Input } from "mediabunny";
 import { tsImport } from "tsx/esm/api";
+import { checkFunnel } from "./check-funnel.mjs";
 
 const origin = "https://pawstory.test";
 const root = process.cwd();
@@ -106,6 +107,7 @@ const browser = await chromium.launch({
   args: ["--disable-background-networking", "--disable-logging"],
 });
 try {
+  await checkFunnel(browser, dispatch, origin);
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 980 } });
   await desktop.route("**/*", dispatch);
   await desktop.addCookies([{ name: "pawstory_consent", value: "essential", url: origin }]);
@@ -190,7 +192,7 @@ try {
   await page.locator(".site-language select").selectOption("de");
   await page.waitForURL(`${origin}/de/personalisierter-hunde-comic`);
   await page.locator(".ps-landing-question a").waitFor();
-  assert.equal(await page.locator(".ps-landing-question a").getAttribute("href"), "/de#pricing");
+  assert.equal(await page.locator(".ps-landing-question a").getAttribute("href"), "#pricing");
   await page.locator(".site-language select").selectOption("en");
   await page.waitForURL(`${origin}/en/personalized-dog-comic`);
   await page.goto(`${origin}/de/legal/contact`);

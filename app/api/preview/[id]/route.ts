@@ -26,6 +26,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         && !controls.disabledTiers.includes(tier);
     }
     return noStore({
+      locale,
+      ...(item.status === "completed" && {
+        pets: item.project.input.pets.map(({ name, habits }: { name: string; habits?: string }) => ({ name, habits })),
+      }),
       status: item.status, title: item.title, intro: item.intro, style: item.project.input.style,
       theme: item.project.input.theme, petCount: item.project.input.pets.length, available,
       ...(admin && { adminTest: true, adminOrderId }),

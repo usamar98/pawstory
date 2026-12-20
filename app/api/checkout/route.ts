@@ -7,6 +7,7 @@ import { setting } from "@/lib/server/config";
 import { db, rpc } from "@/lib/server/db";
 import { checkoutSchema } from "@/lib/server/input";
 import { assertOrigin, errorResponse, noStore, rateLimit, readJson, RequestError, session } from "@/lib/server/security";
+import { saveMarketingCheckout } from "@/lib/server/meta";
 import { stripeClient } from "@/lib/server/stripe";
 
 const checkoutLanguages = { en: "en", de: "de", fr: "fr", "pt-br": "pt-BR", es: "es-419" } as const satisfies Record<Locale, string>;
@@ -37,8 +38,11 @@ export async function POST(request: Request) {
     const orderId = order.order_id;
     if (!orderId) throw new RequestError("unavailable", 503);
     const orderUrl = `/${locale}/orders/${orderId}`;
+    const saveConsent = (live: boolean) => saveMarketingCheckout(request, hash, orderId, locale, live)
+      .catch(() => console.warn("Marketing receipt unavailable"));
     if (order.stripe_session_id) {
       const existing = await stripe.checkout.sessions.retrieve(order.stripe_session_id);
+      if (existing.status === "open" && existing.url) await saveConsent(existing.livemode);
       return noStore({ url: existing.status === "open" && existing.url ? existing.url : orderUrl });
     }
 
@@ -56,7 +60,7 @@ export async function POST(request: Request) {
       }],
       client_reference_id: orderId, metadata, payment_intent_data: { metadata },
       customer_email: email, locale: checkoutLanguages[locale],
-      success_url: siteUrl + orderUrl, cancel_url: `${siteUrl}/${locale}/create?preview=${projectId}`,
+      success_url: siteUrl + orderUrl, cancel_url: `${siteUrl}/${locale}/create?preview=${projectId}&tier=${tier}`,
       billing_address_collection: "auto", automatic_tax: { enabled: setting("STRIPE_AUTOMATIC_TAX") === "true" },
     }, { idempotencyKey: `pawstory-checkout-${orderId}` });
     if (!checkout.url) throw new Error("Stripe hosted session has no URL");
@@ -65,6 +69,7 @@ export async function POST(request: Request) {
     if (error) throw error;
     const { data: saved, error: saveError } = await db().from("orders").select("stripe_session_id").eq("id", orderId).single();
     if (saveError || saved.stripe_session_id !== checkout.id) throw new Error("Stripe session could not be bound to order");
+    await saveConsent(checkout.livemode);
     return noStore({ url: checkout.url });
   } catch (error) { return errorResponse(error); }
 }

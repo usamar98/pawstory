@@ -6,6 +6,7 @@ import sharp from "sharp";
 import { tsImport } from "tsx/esm/api";
 
 const { brandName, previousOrigin, apexOrigin, siteUrl: host } = await tsImport("../lib/brand.ts", import.meta.url);
+const { comicIntent, comicPath } = await tsImport("../lib/marketing/landing-paths.ts", import.meta.url);
 const live = process.argv.includes("--live");
 const languages = ["en", "de-DE", "fr-FR", "pt-BR", "es-MX"];
 const locales = ["en", "de", "fr", "pt-br", "es"];
@@ -63,9 +64,20 @@ function one(items, key) {
 function checkCreatorLinks(html, path, locale) {
   const header = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0] ?? "";
   const links = tags(header, /<a [^>]*>/g);
+  const intent = comicIntent(locale, path);
+  if (intent) {
+    const entries = tags(html, /<a [^>]*>/g).map(a => a.href?.replaceAll("&amp;", "&"))
+      .filter(href => href?.startsWith(`/${locale}/create`));
+    assert.ok(entries.length >= 3, path + " header, cover and final links");
+    for (const entry of entries) {
+      const tier = new URL(entry, host).searchParams.get("tier");
+      assert.ok(tier === null || ["basic", "premium", "ultimate"].includes(tier));
+      assert.equal(entry, comicPath(locale, intent, tier), path + " story or package mismatched");
+    }
+  }
   for (const tool of ["pet-video-maker", "create"]) {
     const href = `/${locale}/${tool}`;
-    const link = one(links.filter(link => link.href === href), path + " header " + tool);
+    const link = one(links.filter(link => link.href?.split("?")[0] === href), path + " header " + tool);
     assert.match(link.class ?? "", /\bsite-button\b/, path + " header " + tool);
   }
 }

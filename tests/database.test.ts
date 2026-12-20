@@ -4,6 +4,8 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { themes } from "../lib/core";
+import { stripeClient } from "../lib/server/stripe";
+import { POST as stripeWebhook } from "../app/api/webhooks/stripe/route";
 
 const migration = "supabase/migrations/20261212085423_pawstory_storefront.sql";
 const metricsMigration = "supabase/migrations/20261212091306_pawstory_owner_metrics.sql";
@@ -350,6 +352,77 @@ test("admin tests need a private preview, reserve spend once and skip payment an
   assert.equal((await start(other)).result, "conflict");
   assert.equal(await value(db, "(select status from orders where project_id = $1)", [other]), "checkout_pending");
   await assert.rejects(db.query("update orders set consent_at = null where project_id = $1", [other]), /orders_checkout_or_admin_test/);
+});
+
+test("signed sandbox webhooks accept an attributed Premium order once and reject unverified returns", async t => {
+  const databaseClient = await database();
+  t.after(() => databaseClient.close());
+  const keys = {
+    NEXT_PUBLIC_SUPABASE_URL: "https://orders.invalid", SUPABASE_SERVICE_ROLE_KEY: "fixture",
+    STRIPE_SECRET_KEY: "sk_test_offline", STRIPE_WEBHOOK_SECRET: "whsec_offline",
+  };
+  for (const [key, val] of Object.entries(keys)) {
+    const previous = process.env[key];
+    process.env[key] = val;
+    t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
+  }
+  const project = randomUUID(), order = randomUUID();
+  await databaseClient.exec("set role service_role;");
+  await completePreview(databaseClient, project, "fr");
+  await databaseClient.query("update story_projects set attribution = $1 where id = $2",
+    [{ utm_source: "meta", utm_campaign: "test-premium", marketing_consent: true }, project]);
+  const result = await value<CheckoutResult>(databaseClient, "initialize_checkout($1,$2,$3,'premium',$4,3999,'eur',$5,now())", [
+    order, project, owner, "example@example.invalid",
+    [{ theme: "christmas", pages: 12, quality: "premium", estimated_cents: 150, dedication: "Pour toi" }],
+  ]);
+  assert.equal(result.result, "created");
+  const stripe = stripeClient();
+  t.mock.method(stripe.paymentIntents, "retrieve", async () => ({ latest_charge: null }));
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const req = new Request(input, init);
+    assert.equal(req.url, "https://orders.invalid/rest/v1/rpc/record_stripe_event");
+    const data = await req.json();
+    const args = ["event_id","event_type","outcome","order_id","session_id","payment_intent_id","currency","subtotal_cents","total_cents","tax_cents","refund_cents","email"];
+    return Response.json(await value<string>(databaseClient, "record_stripe_event($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
+      args.map(key => data["p_" + key])));
+  });
+  const payload = JSON.stringify({
+    id: "evt_test_premium", type: "checkout.session.completed", livemode: false,
+    data: { object: { id: "cs_test_fixture", mode: "payment", metadata: { order_id: order },
+      client_reference_id: order, currency: "eur", amount_subtotal: 3999, amount_total: 4199,
+      total_details: { amount_tax: 200 }, payment_intent: "pi_fixture", payment_status: "paid" } },
+  });
+  const signature = stripe.webhooks.generateTestHeaderString({ payload, secret: keys.STRIPE_WEBHOOK_SECRET });
+  const post = (header: string) => stripeWebhook(new Request("https://www.mypawstory.app/api/webhooks/stripe", {
+    method: "POST", headers: { "stripe-signature": header }, body: payload,
+  }));
+  assert.equal((await post("invalid")).status, 400);
+  assert.equal(await value(databaseClient, "(select count(*)::int from payments)"), 0);
+  assert.equal((await post(signature)).status, 200);
+  assert.equal((await post(signature)).status, 200);
+  assert.deepEqual((await databaseClient.query("select locale,attribution->>'utm_campaign' campaign,properties->>'amount' amount,properties->>'tier' tier from analytics_events where event_name = 'purchase_completed'")).rows,
+    [{ locale: "fr", campaign: "test-premium", amount: "4199", tier: "premium" }]);
+  assert.equal(await value(databaseClient, "(select count(*)::int from generation_jobs where kind='comic')"), 1);
+});
+
+test("abandoned and expired checkouts never record a purchase, and a new payment attributes once", async () => {
+  const db = await database();
+  try {
+    await db.exec("set role service_role;");
+    const project = randomUUID(), first = randomUUID(), retry = randomUUID();
+    await completePreview(db, project, "de");
+    await db.query("update story_projects set attribution = $1 where id = $2",
+      [{ utm_source: "meta", utm_campaign: "test", marketing_consent: true }, project]);
+    assert.equal((await initialize(db, first, project)).result, "created");
+    assert.equal((await initialize(db, randomUUID(), project)).order_id, first);
+    assert.equal(await event(db, first, "checkout.session.expired", "failed", "expired"), "failed");
+    assert.equal(await value(db, "(select count(*)::int from analytics_events where event_name = 'purchase_completed')"), 0);
+    assert.equal((await initialize(db, retry, project)).result, "created");
+    assert.equal(await event(db, retry, "checkout.session.completed", "paid", "ok"), "paid");
+    assert.equal(await event(db, retry, "checkout.session.completed", "paid", "ok"), "duplicate");
+    const result = await db.query("select order_id,locale,attribution->>'utm_campaign' campaign,properties->>'currency' currency,properties->>'amount' amount from analytics_events where event_name = 'purchase_completed'");
+    assert.deepEqual(result.rows, [{ order_id: retry, locale: "de", campaign: "test", currency: "eur", amount: "2099" }]);
+  } finally { await db.close(); }
 });
 
 test("verified paid fulfillment is atomic, resumable and handles photo cleanup and refunds", async () => {
