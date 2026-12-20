@@ -44,6 +44,23 @@ export function previewEnabled() {
     && ["FAL_KEY", "FAL_PREVIEW_MODEL", "OPENAI_API_KEY", "CRON_SECRET"].every((name) => Boolean(setting(name)));
 }
 
+// Wan 2.2 Turbo bills a fixed price per 720p clip. Keep the model, resolution and estimate in sync.
+export const videoCents = 10;
+export const videoDailyKey = "video:daily";
+
+export function videoEnabled() {
+  return (setting("ENABLE_VIDEOS") || setting("ENABLE_PREVIEWS")) === "true"
+    && hasProductionUrl() && privateServicesReady() && Boolean(setting("FAL_KEY"));
+}
+
+export function splitAiBudget(total: number) {
+  // Video and comic admissions use different atomic counters. Give each its own
+  // slice of the same ceiling so concurrent claims cannot spend it twice.
+  const cap = videoEnabled() ? Math.min(integerSetting("DAILY_VIDEO_CENTS", 100, 0, 100_000), total / 10) : 0;
+  const dailyVideos = Math.floor(cap / videoCents);
+  return { dailyAi: total - dailyVideos * videoCents, dailyVideos };
+}
+
 export function stripePriceId(locale: Locale, tier: Tier) {
   const { currency } = marketPricing[locale];
   return setting(`STRIPE_PRICE_${tier.toUpperCase()}_${currency.toUpperCase()}`);

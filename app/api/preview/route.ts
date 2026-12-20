@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { previewEnabled } from "@/lib/server/config";
 import { previewReservationCents } from "@/lib/server/costs";
 import { db, putPrivate, rpc, runtimeSettings } from "@/lib/server/db";
-import { attributionSchema, maxSubmitBytes, normalizePhoto, projectSchema } from "@/lib/server/input";
+import { attributionSchema, normalizePhoto, parseUpload, projectSchema } from "@/lib/server/input";
 import { assertOrigin, errorResponse, ipHash, isId, noStore, rateLimit, RequestError, session } from "@/lib/server/security";
 
 export const runtime = "nodejs";
@@ -12,31 +12,6 @@ function field(form: FormData, key: string) {
   const value = form.get(key);
   if (typeof value !== "string" || value.length > 5000) throw new RequestError("invalid", 400);
   try { return JSON.parse(value) as unknown; } catch { throw new RequestError("invalid", 400); }
-}
-
-async function parseUpload(request: Request) {
-  const type = request.headers.get("content-type") || "";
-  if (!type.startsWith("multipart/form-data")) throw new RequestError("invalid", 400);
-  if (Number(request.headers.get("content-length")) > maxSubmitBytes) throw new RequestError("photoInvalid", 413);
-  const stream = request.body?.getReader();
-  if (!stream) throw new RequestError("invalid", 400);
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await stream.read();
-    if (done) break;
-    size += value.length;
-    if (size > maxSubmitBytes) {
-      await stream.cancel();
-      throw new RequestError("photoInvalid", 413);
-    }
-    chunks.push(Buffer.from(value));
-  }
-  try {
-    return await new Response(Buffer.concat(chunks), { headers: { "Content-Type": type } }).formData();
-  } catch {
-    throw new RequestError("invalid", 400);
-  }
 }
 
 export async function POST(request: Request) {

@@ -39,6 +39,31 @@ const acceptedFormats = new Set(["jpeg", "png", "webp"]);
 export const maxPhotoBytes = 1_200_000;
 export const maxSubmitBytes = 3_700_000;
 
+export async function parseUpload(request: Request, limit = maxSubmitBytes) {
+  const type = request.headers.get("content-type") || "";
+  if (!type.startsWith("multipart/form-data")) throw new RequestError("invalid", 400);
+  if (Number(request.headers.get("content-length")) > limit) throw new RequestError("photoInvalid", 413);
+  const stream = request.body?.getReader();
+  if (!stream) throw new RequestError("invalid", 400);
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await stream.read();
+    if (done) break;
+    size += value.length;
+    if (size > limit) {
+      await stream.cancel();
+      throw new RequestError("photoInvalid", 413);
+    }
+    chunks.push(Buffer.from(value));
+  }
+  try {
+    return await new Response(Buffer.concat(chunks), { headers: { "Content-Type": type } }).formData();
+  } catch {
+    throw new RequestError("invalid", 400);
+  }
+}
+
 export async function normalizePhoto(file: File): Promise<Buffer> {
   if (!acceptedMimes.has(file.type) || file.size < 16 || file.size > maxPhotoBytes) {
     throw new RequestError("photoInvalid", 422);

@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { requireSetting, workerLimits } from "./config";
+import { requireSetting, splitAiBudget, workerLimits } from "./config";
 
 const bucket = "pawstory-private";
 let client: SupabaseClient | undefined;
@@ -45,7 +45,7 @@ export async function runtimeSettings() {
   return {
     paused: data.generation_paused === true,
     disabledTiers: (data.disabled_tiers as string[] | null) ?? [],
-    dailyAi: Math.min(limit.dailyAi, data.daily_ai_cents ?? limit.dailyAi),
+    ...splitAiBudget(Math.min(limit.dailyAi, data.daily_ai_cents ?? limit.dailyAi)),
     dailyPreview: Math.min(limit.dailyPreview, data.daily_preview_cents ?? limit.dailyPreview),
     sessionLimit: Math.min(limit.sessionLimit, data.preview_session_limit ?? limit.sessionLimit),
     ipLimit: Math.min(limit.ipLimit, data.preview_ip_limit ?? limit.ipLimit),
