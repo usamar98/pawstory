@@ -29,9 +29,19 @@ function checkNames(text, path) {
 }
 async function request(path, status = 200, options = {}) {
   assert.ok(path.startsWith("/") && !path.startsWith("//"));
-  const response = await fetch(host + path, { redirect: "manual", signal: AbortSignal.timeout(25000), ...options });
-  assert.equal(response.status, status, path + " returned " + response.status);
-  return response;
+  for (let attempt = 0; ; attempt++) {
+    let response;
+    try {
+      response = await fetch(host + path, { redirect: "manual", signal: AbortSignal.timeout(25000), ...options });
+    } catch (error) {
+      // A stale keep-alive connection can close mid-crawl. Retry only failed reads.
+      if (attempt >= 2 || !["ECONNRESET", "UND_ERR_SOCKET"].includes(error.cause?.code)) throw error;
+      await new Promise(resolve => setTimeout(resolve, (attempt + 1) * 500));
+      continue;
+    }
+    assert.equal(response.status, status, path + " returned " + response.status);
+    return response;
+  }
 }
 async function body(path) {
   const isFile = ["/sitemap.xml", "/robots.txt"].includes(path);
@@ -73,7 +83,7 @@ for (const row of paths) {
     checkNames(html, path);
     const xml = xmlPages.get(url);
     assert.ok(xml, path);
-    assert.ok(html.includes('<html lang="' + languages[i] + '"'), path);
+    assert.equal(one(tags(html, /<html [^>]*>/gi), path + " html").lang, languages[i], path);
     const links = tags(html, /<link [^>]*>/g);
     const metadata = tags(html, /<meta [^>]*>/g);
     const values = key => metadata.filter(t => t.property === key || t.name === key).map(t => t.content);
@@ -152,11 +162,12 @@ if (live) {
     assert.equal(new URL(root.headers.get("location"),host).href, host + "/" + target + "?utm_source=meta");
   }
   for (const path of ["/en/does-not-exist", "/en/legal/does-not-exist", "/de/personalized-cat-comic", "/zz"]) {
-    await request(path,404);
+    await (await request(path, 404)).text();
   }
   for (const path of ["/en/create?theme=superhero", "/en/create?style=watercolor", "/de/personalisierter-hunde-comic?utm_source=meta&fbclid=test"]) {
     const response = await request(path);
-    if (path.startsWith("/de")) assert.ok((await response.text()).includes('rel="canonical" href="' + host + path.split("?")[0] + '"'));
+    const html = await response.text();
+    if (path.startsWith("/de")) assert.ok(html.includes('rel="canonical" href="' + host + path.split("?")[0] + '"'));
   }
   for (const file of ["/art/publisher.png", "/art/milo-movie.webp", "/video/milo-30.mp4"]) {
     const response = await request(file, 200, { method: "HEAD" });
