@@ -117,6 +117,13 @@ try {
   await desktop.route("**/*", dispatch);
   await desktop.addCookies([{ name: "pawstory_consent", value: "essential", url: origin }]);
   const page = await desktop.newPage();
+  const basicOrder = crypto.randomUUID(), premiumOrder = crypto.randomUUID(), ultimateOrder = crypto.randomUUID();
+  const videoOrders = new Map([[basicOrder, "basic"], [premiumOrder, "premium"], [ultimateOrder, "ultimate"]]);
+  await page.route("**/api/orders/*/video", route => {
+    const id = new URL(route.request().url()).pathname.split("/")[3];
+    const tier = videoOrders.get(id);
+    return route.fulfill(tier ? { json: { tier, started: false } } : { status: 403, json: { error: "orderRequired" } });
+  });
   const browserErrors = [];
   page.on("pageerror", (error) => browserErrors.push(error.message));
   for (const [locale, lang] of Object.entries(languages)) {
@@ -156,10 +163,10 @@ try {
       assert.match(await plan.locator("ul").innerText(), /PDF/);
       assert.equal(await plan.locator(".book-jacket").count(), 1);
     }
-    const videoPlan = prices.locator(".ps-plan-video");
-    assert.match(await videoPlan.innerText(), /720p/);
-    assert.ok(["#video", `/${locale}/pet-video-maker`].includes(await videoPlan.locator(".ps-button").getAttribute("href")));
-    assert.equal(await videoPlan.locator('a[href*="create"]').count(), 0);
+    assert.equal(await prices.locator(".ps-plan-video").count(), 0);
+    assert.equal(await prices.locator(".ps-included-video").count(), await prices.locator(".ps-plan").count());
+    assert.match(await prices.locator(".ps-plan-basic .ps-included-video").innerText(), /720p[\s\S]*5.*30.*1/);
+    assert.match(await prices.locator(".ps-plan-premium .ps-included-video").innerText(), /720p[\s\S]*5.*30.*1.*2.*3/);
     assert.equal(await page.locator(`.ps-hero a[href="/${locale}/pet-video-maker"]`).count(), 1);
     assert.equal(await page.locator(".site-header .site-video-cta").innerText(),
       await page.locator(`.ps-hero a[href="/${locale}/pet-video-maker"]`).innerText());
@@ -184,14 +191,30 @@ try {
     assert.equal(webApp.video.duration, "PT30S");
     assert.ok(webApp.video.contentUrl.endsWith("/video/milo-30.mp4"));
     assert.ok(webApp.video.thumbnailUrl.endsWith("/art/milo-movie.webp"));
+    assert.equal(webApp.isAccessibleForFree, false);
+    assert.equal(webApp.offers.length, comicLinks.length);
+    assert.ok(webApp.offers.every(offer => Number(offer.price) > 0));
+    assert.equal(await page.locator('input[type="file"]').count(), 0);
+    assert.deepEqual(await page.locator(".movie-bundles li a").evaluateAll(links => links.map(link => link.href)), comicLinks);
+    assert.equal(await page.locator(`.movie-bundles a[href="/${locale}/recover"]`).count(), 1);
+    await checkFit(page);
+    const selectedOrder = locale === "fr" ? ultimateOrder : ["en", "es"].includes(locale) ? basicOrder : premiumOrder;
+    await page.evaluate(id => sessionStorage.setItem("pawstory_video_order", id), selectedOrder);
+    await page.reload();
+    await page.locator(".movie-options select").first().waitFor();
+    assert.equal(await page.locator(".movie-bundles").count(), 0);
+    assert.equal(await page.locator(".movie-entitlement a").getAttribute("href"), `/${locale}/orders/${selectedOrder}`);
     assert.match(await page.locator("main").innerText(), /720p/);
     assert.equal(await page.locator('input[type="file"][multiple]').count(), 0);
     assert.equal(await page.getByRole("radio").count(), 12);
     assert.equal(await page.getByRole("radio").last().getAttribute("value"), "custom");
-    assert.deepEqual(await page.locator(".movie-options select").last().locator("option").evaluateAll(options => options.map(option => option.value)), ["5", "30", "60", "120", "180"]);
+    const lengths = ["5", "10", "15", "20", "25", "30", "60"];
+    if (selectedOrder !== basicOrder) lengths.push("120", "180");
+    assert.deepEqual(await page.locator(".movie-options select").last().locator("option").evaluateAll(options => options.map(option => option.value)), lengths);
     assert.deepEqual(await page.locator(".movie-music option").evaluateAll(options => options.map(option => option.value)),
       ["playful", "gentle", "disco", "lofi", "adventure", "lullaby", "silent", "upload"]);
     await checkFit(page);
+    await page.evaluate(() => sessionStorage.removeItem("pawstory_video_order"));
   }
   await page.goto(`${origin}/en/personalized-dog-comic`);
   await page.locator(".site-language select").selectOption("de");
@@ -389,6 +412,9 @@ try {
   await page.getByRole("button", { name: "Mute music" }).waitFor();
   assert.equal(await example.evaluate(v => v.muted), false);
   await page.getByRole("button", { name: "Mute music" }).click();
+  await page.evaluate(id => sessionStorage.setItem("pawstory_video_order", id), premiumOrder);
+  await page.reload();
+  await page.locator(".movie-options select").first().waitFor();
   const pic = path.join(root, "public/art/milo-run.webp");
   await page.locator('input[type="file"]').setInputFiles(pic);
   await page.getByRole("img", { name: "Starting photo" }).waitFor();
@@ -407,6 +433,7 @@ try {
     const request = route.request();
     if (request.method() === "GET") return route.fulfill({ body: await readFile(sampleClip), contentType: "video/mp4" });
     customPosts++;
+    assert.equal(request.headers()["x-pawstory-order"], premiumOrder);
     const data = await new Response(request.postDataBuffer(), { headers: { "content-type": request.headers()["content-type"] } }).formData();
     assert.equal(data.get("motion"), "custom");
     assert.equal(data.get("customMotion"), movement);
@@ -456,8 +483,15 @@ try {
     await checkMovie(await downloadMovie(page), 720, 1280, 5, track !== "silent");
   }
   assert.equal(customPosts, 1);
-  await page.getByRole("button", { name: "Start over" }).click();
+  await page.evaluate(id => sessionStorage.setItem("pawstory_video_order", id), basicOrder);
+  await page.reload();
   await page.getByRole("button", { name: /Choose one pet photo/ }).waitFor();
+  assert.equal(await page.getByRole("link", { name: /Download video/ }).count(), 0);
+  await page.evaluate(id => sessionStorage.setItem("pawstory_video_order", id), premiumOrder);
+  await page.reload();
+  page.once("dialog", dialog => dialog.accept());
+  await page.getByRole("button", { name: "Delete saved video" }).click();
+  await page.getByText(/saved scenes were deleted/).waitFor();
 
   // Exercise the real component against a recorded clip. No network or paid request.
   let posts = 0;
@@ -466,10 +500,12 @@ try {
   let movieId;
   let scene = 0;
   let hitLimit = false;
+  await phone.route("**/api/orders/*/video", route => route.fulfill({ json: { tier: "basic", started: posts > 0 } }));
   await phone.route("**/api/video", async (route) => {
     const req = route.request();
     if (req.method() === "POST") {
       posts++;
+      assert.equal(req.headers()["x-pawstory-order"], basicOrder);
       const body = await new Response(req.postDataBuffer(), { headers: { "content-type": req.headers()["content-type"] } }).formData();
       assert.equal(body.getAll("photo").length, 1);
       assert.equal(body.get("photo").type, "image/jpeg");
@@ -495,7 +531,7 @@ try {
       headers: scene < 6 ? { "x-pawstory-next": "proof-" + scene } : {},
     });
   });
-  await phone.goto(`${origin}/en/pet-video-maker`);
+  await phone.goto(`${origin}/en/pet-video-maker#order=${basicOrder}`);
   const picker = phone.locator('input[type="file"]');
   await picker.setInputFiles({ name: "broken.jpg", mimeType: "image/jpeg", buffer: Buffer.from("broken") });
   await phone.getByRole("alert").getByText(/Choose one clear/).waitFor();
@@ -539,10 +575,12 @@ try {
   assert.equal(scene, 6);
   assert.equal(posts, 7);
   assert.equal(reads, 8);
-  await phone.getByRole("button", { name: "Start over" }).click();
-  await phone.getByRole("button", { name: /Choose one pet photo/ }).waitFor();
+  phone.once("dialog", dialog => dialog.accept());
+  await phone.getByRole("button", { name: "Delete saved video" }).click();
+  await phone.getByText(/saved scenes were deleted/).waitFor();
   await phone.reload();
-  await phone.getByRole("button", { name: /Choose one pet photo/ }).waitFor();
+  await phone.getByText(/order’s video has already been started/).waitFor();
+  assert.equal(await phone.locator('input[type="file"]').count(), 0);
   assert.equal(reads, 8);
   assert.deepEqual(browserErrors, []);
   console.log("Passed offline storefront, books, locales, SEO, wizard, admin, checkout, AI video submission, resume, playback and download.");

@@ -110,6 +110,7 @@ export default async function LandingPage({ params }: PageProps) {
               const offer = <>
                 <strong>{copy.planNames[index]} · {formatPrice(locale, tier)}{available[tier] && <ArrowUpRight size={16} aria-hidden="true" />}</strong>
                 <span>{features.pages} · {features.pets}</span>
+                <span className="ps-offer-video">{features.video} · {features.lengths}</span>
                 <span>{features.reader}</span>
                 <span>{features.resolution}</span>
                 {features.extras.map(feature => <span key={feature}>{feature}</span>)}
@@ -118,7 +119,7 @@ export default async function LandingPage({ params }: PageProps) {
                 ? <Link href={comicPath(locale, intent, tier)}>{offer}</Link>
                 : <div>{offer}<span>{phrase(locale, "offerUnavailable")}</span></div>}</li>;
             })}</ul>
-            <p>{copy.tax}</p>
+            <p>{copy.tax} {phrase(locale, "videoWait")}</p>
             <nav className="ps-offer-help">
               {(["contact", "privacy", "refunds"] as const).map(key =>
                 <Link key={key} href={`/${locale}/legal/${key}`}>{phrase(locale, key)}</Link>)}

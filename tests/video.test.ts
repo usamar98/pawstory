@@ -3,7 +3,9 @@ import { randomUUID } from "node:crypto";
 import { test, type TestContext } from "node:test";
 import headers from "next/headers";
 import sharp from "sharp";
-import { motionLimit, videoMotions } from "../lib/video";
+import { includedDurations, motionLimit, videoMotions } from "../lib/video";
+import { tokenHash } from "../lib/server/security";
+import { GET as access } from "../app/api/orders/[id]/video/route";
 
 const origin = "https://pawstory-eosin.vercel.app";
 
@@ -21,6 +23,9 @@ async function setup(t: TestContext) {
   }
   const route = await import("../app/api/video/route");
   const sessions = new Map<string, string>();
+  const browser = "b".repeat(43);
+  const recoveredToken = "r".repeat(43);
+  sessions.set("pawstory_session", browser);
   t.mock.method(headers, "cookies", async () => ({
     set: (name: string, token: string) => sessions.set(name, token),
     get: (name: string) => ({ value: sessions.get(name) }),
@@ -28,28 +33,72 @@ async function setup(t: TestContext) {
   const image = await sharp({ create: { width: 400, height: 540, channels: 3, background: "#cd7642" } })
     .withMetadata().png().toBuffer();
   const id = randomUUID();
+  const orderId: string = randomUUID();
+  const another = randomUUID();
   const photo = new File([new Uint8Array(image)], "test.png", { type: "image/png" });
-  function post(overrides: Record<string, string | File> = {}, from = origin, next?: string) {
+  function post(overrides: Record<string, string | File> = {}, from = origin, next?: string, order = orderId) {
     const body = new FormData();
     for (const [key, value] of Object.entries({ id, photo, permission: "yes", motion: "run", ratio: "9:16", ...overrides })) {
       body.set(key, value);
     }
     return route.POST(new Request(origin + "/api/video", { method: "POST", headers: {
-      origin: from, ...(next && { "x-pawstory-next": next }),
+      origin: from, ...(order && { "x-pawstory-order": order }), ...(next && { "x-pawstory-next": next }),
     }, body }));
   }
   function poll(ticket: string) {
     return route.GET(new Request(origin + "/api/video", { headers: { "x-pawstory-video": ticket } }));
   }
   const calls = {
+    tier: "premium", paidAt: "2026-12-01" as string | null, orderStatus: "completed", admin: false, deleted: false,
     submissions: [] as Request[], polls: 0, downloads: [] as Request[], counters: new Map<string, number>(),
     status: "IN_QUEUE", result: "https://v3b.fal.media/files/b/test/movie.mp4",
     paused: false, lost: false, limit: 15_000, failed: false,
   };
   const job = randomUUID();
+  const receipts = new Map<string, { id: number; event_name: string; created_at: string }>();
+  let serial = 1;
   const url = "https://queue.fal.run/fal-ai/wan/requests/" + job;
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
+    const endpoint = new URL(request.url);
+    const equals = (name: string) => endpoint.searchParams.get(name)?.slice(3);
+    if (endpoint.pathname === "/rest/v1/order_access_tokens") {
+      const valid = equals("order_id") === orderId && equals("token_hash") === tokenHash(recoveredToken)
+        && endpoint.searchParams.get("expires_at")?.startsWith("gt.");
+      return Response.json(valid ? [{ order_id: orderId }] : []);
+    }
+    if (endpoint.pathname === "/rest/v1/orders") {
+      const selected = equals("id")!;
+      return Response.json([orderId, another].includes(selected) ? [{
+        id: selected, locale: "en", tier: calls.tier, status: calls.orderStatus, paid_at: calls.paidAt, project_id: id,
+        is_admin_test: calls.admin, email: "test@example.invalid",
+      }] : []);
+    }
+    if (endpoint.pathname === "/rest/v1/story_projects")
+      return Response.json([{ session_hash: tokenHash(browser), deleted_at: calls.deleted ? "2026-12-02" : null }]);
+    if (endpoint.pathname === "/rest/v1/analytics_events") {
+      if (request.method === "POST") {
+        const row = await request.json();
+        if (receipts.has(row.dedupe_key)) return Response.json({ code: "23505" }, { status: 409 });
+        const receipt = { ...row, id: serial++, created_at: new Date().toISOString() };
+        receipts.set(row.dedupe_key, receipt);
+        return Response.json(receipt, { status: 201 });
+      }
+      const match = [...receipts.entries()].find(([key, row]) =>
+        (!equals("dedupe_key") || key === equals("dedupe_key")) && (!equals("id") || row.id === Number(equals("id"))));
+      if (request.method === "GET") return Response.json(match ? [match[1]] : []);
+      if (request.method === "PATCH" && match) {
+        match[1].event_name = (await request.json()).event_name;
+        return Response.json([match[1]]);
+      }
+      const cutoff = endpoint.searchParams.get("created_at")?.slice(3);
+      if (request.method === "DELETE" && match && match[1].event_name === equals("event_name")
+        && (!cutoff || match[1].created_at < cutoff)) {
+        receipts.delete(match[0]);
+        return Response.json([match[1]]);
+      }
+      return Response.json([]);
+    }
     if (request.url.startsWith("https://db.invalid/rest/v1/app_settings?")) {
       return Response.json({ generation_paused: calls.paused, daily_ai_cents: calls.limit });
     }
@@ -74,8 +123,99 @@ async function setup(t: TestContext) {
     calls.downloads.push(request);
     return new Response("....ftypisom", { headers: { "Content-Type": "video/mp4" } });
   });
-  return { post, poll, sessions, calls, photo };
+  const check = (id = orderId) => access(new Request(origin), { params: Promise.resolve({ id }) });
+  return { post, poll, sessions, calls, photo, check, orderId, another, receipts, recoveredToken };
 }
+
+test("only the owner of a paid, active comic order can use its included video", async t => {
+  const { post, check, orderId, calls, sessions, receipts } = await setup(t);
+  assert.equal((await post({}, origin, undefined, "")).status, 403);
+  assert.equal((await check(randomUUID())).status, 403);
+  const owner = sessions.get("pawstory_session")!;
+  sessions.delete("pawstory_session");
+  assert.equal((await check()).status, 403);
+  assert.equal((await post()).status, 403);
+  sessions.set("pawstory_session", owner);
+  for (const status of ["pending", "expired", "refunded", "cancelled"]) {
+    calls.orderStatus = status;
+    assert.equal((await post()).status, 403);
+  }
+  calls.orderStatus = "paid";
+  calls.paidAt = null;
+  assert.equal((await post()).status, 403);
+  calls.paidAt = "2026-12-01";
+  calls.admin = true;
+  assert.equal((await post()).status, 403);
+  calls.admin = false;
+  calls.deleted = true;
+  assert.equal((await check()).status, 403);
+  calls.deleted = false;
+  calls.tier = "basic";
+  const short = ["5", "10", "15", "20", "25", "30", "60"];
+  assert.deepEqual(includedDurations("basic"), short);
+  for (const tier of ["premium", "ultimate"] as const)
+    assert.deepEqual(includedDurations(tier), [...short, "120", "180"]);
+  for (const duration of ["120", "180"]) assert.equal((await post({ duration })).status, 403);
+  assert.equal(receipts.size, 0);
+  assert.equal(calls.submissions.length, 0);
+  assert.deepEqual(await (await check(orderId)).json(), { tier: "basic", started: false });
+  assert.equal((await post({ duration: "60" })).status, 202);
+});
+
+test("private order recovery works in a new session only for the purchased order", async t => {
+  const { sessions, orderId, another, recoveredToken, check, post, calls } = await setup(t);
+  sessions.delete("pawstory_session");
+  sessions.set("pawstory_order_" + orderId, recoveredToken);
+  sessions.set("pawstory_order_" + another, recoveredToken);
+  assert.equal((await check(another)).status, 403);
+  assert.equal((await check()).status, 200);
+  assert.equal((await post({ duration: "120" })).status, 202);
+  assert.ok(sessions.get("pawstory_session"));
+  assert.equal(calls.submissions.length, 1);
+});
+
+test("a failed first render releases the claim and a stale ticket cannot fulfill a replacement", async t => {
+  const { post, poll, check, calls, receipts } = await setup(t);
+  const first = await (await post()).json();
+  calls.failed = true;
+  calls.status = "COMPLETED";
+  assert.equal((await poll(first.ticket)).status, 422);
+  assert.equal(receipts.size, 0);
+  assert.equal((await (await check()).json()).started, false);
+  const second = await (await post({ id: randomUUID() })).json();
+  calls.failed = false;
+  assert.equal((await poll(first.ticket)).status, 410);
+  assert.equal((await poll(second.ticket)).status, 200);
+  assert.equal(receipts.size, 1);
+});
+
+test("one order can start only one movie across concurrent tabs, casing and day changes", async t => {
+  const { post, poll, check, orderId, another, calls, receipts } = await setup(t);
+  const ids = [randomUUID(), randomUUID()];
+  const results = await Promise.all(ids.map((id, i) =>
+    post({ id, duration: "15" }, origin, undefined, i ? orderId.toUpperCase() : orderId)));
+  assert.deepEqual(results.map(r => r.status).sort(), [202, 409]);
+  assert.equal(calls.submissions.length, 1);
+  assert.deepEqual(await (await check()).json(), { tier: "premium", started: true });
+  const winner = results.findIndex(r => r.status === 202);
+  const { ticket } = await results[winner].json();
+  calls.orderStatus = "refunded";
+  assert.equal((await poll(ticket)).status, 403);
+  assert.equal(calls.polls, 0);
+  calls.orderStatus = "completed";
+  calls.status = "COMPLETED";
+  const next = (await poll(ticket)).headers.get("x-pawstory-next")!;
+  assert.ok(next);
+  assert.equal((await poll(ticket)).status, 200);
+  const continuation = { id: ids[winner], duration: "15", index: "1" };
+  assert.equal((await post(continuation, origin, next, another)).status, 410);
+  assert.equal((await post(continuation, origin, next)).status, 202);
+  for (const receipt of receipts.values()) receipt.created_at = "2025-01-01T00:00:00Z";
+  calls.counters.clear();
+  assert.equal((await post({ id: randomUUID() })).status, 409);
+  assert.equal((await post({ duration: "10" }, origin, undefined, another)).status, 202);
+  assert.equal(calls.submissions.length, 3);
+});
 
 test("a long movie requires each completed scene and spends one fal allowance per five seconds", async (t) => {
   const { post, poll, calls, photo, sessions } = await setup(t);
@@ -92,7 +232,7 @@ test("a long movie requires each completed scene and spends one fal allowance pe
       assert.equal((await post({ ...fields, motion: "tilt" }, origin, next)).status, 410);
       const owner = sessions.get("pawstory_session")!;
       sessions.set("pawstory_session", "x".repeat(43));
-      assert.equal((await post(fields, origin, next)).status, 410);
+      assert.equal((await post(fields, origin, next)).status, 403);
       sessions.set("pawstory_session", owner);
     }
     const r = await post(fields, origin, next);
@@ -102,7 +242,7 @@ test("a long movie requires each completed scene and spends one fal allowance pe
     }
     assert.equal(r.status, 202);
     const { ticket } = await r.json();
-    assert.equal((await post(fields, origin, next)).status, 429);
+    assert.equal((await post(fields, origin, next)).status, 409);
     const input = await calls.submissions[index].json();
     prompts.add(input.prompt);
     assert.equal(!!input.end_image_url, index === 5);
@@ -185,7 +325,7 @@ test("one photo becomes a single safety-checked Wan request and the owner can po
   assert.equal(started.status, 202);
   const { ticket } = await started.json();
   assert.doesNotMatch(ticket, /http|test-fal-key/);
-  assert.equal((await post()).status, 429);
+  assert.equal((await post()).status, 409);
   assert.equal(calls.submissions.length, 1);
   const request = calls.submissions[0];
   assert.equal(request.url, "https://queue.fal.run/fal-ai/wan/v2.2-a14b/image-to-video/turbo");
@@ -225,7 +365,7 @@ test("one photo becomes a single safety-checked Wan request and the owner can po
 });
 
 test("invalid requests, paused generation and exhausted video allocations never reach fal", async (t) => {
-  const { post, calls } = await setup(t);
+  const { post, calls, receipts } = await setup(t);
   assert.equal((await post({}, "https://elsewhere.invalid")).status, 403);
   assert.equal((await post({ permission: "no" })).status, 422);
   assert.equal((await post({ photo: new File(["invalid"], "pet.jpg") })).status, 422);
@@ -243,13 +383,14 @@ test("invalid requests, paused generation and exhausted video allocations never 
   process.env.ENABLE_VIDEOS = "false";
   assert.equal((await post()).status, 503);
   assert.equal(calls.submissions.length, 0);
+  assert.equal(receipts.size, 0);
 });
 
 test("uncertain submission never retries and expired video handles cannot be replayed", async (t) => {
   const { post, calls } = await setup(t);
   calls.lost = true;
   assert.deepEqual(await (await post()).json(), { error: "unconfirmed" });
-  assert.equal((await post()).status, 429);
+  assert.equal((await post()).status, 409);
   assert.equal(calls.submissions.length, 1);
   const { videoTicket, videoForTicket } = await import("../lib/server/video");
   const now = Date.now();

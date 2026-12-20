@@ -2,6 +2,26 @@ import { brandName, locales, pageWidth, plans, styles, themes, type Locale, type
 import { adventures } from "@/lib/adventures";
 
 const words = {
+  includedVideo: ["1 AI video with music · 720p", "1 KI-Video mit Musik · 720p", "1 vidéo IA avec musique · 720p", "1 vídeo com IA e música · 720p", "1 video con IA y música · 720p"],
+  basicVideoLengths: ["5–30 sec or 1 min", "5–30 Sek. oder 1 Min.", "5 à 30 s ou 1 min", "5 a 30 s ou 1 min", "5–30 s o 1 min"],
+  fullVideoLengths: ["5–30 sec, 1, 2 or 3 min", "5–30 Sek., 1, 2 oder 3 Min.", "5 à 30 s, 1, 2 ou 3 min", "5 a 30 s, 1, 2 ou 3 min", "5–30 s, 1, 2 o 3 min"],
+  videoBundle: ["Choose your comic & video", "Wähle dein Comic- und Videopaket", "Choisissez votre BD et votre vidéo", "Escolha seu gibi e vídeo", "Elige tu cómic y video"],
+  videoUnlock: [
+    "Preview your comic cover for free. After payment, open your private order page to make one video with your own music or a built-in track.",
+    "Die Covervorschau ist kostenlos. Nach der Zahlung kannst du auf deiner privaten Bestellseite ein Video mit eigener Musik oder einem unserer Titel erstellen.",
+    "Découvrez la couverture gratuitement. Après le paiement, ouvrez votre commande pour créer une vidéo avec votre musique ou un de nos morceaux.",
+    "Veja a capa do gibi grátis. Depois do pagamento, abra seu pedido para criar um vídeo com sua música ou uma de nossas faixas.",
+    "Mira la portada gratis. Después del pago, abre tu pedido para crear un video con tu música o una de nuestras pistas.",
+  ],
+  videoFromOrder: ["Open my video maker", "Mein Videostudio öffnen", "Créer ma vidéo", "Abrir meu editor de vídeo", "Abrir mi editor de video"],
+  videoRecover: ["Already paid? Find my order", "Schon bezahlt? Bestellung finden", "Déjà payé ? Retrouver ma commande", "Já pagou? Encontrar meu pedido", "¿Ya pagaste? Buscar mi pedido"],
+  videoWait: [
+    "Daily limits apply. Longer videos can take several days. Resume in the same browser after midnight UTC.",
+    "Es gelten Tageslimits. Längere Videos können mehrere Tage dauern. Ab Mitternacht UTC kannst du im selben Browser fortfahren.",
+    "Des quotas quotidiens s’appliquent. Une vidéo longue peut prendre plusieurs jours. Reprenez après minuit UTC dans le même navigateur.",
+    "Há limites diários. Vídeos longos podem levar vários dias. Continue no mesmo navegador após a meia-noite UTC.",
+    "Hay límites diarios. Los videos largos pueden tardar varios días. Continúa en el mismo navegador después de la medianoche UTC.",
+  ],
   freePreview: ["Preview my cover for free","Cover kostenlos ansehen","Voir ma couverture gratuite","Ver minha capa grátis","Ver mi portada gratis"],
   digitalPrice: ["Digital comic from {price}","Digitaler Comic ab {price}","BD numérique dès {price}","Gibi digital a partir de {price}","Cómic digital desde {price}"],
   digitalFormat: ["PDF + online flipbook · No printed book","Als PDF und zum Online-Durchblättern · Kein gedrucktes Buch","PDF et livre à feuilleter en ligne · Pas de version papier","PDF e livro para folhear online · Sem versão impressa","PDF y libro para hojear en línea · Sin versión impresa"],
@@ -179,6 +199,8 @@ export function phrase(locale: Locale, key: PhraseKey) { return words[key][local
 export function comicFeatures(locale: Locale, tier: Tier) {
   const { stories, pages, maxPets, quality } = plans[tier];
   return {
+    video: phrase(locale, "includedVideo"),
+    lengths: phrase(locale, tier === "basic" ? "basicVideoLengths" : "fullVideoLengths"),
     pages: stories === 1 ? `${pages} ${phrase(locale, "pages")}`
       : phrase(locale, "bundlePages").replace("{stories}", String(stories)).replace("{pages}", String(pages)),
     pets: maxPets === 1 ? phrase(locale, "singlePet") : phrase(locale, "petLimit").replace("{pets}", String(maxPets)),

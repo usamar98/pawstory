@@ -312,13 +312,13 @@ export function Wizard({ locale, enabled, seller }: { locale: Locale; enabled: b
             </span>
             {!adminTest && <span className="studio-price">{formatPrice(locale, option)} <small>{t("payOnce")}</small></span>}
             <span className="studio-plan-spec">{features.pages} · {features.pets}</span>
-            {selectable ? !adminTest && [features.reader, features.resolution, features.covers, ...features.extras].map(feature => (
+            {selectable ? !adminTest && [`${features.video} · ${features.lengths}`, features.reader, features.resolution, features.covers, ...features.extras].map(feature => (
               <span className="studio-plan-feature" key={feature}><Check size={15} aria-hidden="true" />{feature}</span>
             )) : <span className="studio-option-note">{t(preview.available[option] ? "planPets" : "offerUnavailable")}</span>}
           </label>;
         })}
       </fieldset>
-      {canSelect(selectedTier) && !adminTest && <p className="studio-note">{t("deliverySteps")}</p>}
+      {canSelect(selectedTier) && !adminTest && <p className="studio-note">{t("deliverySteps")} {t("videoWait")}</p>}
       {canSelect(selectedTier) ? <section className="studio-card">
         <div className="studio-fields">
           {adminTest ? <p className="studio-note">{t("adminTestNote")}</p> :

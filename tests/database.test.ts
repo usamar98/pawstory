@@ -425,6 +425,33 @@ test("abandoned and expired checkouts never record a purchase, and a new payment
   } finally { await db.close(); }
 });
 
+test("only the service role can reserve, release and fulfill a unique video scene per order", async t => {
+  const db = await database();
+  t.after(() => db.close());
+  await db.exec("set role service_role");
+  const project = randomUUID(), order = randomUUID();
+  await completePreview(db, project, "de");
+  assert.equal((await initialize(db, order, project)).result, "created");
+  assert.equal(await event(db, order, "checkout.session.completed", "paid", "ok"), "paid");
+  const key = `video_scene:${order}:0`;
+  const reserve = () => db.query<{ id: number }>(
+    "insert into public.analytics_events (event_name, dedupe_key, order_id) values ('video_pending', $1, $2) returning id", [key, order]);
+  const release = () => db.query("delete from public.analytics_events where dedupe_key = $1 and event_name = 'video_pending'", [key]);
+  const first = (await reserve()).rows[0].id;
+  await assert.rejects(reserve(), /duplicate key/);
+  assert.equal((await release()).affectedRows, 1);
+  const second = (await reserve()).rows[0].id;
+  assert.notEqual(first, second);
+  assert.equal((await db.query("update public.analytics_events set event_name = 'video_delivered' where id = $1", [second])).affectedRows, 1);
+  assert.equal((await release()).affectedRows, 0);
+  await assert.rejects(reserve(), /duplicate key/);
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec(`reset role; set role ${role}`);
+    await assert.rejects(reserve(), /permission denied/);
+    await assert.rejects(release(), /permission denied/);
+  }
+});
+
 test("verified paid fulfillment is atomic, resumable and handles photo cleanup and refunds", async () => {
   const db = await database();
   try {

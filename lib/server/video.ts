@@ -8,7 +8,7 @@ const validFor = 30 * 60_000;
 const dayMs = oneDay * 1000;
 
 // Only a short, session-bound reference travels in polling headers, never the user's text.
-type TicketPlan = Omit<VideoPlan, "customMotion"> & { motionRef?: string };
+type TicketPlan = Omit<VideoPlan, "customMotion"> & { motionRef?: string; receipt?: number };
 function ticketPlan(owner: string, { customMotion, ...plan }: VideoPlan): TicketPlan {
   if (plan.motion !== "custom") return plan;
   if (!customMotion) throw new RequestError("badMotion", 422);
@@ -16,14 +16,14 @@ function ticketPlan(owner: string, { customMotion, ...plan }: VideoPlan): Ticket
 }
 
 // Keep the original 5-second ticket format valid during a rolling deployment.
-export function videoTicket(owner: string, requestId: string, now = Date.now(), plan?: VideoPlan) {
+export function videoTicket(owner: string, requestId: string, now = Date.now(), plan?: VideoPlan, receipt?: number) {
   let job = requestId + "." + (now + validFor);
-  if (plan && plan.duration !== "5") job += "." + Buffer.from(JSON.stringify(ticketPlan(owner, plan))).toString("base64url");
+  if (plan && (receipt || plan.duration !== "5")) job += "." + Buffer.from(JSON.stringify({ ...ticketPlan(owner, plan), receipt })).toString("base64url");
   return job + "." + scopedToken("pet-video:" + owner, job);
 }
 
 export function videoForTicket(owner: string | undefined, ticket: string | null, now = Date.now()) {
-  if (!owner || !ticket || ticket.length > 512) throw new RequestError("notFound", 404);
+  if (!owner || !ticket || ticket.length > 640) throw new RequestError("notFound", 404);
   const parts = ticket.split(".");
   const signature = parts.pop();
   const [id, expiry, data] = parts;
@@ -39,6 +39,7 @@ export function videoForTicket(owner: string | undefined, ticket: string | null,
 function proof(owner: string, plan: TicketPlan, day: number) {
   const { id, motion, ratio, duration, index } = plan;
   const fields = [id, motion, ratio, duration, index, day];
+  if (plan.orderId) fields.push(plan.orderId);
   if (plan.motionRef) fields.push(plan.motionRef);
   return day + "." + scopedToken("video-continuation:" + owner, JSON.stringify(fields));
 }

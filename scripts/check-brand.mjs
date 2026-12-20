@@ -212,7 +212,10 @@ for (const row of paths) {
       assert.equal(data.find(item => item["@type"] === "BreadcrumbList").itemListElement.at(-1).item, url);
     }
     if (row === paths[1]) {
-      const movie = data.find(item => item["@type"] === "WebApplication").video;
+      const editor = data.find(item => item["@type"] === "WebApplication");
+      assert.equal(editor.isAccessibleForFree, false);
+      assert.ok(editor.offers.every(offer => Number(offer.price) > 0 && offer.description.includes("720p")));
+      const movie = editor.video;
       assert.equal(movie.duration, "PT30S");
       assert.equal(movie.contentUrl, host + "/video/milo-30.mp4");
       assert.ok(xml.includes(movie.contentUrl));

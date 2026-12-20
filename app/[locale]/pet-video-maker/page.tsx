@@ -4,12 +4,12 @@ import { notFound } from "next/navigation";
 import { ArrowRight, ChevronRight, Dog, EyeClosed, PawPrint, Plus } from "lucide-react";
 import { SampleVideo } from "@/components/marketing/sample-video";
 import { StructuredData } from "@/components/marketing/structured-data";
-import { VideoMaker } from "@/components/studio/video-maker";
-import { brandName, isLocale, languageTags } from "@/lib/core";
-import { phrase } from "@/lib/messages";
+import { VideoAccess } from "@/components/studio/video-access";
+import { brandName, formatPrice, isLocale, isTierListed, languageTags, marketPricing, tiers } from "@/lib/core";
+import { comicFeatures, phrase } from "@/lib/messages";
+import { salesAvailability } from "@/lib/server/config";
 import { breadcrumbSchema, marketingMetadata, pageSchema, publicUrl, publisherId } from "@/lib/marketing/seo";
 import { moviePath, sampleDate, sampleMovie, samplePoster, videoCopy } from "@/lib/marketing/video-copy";
-import { editorText } from "@/lib/marketing/video-editor";
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -28,7 +28,11 @@ export default async function MoviePage({ params }: Props) {
   if (!isLocale(locale)) notFound();
   const copy = videoCopy[locale];
   const url = publicUrl(moviePath(locale));
-  const text = editorText(locale);
+  const market = marketPricing[locale];
+  const available = salesAvailability(locale);
+  const packages = tiers.filter(isTierListed).map(tier => ({
+    tier, name: phrase(locale, tier), features: comicFeatures(locale, tier), href: `/${locale}/create?tier=${tier}`,
+  }));
   return <main className="ps-home movie-page" id="main-content">
     <StructuredData value={pageSchema({
       locale, path: moviePath(locale), title: copy.title, description: copy.description, image: samplePoster, app: true,
@@ -38,8 +42,11 @@ export default async function MoviePage({ params }: Props) {
       "@context": "https://schema.org", "@type": "WebApplication", "@id": url + "#app",
       publisher: { "@id": publisherId },
       url, name: copy.title, description: copy.description, inLanguage: languageTags[locale],
-      applicationCategory: "MultimediaApplication", operatingSystem: "Web", isAccessibleForFree: true,
-      offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+      applicationCategory: "MultimediaApplication", operatingSystem: "Web", isAccessibleForFree: false,
+      offers: packages.filter(item => available[item.tier]).map(({ tier, name, href, features }) => ({
+        "@type": "Offer", name, url: publicUrl(href), description: `${features.video} · ${features.lengths}`,
+        price: (market[tier] / 100).toFixed(2), priceCurrency: market.currency.toUpperCase(),
+      })),
       video: {
         "@type": "VideoObject", "@id": url + "#milo", publisher: { "@id": publisherId },
         name: copy.sample, description: copy.transcript, thumbnailUrl: publicUrl(samplePoster),
@@ -51,7 +58,27 @@ export default async function MoviePage({ params }: Props) {
       <div className="ps-breadcrumb"><Link href={`/${locale}`}>{brandName}</Link><ChevronRight size={15} aria-hidden="true" />{phrase(locale, "video")}</div>
       <h1 className="ps-display" id="movie-heading">{copy.headline}</h1>
       <p>{copy.description}</p>
-      <VideoMaker text={text} sample={<SampleVideo locale={locale} />} />
+      <VideoAccess locale={locale} sample={<SampleVideo locale={locale} />} offers={
+        <section className="movie-controls movie-bundles">
+          <h2>{phrase(locale, "videoBundle")}</h2>
+          <p>{phrase(locale, "videoUnlock")}</p>
+          <ul>{packages.map(({ tier, name, features, href }) => {
+            const label = <>
+              <span><strong>{name}</strong><small>{features.lengths}</small></span>
+              <strong>{formatPrice(locale, tier)}</strong>
+            </>;
+            return <li key={tier}>{available[tier]
+              ? <Link href={href}>{label}<ArrowRight size={18} aria-hidden="true" /></Link>
+              : <div>{label}<small>{phrase(locale, "offerUnavailable")}</small></div>}
+            </li>;
+          })}</ul>
+          <p className="movie-wait">{phrase(locale, "videoWait")}</p>
+          <nav>
+            <Link href={`/${locale}#pricing`}>{phrase(locale, "pricing")}</Link>
+            <Link href={`/${locale}/recover`}>{phrase(locale, "videoRecover")}</Link>
+          </nav>
+        </section>
+      } />
     </section>
     <section className="ps-shell ps-block movie-ideas" aria-labelledby="ideas-heading">
       <h2 className="ps-display" id="ideas-heading">{copy.heading}</h2>

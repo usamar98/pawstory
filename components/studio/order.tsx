@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Copy, Download, ExternalLink } from "lucide-react";
+import { Copy, Download, ExternalLink, Film } from "lucide-react";
 import { useEffect, useState } from "react";
 import { publicUrl } from "@/lib/brand";
-import type { Locale, Theme } from "@/lib/core";
-import { errorText, phrase, themeName, type PhraseKey } from "@/lib/messages";
+import type { Locale, Theme, Tier } from "@/lib/core";
+import { comicFeatures, errorText, phrase, themeName, type PhraseKey } from "@/lib/messages";
 import { track } from "@/lib/client/analytics";
 import { PhotoDeletion } from "./photo-deletion";
 import { ComicReader, type ComicPage } from "./comic-reader";
@@ -15,6 +15,7 @@ type DeliveredItem = {
   pages: ComicPage[]; share?: string;
 };
 type Snapshot = {
+  videoTier?: Tier;
   status: string; progress?: number; stage?: string; removalRequested: boolean; projectId: string; items?: DeliveredItem[];
 };
 const stages = ["pending","character","story","illustrations","composing","pdf"] as const;
@@ -36,6 +37,9 @@ export function Order({ locale, id, initialStatus, adminTest }: { locale: Locale
         if (response.status === 404) { setError("notFound"); return; }
         if (!response.ok) throw new Error();
         setSnapshot(data);
+        if (data.videoTier) {
+          try { sessionStorage.setItem("pawstory_video_order", id); } catch { /* The order link still works. */ }
+        }
         setError("");
         timer = window.setTimeout(load, data.status === "generation_failed" ? 30_000 : terminals.includes(data.status) ? 60_000 : 9000);
       } catch {
@@ -53,6 +57,7 @@ export function Order({ locale, id, initialStatus, adminTest }: { locale: Locale
   const waiting = status === "awaiting_payment" || status === "checkout_pending";
   const producing = status === "paid" || status === "generating";
   const finished = status === "completed";
+  const video = snapshot?.videoTier && comicFeatures(locale, snapshot.videoTier);
   const heading = error === "notFound" ? "notFound" : finished ? "delivered" : adminTest ? "adminComic" : "orderTitle";
   return <main className="studio-page"><div className={`studio-shell${finished ? "" : " narrow"}`}>
     <div className="studio-heading"><h1>{t(heading)}</h1>{!error && (producing || waiting) && <p>{t(adminTest ? "adminProgress" : "checkpointNote")}</p>}</div>
@@ -71,6 +76,14 @@ export function Order({ locale, id, initialStatus, adminTest }: { locale: Locale
         <Link className="site-button secondary" href={`/${locale}/create${snapshot ? `?preview=${snapshot.projectId}` : ""}`}>{t("back")}</Link>
       </div>}
       {status === "refunded" && <div className="studio-card"><p>{t("refunded")}</p></div>}
+      {video && !adminTest && <section className="studio-card">
+        <h2>{video.video}</h2>
+        <p>{video.lengths}</p>
+        <p className="studio-note">{t("videoWait")}</p>
+        <Link className="site-button" href={`/${locale}/pet-video-maker#order=${id}`}>
+          <Film size={17} aria-hidden="true" />{t("videoFromOrder")}
+        </Link>
+      </section>}
       {finished && !snapshot && <p role="status">{t("busy")}</p>}
       {finished && snapshot?.items?.map((item) => <Comic key={item.id} locale={locale} id={id} item={item}/>)}
       {snapshot && <PhotoDeletion locale={locale} endpoint={`/api/orders/${id}`} requested={snapshot.removalRequested}/>}

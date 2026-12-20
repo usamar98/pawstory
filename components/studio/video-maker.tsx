@@ -1,9 +1,10 @@
 "use client";
 
 import { brandName } from "@/lib/brand";
+import type { Tier } from "@/lib/core";
 import Image from "next/image";
 import { ArrowUpFromLine, Check, Dog, Download, EyeClosed, Film, Hand, Heart, ImagePlus, LoaderCircle, LockKeyhole, Music2, Music4, PawPrint, PencilLine, RotateCw, Sunrise, Waves, X, Zap } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { MusicPicker, musicReady, type Soundtrack } from "./music-picker";
 import { compressPhoto, photoTypes } from "@/lib/client/photos";
 import { VideoError, type VideoProblem } from "@/lib/client/pet-video";
@@ -11,7 +12,7 @@ import { runMovie, type MovieStage } from "@/lib/client/run-movie";
 import type { VideoDraft } from "@/lib/client/video-draft";
 import type { EditorText } from "@/lib/marketing/video-editor";
 import {
-  motionLimit, motionText, sceneCount, sceneSeconds, videoDurations, videoMotions, videoRatios,
+  includedDurations, motionLimit, motionText, sceneCount, sceneSeconds, videoMotions, videoRatios,
   type VideoDuration, type VideoMotion, type VideoRatio,
 } from "@/lib/video";
 
@@ -25,7 +26,12 @@ const tips = {
 } as const;
 type Photo = { file: File; url: string };
 
-export function VideoMaker({ text: t, sample }: { text: EditorText; sample: ReactNode }) {
+export function VideoMaker({ text: t, sample, orderId, tier, started }: {
+  text: EditorText; sample: ReactNode; orderId: string; tier: Tier; started: boolean;
+}) {
+  const [restoring, setRestoring] = useState(true);
+  const [used, setUsed] = useState(started);
+  const [deleted, setDeleted] = useState(false);
   const [photo, setPhoto] = useState<Photo>();
   const [motion, setMotion] = useState<VideoMotion>("tilt");
   const [ratio, setRatio] = useState<VideoRatio>("auto");
@@ -45,7 +51,7 @@ export function VideoMaker({ text: t, sample }: { text: EditorText; sample: Reac
   const download = useRef<HTMLAnchorElement>(null);
   const task = useRef<AbortController | null>(null);
   const pause = useRef(false);
-  const locked = !!stage || !!result || !!draft || problem === "busy";
+  const locked = restoring || used || !!stage || !!result || !!draft || problem === "busy";
   const done = draft?.plan.index ?? 0;
   const total = sceneCount(draft?.plan.duration ?? duration);
   const partial = done < total;
@@ -57,7 +63,7 @@ export function VideoMaker({ text: t, sample }: { text: EditorText; sample: Reac
     return () => URL.revokeObjectURL(result);
   }, [result]);
 
-  async function run(action: Parameters<typeof runMovie>[0]) {
+  const run = useCallback(async (action: Parameters<typeof runMovie>[0]) => {
     if (task.current) return;
     const controller = new AbortController();
     task.current = controller;
@@ -70,8 +76,13 @@ export function VideoMaker({ text: t, sample }: { text: EditorText; sample: Reac
     if (action.kind === "remix") setStage("assembling");
     try {
       const movie = await runMovie(action, {
-        signal, paused: () => pause.current, progress: setStage,
-        update: (value) => { if (!signal.aborted) setDraft(value); },
+        orderId, signal, paused: () => pause.current, progress: setStage,
+        update: (value) => {
+          if (signal.aborted) return;
+          setDraft(value);
+          if (value || action.kind === "discard") setUsed(true);
+          else setUsed(false);
+        },
       });
       if (signal.aborted) return;
       if (movie) {
@@ -79,6 +90,7 @@ export function VideoMaker({ text: t, sample }: { text: EditorText; sample: Reac
         setResult(URL.createObjectURL(movie));
       }
       if (action.kind === "discard") {
+        setDeleted(true);
         setEditing(false);
         setCustomMotion("");
         setMotion("tilt");
@@ -91,10 +103,11 @@ export function VideoMaker({ text: t, sample }: { text: EditorText; sample: Reac
     } finally {
       if (!signal.aborted) {
         task.current = null;
+        setRestoring(false);
         setStage(undefined);
       }
     }
-  }
+  }, [orderId]);
 
   useEffect(() => {
     let mounted = true;
@@ -104,7 +117,7 @@ export function VideoMaker({ text: t, sample }: { text: EditorText; sample: Reac
       task.current?.abort();
       task.current = null;
     };
-  }, []);
+  }, [run]);
 
   function clearPhoto() {
     setPhoto(undefined);
@@ -138,12 +151,20 @@ export function VideoMaker({ text: t, sample }: { text: EditorText; sample: Reac
   }
 
   const reset = draft && <button type="button" className="movie-link"
-    onClick={() => void run({ kind: "discard", id: draft.plan.id })}>{t.reset}</button>;
+    onClick={() => {
+      if (window.confirm(t.confirmDelete)) void run({ kind: "discard", id: draft.plan.id });
+    }}>{t.reset}</button>;
   const resume = draft && <button type="button" className="site-button movie-submit"
     onClick={() => void run({ kind: "resume", id: draft.plan.id })}>
     {draft.ticket ? t.resume : partial ? t.continue : t.retryExport}
   </button>;
   const generating = stage === "preparing" ? undefined : stage;
+  if (!draft && (used || restoring)) return <div className="movie-maker">
+    <div className="movie-controls" role="status">
+      {problem ? t[problem] : restoring ? t.receiving : deleted ? t.deleted : t.videoUsed}
+    </div>
+    <div className="movie-view">{sample}</div>
+  </div>;
   return <form className="movie-maker" onSubmit={create}>
     <div className="movie-controls">
       {result ? <div className="movie-result">
@@ -220,7 +241,7 @@ export function VideoMaker({ text: t, sample }: { text: EditorText; sample: Reac
             </label>
             <label className="movie-format">{t.duration}
               <select value={duration} onChange={(event) => setDuration(event.target.value as VideoDuration)}>
-                {videoDurations.map((length) => <option key={length} value={length}>{t[length]}</option>)}
+                {includedDurations(tier).map((length) => <option key={length} value={length}>{t[length]}</option>)}
               </select>
             </label>
           </div>

@@ -31,13 +31,6 @@ type HomeCopy = {
   pricingTitle: string;
   comparisonTitle: string;
   pricingIntro: string;
-  videoPlan: {
-    price: string;
-    limit: string;
-    paused: string;
-    sample: string;
-    features: string[];
-  };
   ordersPaused: string;
   planNames: [string, string, string];
   planTag: string;
@@ -55,9 +48,9 @@ type HomeCopy = {
 export const homeCopy: Record<Locale, HomeCopy> = {
   en: {
     title: "Personalized Pet Comics & AI Pet Videos",
-    description: `Turn a favorite pet photo into a personalized comic book or AI pet video with ${brandName}. Preview your pet’s illustrated comic cover for free.`,
+    description: `Turn a favorite pet photo into a personalized comic book and AI pet video with ${brandName}. Preview your pet’s illustrated comic cover for free.`,
     hero: ["Your Pet.", "Their Adventure."],
-    intro: "Turn your favorite pet photo into a personalized comic book or an AI video. Watch that familiar head tilt come to life.",
+    intro: "Turn your favorite pet photo into a personalized comic book with an AI video. Watch that familiar head tilt come to life.",
     create: "Create My Pet’s Comic", examples: "See Example Stories", free: "Free cover preview", guest: "No account needed",
     heroAlt: "A corgi in a teal bandana beside a tablet showing the same dog in a comic",
     bookAlt: "An illustrated pet adventure shown as a finished comic book",
@@ -82,11 +75,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
       watercolor: { title: "Watercolor Storybook", body: "Soft washes and the warmth of a hand-painted book.", alt: "Example pet painted in soft watercolor washes" },
     },
     pricingTitle: "Choose your comic", comparisonTitle: "Comics & AI videos",
-    pricingIntro: "Preview your pet’s cover for free. Pay once for the finished digital comic.",
-    videoPlan: {
-      price: "Free", limit: "Daily limits apply", paused: "Video creation paused", sample: "Watch the sample",
-      features: ["One photo of your dog or cat", "5 or 30 seconds, 1, 2 or 3 minutes", "11 moves or your own idea", "Portrait, square or landscape", "6 tracks, your music or silence", "Download a 720p MP4"],
-    },
+    pricingIntro: "Preview the cover for free. Each paid comic package includes one AI pet video with music.",
     planNames: ["Basic", "Premium", "Ultimate Gift Bundle"], planTag: "Recommended",
     tax: "You’ll see the final total, including applicable tax, before you pay.", available: "Preview my cover", unavailable: "Currently unavailable",
     faqTitle: "A few things you might be wondering",
@@ -106,9 +95,9 @@ export const homeCopy: Record<Locale, HomeCopy> = {
   },
   de: {
     title: "Persönliche Tiercomics und KI-Tiervideos",
-    description: `Mach mit ${brandName} aus deinem Lieblingsfoto einen persönlichen Tiercomic oder ein KI-Tiervideo. Sieh dir das illustrierte Cover kostenlos an.`,
+    description: `Mach mit ${brandName} aus deinem Lieblingsfoto einen persönlichen Tiercomic mit KI-Tiervideo. Sieh dir das illustrierte Cover kostenlos an.`,
     hero: ["Dein Tier.", "Sein Abenteuer."],
-    intro: "Mach aus deinem Lieblingsfoto einen persönlichen Comic oder ein KI-Video. Sieh zu, wie dein Tier neugierig den Kopf neigt.",
+    intro: "Mach aus deinem Lieblingsfoto einen persönlichen Comic mit KI-Video. Sieh zu, wie dein Tier neugierig den Kopf neigt.",
     create: "Comic für mein Tier erstellen", examples: "Beispielgeschichten ansehen", free: "Kostenlose Covervorschau", guest: "Ohne Kundenkonto",
     heroAlt: "Ein Corgi mit blaugrünem Halstuch neben einem Tablet, auf dem er als Comicfigur zu sehen ist",
     bookAlt: "Ein fertig gestalteter Tiercomic mit einem illustrierten Cover",
@@ -133,11 +122,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
       watercolor: { title: "Aquarell-Bilderbuch", body: "Zarte Farbverläufe wie in einem handgemalten Bilderbuch.", alt: "Haustier in sanften Aquarellfarben" },
     },
     pricingTitle: "Wähle dein Comicpaket", comparisonTitle: "Comics & KI-Videos",
-    pricingIntro: "Die Covervorschau ist kostenlos. Für den fertigen digitalen Comic zahlst du einmalig.",
-    videoPlan: {
-      price: "Kostenlos", limit: "Mit Tageslimit", paused: "Videoerstellung pausiert", sample: "Beispiel ansehen",
-      features: ["Ein Foto von Hund oder Katze", "5 oder 30 Sekunden, 1, 2 oder 3 Minuten", "11 Bewegungen oder deine Idee", "Hochformat, Quadrat oder Querformat", "6 Titel, eigene Musik oder Stille", "MP4 in 720p zum Herunterladen"],
-    },
+    pricingIntro: "Deine Covervorschau ist kostenlos. Jedes gekaufte Comicpaket enthält ein KI-Tiervideo mit Musik.",
     planNames: ["Basis", "Premium", "Großes Geschenkpaket"], planTag: "Empfohlen",
     tax: "Den Gesamtbetrag inklusive anfallender Steuern siehst du vor der Zahlung.", available: "Kostenlose Covervorschau", unavailable: "Derzeit nicht verfügbar",
     faqTitle: "Häufige Fragen",
@@ -157,9 +142,9 @@ export const homeCopy: Record<Locale, HomeCopy> = {
   },
   fr: {
     title: "BD personnalisées et vidéos IA de chiens et chats",
-    description: `Avec ${brandName}, transformez une photo de votre animal en BD personnalisée ou en vidéo IA. Découvrez gratuitement la couverture illustrée de votre BD.`,
+    description: `Avec ${brandName}, transformez une photo de votre animal en BD personnalisée et en vidéo IA. Découvrez gratuitement la couverture illustrée de votre BD.`,
     hero: ["Votre animal.", "Son aventure."],
-    intro: "Faites de votre animal la vedette d’une BD personnalisée ou d’une vidéo IA. Retrouvez sa façon de pencher la tête à partir d’une seule photo.",
+    intro: "Faites de votre animal la vedette d’une BD personnalisée et d’une vidéo IA. Retrouvez sa façon de pencher la tête à partir d’une seule photo.",
     create: "Créer la BD de mon animal", examples: "Voir des exemples de BD", free: "Couverture gratuite à découvrir", guest: "Sans création de compte",
     heroAlt: "Un corgi au foulard bleu-vert à côté d’une tablette qui le montre en personnage de BD",
     bookAlt: "Une BD animalière avec sa couverture illustrée",
@@ -184,11 +169,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
       watercolor: { title: "Album à l’aquarelle", body: "Des touches de couleur légères, comme dans un album peint à la main.", alt: "Animal illustré à l’aquarelle avec des couleurs douces" },
     },
     pricingTitle: "Choisissez votre formule", comparisonTitle: "BD et vidéos IA",
-    pricingIntro: "Découvrez la couverture gratuitement. Payez votre BD numérique en une seule fois.",
-    videoPlan: {
-      price: "Gratuit", limit: "Quota quotidien", paused: "Création vidéo en pause", sample: "Voir l’exemple",
-      features: ["Une photo de votre chien ou chat", "5 ou 30 secondes, 1, 2 ou 3 minutes", "11 mouvements ou votre idée", "Portrait, carré ou paysage", "6 musiques, la vôtre ou sans son", "Téléchargement en MP4 720p"],
-    },
+    pricingIntro: "Découvrez la couverture gratuitement. Chaque formule payante inclut une BD et une vidéo IA de votre animal en musique.",
     planNames: ["Essentiel", "Premium", "Coffret cadeau"], planTag: "Recommandé",
     tax: "Le montant total, taxes applicables comprises, s’affiche avant le paiement.", available: "Voir ma couverture gratuite", unavailable: "Indisponible pour le moment",
     faqTitle: "Vos questions, nos réponses",
@@ -208,9 +189,9 @@ export const homeCopy: Record<Locale, HomeCopy> = {
   },
   "pt-br": {
     title: "Quadrinhos personalizados e vídeos de pets com IA",
-    description: `Com a ${brandName}, transforme a foto do seu pet em um gibi personalizado ou vídeo com IA. Veja grátis a prévia da capa ilustrada do seu gibi.`,
+    description: `Com a ${brandName}, transforme a foto do seu pet em um gibi personalizado com vídeo de IA. Veja grátis a prévia da capa ilustrada do seu gibi.`,
     hero: ["Seu pet.", "A aventura é dele."],
-    intro: "Transforme a foto favorita do seu pet em um gibi personalizado ou em um vídeo com IA. Veja aquele jeitinho de inclinar a cabeça ganhar vida.",
+    intro: "Transforme a foto favorita do seu pet em um gibi personalizado com vídeo de IA. Veja aquele jeitinho de inclinar a cabeça ganhar vida.",
     create: "Criar o gibi do meu pet", examples: "Ver exemplos de histórias", free: "Prévia grátis da capa", guest: "Sem precisar criar conta",
     heroAlt: "Um corgi com lenço azul-petróleo ao lado de um tablet que mostra o mesmo cão em quadrinhos",
     bookAlt: "Gibi de aventura de um pet com capa ilustrada",
@@ -235,11 +216,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
       watercolor: { title: "Livro em Aquarela", body: "Cores suaves com o encanto de um livro pintado à mão.", alt: "Exemplo de pet ilustrado em tons suaves de aquarela" },
     },
     pricingTitle: "Escolha seu pacote", comparisonTitle: "Gibis e vídeos com IA",
-    pricingIntro: "Veja a capa de graça e pague uma só vez pelo gibi digital completo.",
-    videoPlan: {
-      price: "Grátis", limit: "Com limite diário", paused: "Criação de vídeos pausada", sample: "Ver o exemplo",
-      features: ["Uma foto do seu cão ou gato", "5 ou 30 segundos, 1, 2 ou 3 minutos", "11 movimentos ou sua ideia", "Formato vertical, quadrado ou horizontal", "6 trilhas, sua música ou sem som", "Download em MP4 de 720p"],
-    },
+    pricingIntro: "Veja a capa grátis. Cada pacote pago inclui um gibi e um vídeo do seu pet com IA e música.",
     planNames: ["Básico", "Premium", "Pacote Presente"], planTag: "Recomendado",
     tax: "O total com os impostos aplicáveis aparece antes do pagamento.", available: "Ver minha capa grátis", unavailable: "Indisponível no momento",
     faqTitle: "Perguntas frequentes",
@@ -259,7 +236,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
   },
   es: {
     title: "Cómics personalizados y videos de mascotas con IA",
-    description: `Con ${brandName}, convierte la foto de tu mascota en un cómic personalizado o un video con IA. Mira gratis la portada ilustrada de tu cómic.`,
+    description: `Con ${brandName}, convierte la foto de tu mascota en un cómic personalizado con un video de IA. Mira gratis la portada ilustrada de tu cómic.`,
     hero: ["Tu mascota.", "Su gran aventura."],
     intro: "Convierte tu foto favorita en un cómic personalizado o en un video con IA. Vuelve a ver cómo tu mascota ladea la cabeza con curiosidad.",
     create: "Crear el cómic de mi mascota", examples: "Ver historias de ejemplo", free: "Vista previa gratis", guest: "Sin crear una cuenta",
@@ -286,11 +263,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
       watercolor: { title: "Cuento en Acuarela", body: "Tonos suaves como los de un álbum pintado a mano.", alt: "Mascota de ejemplo ilustrada con tonos suaves de acuarela" },
     },
     pricingTitle: "Elige tu paquete", comparisonTitle: "Cómics y videos con IA",
-    pricingIntro: "Mira la portada gratis y paga una sola vez por el cómic digital completo.",
-    videoPlan: {
-      price: "Gratis", limit: "Con límite diario", paused: "Creación de videos en pausa", sample: "Ver el ejemplo",
-      features: ["Una foto de tu perro o gato", "5 o 30 segundos, 1, 2 o 3 minutos", "11 movimientos o tu propia idea", "Formato vertical, cuadrado u horizontal", "6 pistas, tu música o sin sonido", "Descarga en MP4 de 720p"],
-    },
+    pricingIntro: "Mira la portada gratis. Cada paquete de pago incluye un cómic y un video de tu mascota con IA y música.",
     planNames: ["Básico", "Premium", "Paquete de Regalo"], planTag: "Recomendado",
     tax: "Verás el total con los impuestos aplicables antes de pagar.", available: "Ver mi portada gratis", unavailable: "Por ahora no está disponible",
     faqTitle: "Preguntas frecuentes",
