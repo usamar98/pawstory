@@ -1,0 +1,114 @@
+import "server-only";
+import type { Tier } from "@/lib/core";
+import { sceneCount, type MovieSource, type VideoCapacity, type VideoPlan } from "@/lib/video";
+import { adminVideoPrefix, budgetSnapshot, utcDay, windowHits, withSpendLock } from "./ai-budget";
+import { integerSetting, oneDay, videoCents, videoDailyKey } from "./config";
+import { db, runtimeSettings } from "./db";
+import { checkFalCredits, falBalanceCents } from "./fal-balance";
+import { isId, keyedHash, rateLimit, RequestError } from "./security";
+
+export function movieSource(headers: Headers): MovieSource {
+  const orderId = headers.get("x-pawstory-order")?.toLowerCase();
+  const adminTest = headers.get("x-pawstory-admin-video");
+  if (adminTest === null && isId(orderId)) return { orderId };
+  if (adminTest && orderId === undefined) return { adminTest };
+  throw new RequestError("orderRequired", 403);
+}
+
+type Limits = Awaited<ReturnType<typeof runtimeSettings>>;
+
+function customerWindows(owner: string | undefined, ip: string, limits: Limits) {
+  return [
+    { key: "video:session:" + owner, max: Math.min(limits.sessionLimit, integerSetting("VIDEO_SESSION_LIMIT", 2, 0, 10)), error: "sessionLimit" },
+    { key: "video:ip:" + ip, max: Math.min(limits.ipLimit, integerSetting("VIDEO_IP_LIMIT", 3, 0, 100)), error: "networkLimit" },
+  ] as const;
+}
+
+function filmKey(owner: string, adminTest: string, id: string) {
+  return adminVideoPrefix + keyedHash("admin-video-film", JSON.stringify([owner, adminTest, id]));
+}
+
+async function customerCapacity(owner: string | undefined, ip: string, limits: Limits, started: boolean, day: string) {
+  const windows = customerWindows(owner, ip, limits);
+  const [used, blocked] = await Promise.all([
+    windowHits(videoDailyKey, day),
+    started ? [] : Promise.all(windows.map(async w => await windowHits(w.key, day) >= w.max)),
+  ]);
+  return { remaining: Math.max(0, limits.dailyVideos - used), reserved: 0,
+    blocked: windows.find((_, index) => blocked[index])?.error };
+}
+
+async function availableScenes(limits: Limits, day: string) {
+  return Math.floor((await budgetSnapshot(limits, day)).remaining / videoCents);
+}
+
+// Only call after verifying the paid order or the current founder session.
+// Capacity is advisory. Every submission checks eligibility again.
+export async function videoCapacity(owner: string | undefined, ip: string, source: MovieSource,
+  tier: Tier, draft?: string): Promise<VideoCapacity> {
+  const limits = await runtimeSettings();
+  const day = utcDay();
+  if (limits.paused) return { remaining: 0, reserved: 0, blocked: "paused" };
+  if (source.adminTest) {
+    if (limits.disabledTiers.includes(tier)) return { remaining: 0, reserved: 0, blocked: "planDisabled" };
+    const [remaining, reserved, falCents] = await Promise.all([
+      availableScenes(limits, day),
+      owner && draft ? windowHits(filmKey(owner, source.adminTest, draft), day) : 0,
+      falBalanceCents(),
+    ]);
+    return { remaining, reserved, sceneCents: videoCents, falCents };
+  }
+  return customerCapacity(owner, ip, limits, !!draft, day);
+}
+
+// A verified test uses the shared AI budget outside the customer video slice.
+// Reserve the entire remainder once, including on a new UTC day. A cancelled
+// or uncertain submission stays charged conservatively until the day resets.
+async function reserveAdminFilm(owner: string, adminTest: string, plan: VideoPlan, limits: Limits) {
+  const day = utcDay();
+  const key = filmKey(owner, adminTest, plan.id);
+  const needed = sceneCount(plan.duration) - plan.index;
+  const held = await windowHits(key, day);
+  if (held) {
+    if (!plan.index || held < needed) throw new RequestError("sceneReplay", 429);
+    return key;
+  }
+  await checkFalCredits(needed * videoCents);
+  await withSpendLock(async () => {
+    const free = await availableScenes(limits, day);
+    if (utcDay() !== day) throw new RequestError("budgetBusy", 503);
+    if (free < needed) throw new RequestError("adminBudget", 429);
+    const { error } = await db().from("rate_limit_windows").insert({
+      rate_key: key, window_seconds: oneDay, window_started_at: day + "T00:00:00Z", hits: needed,
+    });
+    if (error?.code === "23505") throw new RequestError("sceneReplay", 429);
+    if (error) throw error;
+  });
+  return key;
+}
+
+export async function reserveVideo(owner: string, ip: string, plan: VideoPlan, tier: Tier) {
+  const limits = await runtimeSettings();
+  if (limits.paused) throw new RequestError("paused", 503);
+  if (plan.adminTest) {
+    if (limits.disabledTiers.includes(tier)) throw new RequestError("planDisabled", 503);
+    if (!limits.dailyAi) throw new RequestError("adminBudget", 429);
+    const key = await reserveAdminFilm(owner, plan.adminTest, plan, limits);
+    // The initial insert is itself the first scene's replay guard. Subsequent
+    // scenes also need the previous scene's signed continuation.
+    if (plan.index) await rateLimit("video:submit:" + key + ":" + plan.index, 1, oneDay, "sceneReplay");
+    return;
+  }
+
+  // Keep the original paid per-film and per-scene limits. Check capacity
+  // before consuming a submission key so a refused retry gives the same reason.
+  const capacity = await customerCapacity(owner, ip, limits, plan.index > 0, utcDay());
+  if (capacity.blocked) throw new RequestError(capacity.blocked, 429);
+  if (!capacity.remaining) throw new RequestError("capacity", 429);
+  const key = "video:submit:" + plan.id + (plan.index ? ":" + plan.index : "");
+  await rateLimit(key, 1, oneDay, "sceneReplay");
+  if (!plan.index) {
+    for (const w of customerWindows(owner, ip, limits)) await rateLimit(w.key, w.max, oneDay, w.error);
+  }
+  await rateLimit(videoDailyKey, limits.dailyVideos, oneDay, "capacity");
+}

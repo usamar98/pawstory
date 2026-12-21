@@ -34,7 +34,8 @@ export async function getOwnedOrder(id: string) {
   const { data: project, error: projectError } = await db().from("story_projects")
     .select("session_hash,deleted_at,photos_deletion_requested_at,photos_deleted_at").eq("id", order.project_id).maybeSingle();
   if (projectError) throw projectError;
-  if (!project || project.deleted_at || !await mayViewOrder(order.id, project.session_hash)) return null;
+  if (!project || project.deleted_at || !await mayViewOrder(order.id, project.session_hash,
+    order.is_admin_test ? email : undefined, order.project_id)) return null;
   return { ...order, removalRequested: Boolean(project.photos_deletion_requested_at || project.photos_deleted_at) };
 }
 

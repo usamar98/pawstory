@@ -1,5 +1,7 @@
 import "server-only";
 import { marketPricing, plans, themes, type Tier } from "@/lib/core";
+import { imageEstimateCents } from "@/lib/generation/config";
+import { checkFalCredits } from "./fal-balance";
 import { adminComicAvailability, salesAvailability } from "./config";
 import { comicReservationCents, packageLimitCents } from "./costs";
 import { db, runtimeSettings } from "./db";
@@ -31,11 +33,12 @@ export async function prepareComicOrder(
   const { data, error } = await db().from("story_templates").select("id").in("id", selectedThemes).eq("enabled", true);
   if (error) throw error;
   if (data.length !== selectedThemes.length) throw new RequestError("unavailable", 503);
+  if (mode === "admin-test") await checkFalCredits(plan.stories * (plan.pages + 1) * imageEstimateCents(plan.quality));
 
   return {
     locale: input.locale,
     market: marketPricing[input.locale],
-    dailyAi: controls.dailyAi,
+    controls, ownerHash: preview.ownerHash,
     items: selectedThemes.map((theme) => ({
       theme, pages: plan.pages, quality: plan.quality, estimated_cents: budget,
       dedication: plan.quality === "premium" ? dedication ?? null : null,

@@ -348,6 +348,8 @@ test("cron authenticates before claiming work and settles generation and photo c
     assert.equal(url.hostname, "database.invalid");
     switch (url.pathname) {
       case "/rest/v1/app_settings": return Response.json({ generation_paused: false });
+      case "/rest/v1/analytics_events": return Response.json({ id: 42 });
+      case "/rest/v1/rate_limit_windows": return Response.json([]);
       case "/rest/v1/rpc/claim_generation_jobs": {
         const args = await request.json();
         assert.equal(args.p_limit, 2);

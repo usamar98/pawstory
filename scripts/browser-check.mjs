@@ -30,6 +30,7 @@ async function serveBuild(route, allowedOrigin) {
   if (url.origin !== allowedOrigin) { await route.abort(); return; }
   const pathname = decodeURIComponent(url.pathname);
   if (pathname === "/api/admin/video") return route.fulfill({ json: { tests: [] } });
+  if (pathname === "/api/video/capacity") return route.fulfill({ json: { remaining: 10, reserved: 0 } });
   if (pathname.startsWith("/api/")) { await route.fulfill({ status: 404, json: { error: "notFound" } }); return; }
   let candidates;
   if (pathname.startsWith("/_next/static/")) {

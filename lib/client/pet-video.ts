@@ -1,16 +1,42 @@
-import type { VideoPlan } from "../video";
+import type { MovieSource, VideoCapacity, VideoPlan } from "../video";
 
 export type VideoProgress = "queued" | "generating" | "receiving";
-export type VideoProblem = "orderRequired" | "adminRequired" | "videoUsed" | "badPhoto" | "badMotion" | "badMusic" | "failed" | "limited" | "capacity" | "unavailable" | "unconfirmed" | "expired" | "interrupted" | "provider" | "storage" | "busy" | "exportFailed";
+export type VideoProblem = "orderRequired" | "adminRequired" | "videoUsed" | "badPhoto" | "badMotion" | "badMusic"
+  | "failed" | "limited" | "capacity" | "unavailable" | "unconfirmed" | "expired" | "interrupted" | "provider"
+  | "storage" | "busy" | "exportFailed" | "adminBudget" | "falCredits" | "sessionLimit" | "networkLimit"
+  | "burstLimit" | "sceneReplay" | "generationPaused" | "planDisabled" | "budgetBusy";
 export class VideoError extends Error {
   constructor(readonly reason: VideoProblem) { super(reason); }
 }
 
-export async function startVideo(photo: File, plan: VideoPlan, signal: AbortSignal, proof?: string, anchor?: File) {
+function sourceHeaders(plan: Pick<VideoPlan, "orderId" | "adminTest">) {
   const headers = new Headers();
   if (plan.adminTest) headers.set("x-pawstory-admin-video", plan.adminTest);
   else if (plan.orderId) headers.set("x-pawstory-order", plan.orderId);
   else throw new VideoError("orderRequired");
+  return headers;
+}
+
+export async function readCapacity(source: MovieSource, draft: string | undefined, signal: AbortSignal): Promise<VideoCapacity> {
+  const headers = sourceHeaders(source);
+  if (draft) headers.set("x-pawstory-draft", draft);
+  const response = await fetch("/api/video/capacity", {
+    headers, cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
+  });
+  if (response.status === 403) throw new VideoError(source.adminTest ? "adminRequired" : "orderRequired");
+  if (!response.ok) throw new Error("capacity");
+  return response.json();
+}
+
+export function capacityProblem(capacity: VideoCapacity, needed: number): VideoProblem | undefined {
+  if (capacity.blocked) return capacity.blocked === "paused" ? "generationPaused" : capacity.blocked;
+  if (!capacity.sceneCents) return capacity.remaining < 1 ? "capacity" : undefined;
+  if (capacity.falCents != null && capacity.falCents < needed * capacity.sceneCents) return "falCredits";
+  if (Math.max(capacity.remaining, capacity.reserved) < needed) return "adminBudget";
+}
+
+export async function startVideo(photo: File, plan: VideoPlan, signal: AbortSignal, proof?: string, anchor?: File) {
+  const headers = sourceHeaders(plan);
   if (proof) headers.set("x-pawstory-next", proof);
   const form = new FormData();
   form.set("photo", photo);
@@ -30,6 +56,9 @@ export async function startVideo(photo: File, plan: VideoPlan, signal: AbortSign
   const data = await response.json();
   if (response.status === 202 && typeof data.ticket === "string" && data.ticket) return data.ticket as string;
   switch (data.error) {
+    case "paused": throw new VideoError("generationPaused");
+    case "adminBudget": case "falCredits": case "sessionLimit": case "networkLimit": case "burstLimit":
+    case "sceneReplay": case "planDisabled": case "budgetBusy": throw new VideoError(data.error);
     case "orderRequired": case "adminRequired": case "videoUsed": throw new VideoError(data.error);
     case "badMotion": throw new VideoError("badMotion");
     case "invalid": case "photoInvalid": throw new VideoError("badPhoto");

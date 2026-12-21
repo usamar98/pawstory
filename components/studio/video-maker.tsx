@@ -1,7 +1,8 @@
 "use client";
 
 import { brandName } from "@/lib/brand";
-import type { Tier } from "@/lib/core";
+import type { Locale, Tier } from "@/lib/core";
+import { useVideoCapacity } from "./video-capacity";
 import Image from "next/image";
 import { ArrowUpFromLine, Check, Dog, Download, EyeClosed, Film, Hand, Heart, ImagePlus, LoaderCircle, LockKeyhole, Music2, Music4, PawPrint, PencilLine, RotateCw, Sunrise, Waves, X, Zap } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
@@ -26,8 +27,8 @@ const tips = {
 } as const;
 type Photo = { file: File; url: string };
 
-export function VideoMaker({ text: t, sample, orderId, adminTest, tier, started }: {
-  text: EditorText; sample: ReactNode; tier: Tier; started: boolean;
+export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, started }: {
+  locale: Locale; text: EditorText; sample: ReactNode; tier: Tier; started: boolean;
 } & MovieSource) {
   const [restoring, setRestoring] = useState(true);
   const [used, setUsed] = useState(started);
@@ -55,6 +56,12 @@ export function VideoMaker({ text: t, sample, orderId, adminTest, tier, started 
   const done = draft?.plan.index ?? 0;
   const total = sceneCount(draft?.plan.duration ?? duration);
   const partial = done < total;
+  const generating = stage === "preparing" ? undefined : stage;
+  const { blocked, panel } = useVideoCapacity({
+    locale, text: t, ...(adminTest === undefined ? { orderId } : { adminTest }),
+    active: !generating && !restoring && !editing && partial && !draft?.ticket && (!used || !!draft),
+    draft: draft?.plan.id, needed: total - done,
+  });
 
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
   useEffect(() => {
@@ -145,7 +152,7 @@ export function VideoMaker({ text: t, sample, orderId, adminTest, tier, started 
 
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (task.current || !permission || !photo || locked || !ready) return;
+    if (task.current || !permission || !photo || locked || !ready || blocked) return;
     const plan = { id: crypto.randomUUID(), duration, motion, ratio, index: 0, customMotion: custom };
     void run({ kind: "new", photo: photo.file, plan, ...sound });
   }
@@ -154,11 +161,10 @@ export function VideoMaker({ text: t, sample, orderId, adminTest, tier, started 
     onClick={() => {
       if (window.confirm(adminTest ? t.adminConfirmDelete : t.confirmDelete)) void run({ kind: "discard", id: draft.plan.id });
     }}>{t.reset}</button>;
-  const resume = draft && <button type="button" className="site-button movie-submit"
+  const resume = draft && <>{panel}<button type="button" className="site-button movie-submit" disabled={!!blocked}
     onClick={() => void run({ kind: "resume", id: draft.plan.id })}>
     {draft.ticket ? t.resume : partial ? t.continue : t.retryExport}
-  </button>;
-  const generating = stage === "preparing" ? undefined : stage;
+  </button></>;
   if (!draft && (used || restoring)) return <div className="movie-maker">
     <div className="movie-controls" role="status">
       {problem ? t[problem] : restoring ? t.receiving : deleted ? t.deleted : t.videoUsed}
@@ -245,14 +251,15 @@ export function VideoMaker({ text: t, sample, orderId, adminTest, tier, started 
               </select>
             </label>
           </div>
+          {panel}
           <MusicPicker t={t} value={sound} change={setSound} duration={Number(duration)} />
-          {total > 1 && <p className="movie-hint">{total} {t.scenes} · {t.notice}</p>}
+          {(adminTest || total > 1) && <p className="movie-hint">{adminTest ? t.adminHold : total + " " + t.scenes + " · " + t.notice}</p>}
           <label className="movie-permission">
             <input type="checkbox" checked={permission} required onChange={(event) => setPermission(event.target.checked)} />
             {t.permission}
           </label>
         </fieldset>}
-        {problem && <p role="alert" className="studio-error">{t[problem]}</p>}
+        {problem && problem !== blocked && <p role="alert" className="studio-error">{t[problem]}</p>}
         {generating || draft ? <div className="movie-progress">
           <div role="status">
             {generating && <LoaderCircle size={30} aria-hidden="true" />}
@@ -268,7 +275,7 @@ export function VideoMaker({ text: t, sample, orderId, adminTest, tier, started 
               onClick={() => void run({ kind: "partial", id: draft.plan.id })}>{t.partial} · {done * sceneSeconds} s</button>}
             {reset}
           </>}
-        </div> : <button className="site-button movie-submit" type="submit" disabled={locked || !photo || !permission || !ready}>
+        </div> : <button className="site-button movie-submit" type="submit" disabled={locked || !photo || !permission || !ready || !!blocked}>
           <Film size={18} aria-hidden="true" />{t.create} · 720p
         </button>}
         <p className="movie-private"><LockKeyhole size={15} aria-hidden="true" />{adminTest ? t.adminPrivacy : t.privacy}</p>

@@ -1,9 +1,7 @@
 import "server-only";
-import type { Tier } from "@/lib/core";
 import { sceneCount, type VideoPlan } from "@/lib/video";
-import { integerSetting, oneDay, videoDailyKey } from "./config";
-import { rpc, runtimeSettings } from "./db";
-import { isId, rateLimit, RequestError, scopedToken, secretEquals } from "./security";
+import { oneDay } from "./config";
+import { isId, RequestError, scopedToken, secretEquals } from "./security";
 
 const validFor = 30 * 60_000;
 const dayMs = oneDay * 1000;
@@ -61,22 +59,4 @@ export function verifyContinuation(owner: string, plan: VideoPlan, token: string
   const today = Math.floor(now / dayMs);
   if (!token || !plan.index || !Number.isInteger(day) || day > today || today - day > 7
     || !secretEquals(token, proof(owner, ticketPlan(owner, plan), day))) throw new RequestError("expired", 410);
-}
-
-export async function reserveVideo(owner: string, ip: string, plan: VideoPlan, tier: Tier) {
-  const limits = await runtimeSettings();
-  if (limits.paused) throw new RequestError("paused", 503);
-  if (plan.adminTest && limits.disabledTiers.includes(tier)) throw new RequestError("unavailable", 503);
-  if (!limits.dailyVideos) throw new RequestError("capacity", 429);
-  // Atomic UTC windows in hosted Postgres, shared across instances. Charge every
-  // five-second scene against the same cap, including uncertain submissions.
-  const key = "video:submit:" + plan.id + (plan.index ? ":" + plan.index : "");
-  await rateLimit(key, 1, oneDay);
-  if (plan.index === 0) {
-    await rateLimit("video:session:" + owner, Math.min(limits.sessionLimit, integerSetting("VIDEO_SESSION_LIMIT", 2, 0, 10)), oneDay);
-    await rateLimit("video:ip:" + ip, Math.min(limits.ipLimit, integerSetting("VIDEO_IP_LIMIT", 3, 0, 100)), oneDay);
-  }
-  if (!await rpc<boolean>("take_rate_limit", { p_key: videoDailyKey, p_limit: limits.dailyVideos, p_window_seconds: oneDay })) {
-    throw new RequestError("capacity", 429);
-  }
 }

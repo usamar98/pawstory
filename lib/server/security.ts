@@ -89,9 +89,9 @@ export async function session(create = false) {
   return tokenHash(token);
 }
 
-export async function rateLimit(key: string, limit: number, windowSeconds: number) {
+export async function rateLimit(key: string, limit: number, windowSeconds: number, code = "limited") {
   if (!await rpc<boolean>("take_rate_limit", { p_key: key, p_limit: limit, p_window_seconds: windowSeconds })) {
-    throw new RequestError("limited", 429);
+    throw new RequestError(code, 429);
   }
 }
 
@@ -119,9 +119,16 @@ export async function rememberOrderToken(orderId: string, token: string) {
   (await cookies()).set(`pawstory_order_${orderId}`, token, cookieOptions);
 }
 
-export async function mayViewOrder(orderId: string, sessionHash: string) {
+// A test preview belongs to this founder on this browser. The database counts
+// daily previews per owner, so this scope also isolates it from customer quotas.
+export function adminPreviewOwner(hash: string, email: string, projectId: string) {
+  return keyedHash("admin-preview-owner", JSON.stringify([hash, email, projectId.toLowerCase()]));
+}
+
+export async function mayViewOrder(orderId: string, sessionHash: string, adminEmail?: string, projectId?: string) {
   const activeSession = await session();
   if (activeSession && secretEquals(activeSession, sessionHash)) return true;
+  if (activeSession && adminEmail && projectId && secretEquals(adminPreviewOwner(activeSession, adminEmail, projectId), sessionHash)) return true;
   const token = (await cookies()).get(`pawstory_order_${orderId}`)?.value;
   return Boolean(await orderForToken(token, orderId));
 }

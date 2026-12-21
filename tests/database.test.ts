@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import sharp from "sharp";
 import { prepareComicReferences } from "../lib/server/comic-references";
+import { adminPreviewOwner, keyedHash } from "../lib/server/security";
 import { storedProjectSchema } from "../lib/server/input";
 import { themes } from "../lib/core";
 import { stripeClient } from "../lib/server/stripe";
@@ -110,13 +111,43 @@ type ProjectResult = { result: string; project_id?: string; status?: string };
 type CheckoutResult = { result: string; order_id?: string; stripe_session_id?: string };
 type Job = { id: string; stage: string; run_token: string; kind: string; progress: number; failures: number; state: unknown };
 
-function reserve(db: PGlite, id: string, { session = owner, hash = payloadHash, sessionLimit = 2, budget = 50, locale = "fr", theme = "christmas" } = {}) {
+function reserve(db: PGlite, id: string, { session = owner, ip = visitorIp, hash = payloadHash, sessionLimit = 2, budget = 50, locale = "fr", theme = "christmas" } = {}) {
   return value<ProjectResult>(db, "reserve_preview($1,$2,$3,$4,$5,$6,$7,18,$8,10,$9,500)", [
-    id, session, visitorIp, hash,
+    id, session, ip, hash,
     { locale, theme, style: "classic", pets: [{ name: "Éclair", species: "dog", photoCount: 1 }] },
     { ref: "anniversary" }, [{ pet_index: 0, position: 0, object_path: `${id}/photos/0.webp` }], sessionLimit, budget,
   ]);
 }
+
+test("admin previews are private and separate from the customer's session and network limits in Postgres", async t => {
+  const db = await database();
+  const secret = process.env.SESSION_SECRET;
+  process.env.SESSION_SECRET = "fixture-only".repeat(4);
+  t.after(() => {
+    if (secret === undefined) delete process.env.SESSION_SECRET;
+    else process.env.SESSION_SECRET = secret;
+    return db.close();
+  });
+  await db.exec("set role service_role");
+  await db.exec("update app_settings set preview_session_limit = 1, preview_ip_limit = 1");
+  for (let i = 0; i < 4; i++) {
+    const id = randomUUID();
+    const session = adminPreviewOwner(owner, "founder@example.test", id);
+    const ip = keyedHash("admin-preview-network", session);
+    const admit = () => reserve(db, id, { session, ip, budget: 90, theme: "superhero" });
+    assert.equal((await admit()).result, "reserved");
+    assert.equal((await admit()).result, "existing");
+    assert.equal(await value(db, "activate_preview($1,$2)", [id, owner]), false);
+    assert.equal(await value(db, "activate_preview($1,$2)", [id, session]), true);
+  }
+  assert.equal((await reserve(db, randomUUID(), { budget: 90 })).result, "reserved");
+  assert.equal((await reserve(db, randomUUID(), { budget: 90, ip: "d".repeat(64) })).result, "limited");
+  assert.equal((await reserve(db, randomUUID(), { budget: 90, session: "e".repeat(64) })).result, "limited");
+  const id = randomUUID();
+  const session = adminPreviewOwner(owner, "founder@example.test", id);
+  assert.equal((await reserve(db, id, { budget: 90, session, ip: keyedHash("admin-preview-network", session) })).result, "budget");
+  assert.equal(await value(db, "(select sum(reserved_cents)::int from ai_spend_reservations)"), 90);
+});
 
 test("five chosen views fit existing preview reservation, activation and cleanup for one or two pets", async (t) => {
   const db = await database();

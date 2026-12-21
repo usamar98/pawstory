@@ -231,6 +231,12 @@
 }
 .movie-options { display: grid; grid-template-columns: 1.15fr 1fr; gap: .75rem; }
 .movie-format { min-width: 0; }
+.movie-capacity { display: grid; gap: .35rem; width: 100%; min-width: 0; padding: .9rem 1rem .45rem; border: 1px solid var(--line); border-radius: .85rem; background: #fff8ed; font-size: .88rem; text-align: start; line-height: 1.4; }
+.movie-capacity > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: .75rem; }
+.movie-capacity b { font-variant-numeric: tabular-nums; }
+.movie-capacity small { color: var(--muted); font-size: .8rem; }
+.movie-capacity > strong { color: var(--accent-dark); font-size: .88rem; }
+.movie-capacity .movie-link { margin: 0; font-size: .83rem; }
 .movie-music { display: flex; align-items: flex-end; gap: .75rem; }
 .movie-score { min-width: 0; text-align: start; }
 .movie-score button svg { flex: none; }

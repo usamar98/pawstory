@@ -34,7 +34,7 @@ function AdminVideo({ locale, plans, sample }: { locale: Locale; plans: AdminPla
           <ArrowRight size={18} aria-hidden="true" />
         </a>
       </li>)}</ul>
-      <p className="movie-wait">{text.adminBudget}</p>
+      <p className="movie-wait">{text.adminNote}</p>
       <nav>{dashboard}</nav>
     </section>
     <div className="movie-view">{sample}</div>
@@ -44,9 +44,9 @@ function AdminVideo({ locale, plans, sample }: { locale: Locale; plans: AdminPla
       <strong>{text.adminTitle} · {phrase(locale, selected.tier)} · {comicFeatures(locale, selected.tier).lengths}</strong>
       <a href="#admin">{text.adminChange}</a>
       {dashboard}
-      <span>{text.adminBudget}</span>
+      <span>{text.adminNote}</span>
     </div>
-    <VideoMaker key={selected.id} adminTest={selected.id} tier={selected.tier} started={false} text={text} sample={sample} />
+    <VideoMaker locale={locale} key={selected.id} adminTest={selected.id} tier={selected.tier} started={false} text={text} sample={sample} />
   </>;
 }
 
@@ -130,6 +130,6 @@ export function VideoAccess({ locale, offers, sample }: { locale: Locale; offers
       <strong>{phrase(locale, access.tier)} · {features.video} · {features.lengths}</strong>
       <a href={`/${locale}/orders/${access.orderId}`}>{phrase(locale, "orderTitle")}</a>
     </div>
-    <VideoMaker key={access.orderId} {...access} text={editorText(locale)} sample={sample} />
+    <VideoMaker locale={locale} key={access.orderId} {...access} text={editorText(locale)} sample={sample} />
   </>;
 }

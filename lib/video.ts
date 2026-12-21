@@ -24,6 +24,14 @@ export type VideoMusic = (typeof videoMusic)[number];
 export const sceneSeconds = 5;
 export const sceneCount = (duration: VideoDuration) => Number(duration) / sceneSeconds;
 export type MovieSource = { orderId: string; adminTest?: never } | { adminTest: string; orderId?: never };
+export type VideoCapacity = {
+  remaining: number;
+  reserved: number;
+  blocked?: "paused" | "unavailable" | "planDisabled" | "sessionLimit" | "networkLimit";
+  // Cost and provider balance are only returned for an authenticated admin.
+  sceneCents?: number;
+  falCents?: number | null;
+};
 export type VideoPlan = {
   id: string; motion: VideoMotion; customMotion?: string; ratio: VideoRatio; duration: VideoDuration; index: number;
   orderId?: string; adminTest?: string;

@@ -1,4 +1,5 @@
-import { languageNames, locales, tiers } from "@/lib/core";
+import { languageNames, languageTags, locales, tiers, type Locale } from "@/lib/core";
+import { editorText } from "@/lib/marketing/video-editor";
 import { homeCopy } from "@/lib/marketing/home-copy";
 import {
   reportingCurrencies, type loadOwnerAdSpend, type loadOwnerSettings, type loadOwnerThemes, type OwnerMetrics,
@@ -176,7 +177,8 @@ type Settings = Awaited<ReturnType<typeof loadOwnerSettings>>;
 type Themes = Awaited<ReturnType<typeof loadOwnerThemes>>;
 type AdSpend = Awaited<ReturnType<typeof loadOwnerAdSpend>>;
 
-export function AdminControls({ configuration, themes, spend, support }: {
+export function AdminControls({ configuration, themes, spend, support, locale }: {
+  locale: Locale;
   configuration?: Settings;
   themes?: Themes;
   spend?: AdSpend;
@@ -186,7 +188,7 @@ export function AdminControls({ configuration, themes, spend, support }: {
     <div className="admin-control-grid" id="operations">
       <section className="admin-panel" aria-labelledby="admin-budget">
         <h2 id="admin-budget">Generation controls</h2>
-        {configuration ? <LimitsForm configuration={configuration} /> : <p className="admin-note">Generation settings are temporarily unavailable.</p>}
+        {configuration ? <LimitsForm configuration={configuration} locale={locale} /> : <p className="admin-note">Generation settings are temporarily unavailable.</p>}
       </section>
 
       <section className="admin-panel" aria-labelledby="admin-themes">
@@ -232,16 +234,22 @@ export function AdminControls({ configuration, themes, spend, support }: {
   );
 }
 
-function LimitsForm({ configuration }: { configuration: Settings }) {
-  const { settings, limits, videoRequests, dailyVideos, videoCents } = configuration;
+function LimitsForm({ configuration, locale }: { configuration: Settings; locale: Locale }) {
+  const { settings, limits, usage, dailyVideos, videoCents } = configuration;
+  const t = editorText(locale);
+  const usd = new Intl.NumberFormat(languageTags[locale], { style: "currency", currency: "USD" });
   return (
     <>
-      <h3>AI pet videos today (UTC)</h3>
+      <h3>{t.budgetTitle} · {t.resetTime}</h3>
       <p className="admin-note">
-        {videoRequests === null ? "Usage is unavailable." : `${videoRequests} of ${dailyVideos} five-second scenes reserved.`}
-        {" "}The daily AI budget sets aside {money(dailyVideos * videoCents, "usd")} for videos at an estimated {money(videoCents, "usd")} per scene. A 30-second video uses six scenes.
-        Failed submissions can use a slot. Check fal for actual charges.
+        {usage ? <>
+          {t.customerScenes} · {usage.customers} / {dailyVideos} · {usd.format(usage.customers * videoCents / 100)}<br />
+          {t.adminScenes} · {usage.admin} · {usd.format(usage.admin * videoCents / 100)}<br />
+          {t.bookSpend} · {usd.format(usage.books / 100)}<br />
+          <strong>{t.availableBudget} · {usd.format(usage.remaining / 100)}</strong>
+        </> : t.usageUnavailable}
       </p>
+      <p className="admin-note">{t.adminNote} {t.adminHold}</p>
       <p className="admin-note">Use lower limits here to stay within the environment caps. Leave a limit blank to use its environment value. Pausing stops new checkout and work claims. Requests already submitted to providers can still finish.</p>
       <AdminForm key={settings.updated_at} action="limits" label="Save generation settings">
         <input type="hidden" name="revision" value={settings.updated_at} />

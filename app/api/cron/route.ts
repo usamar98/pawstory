@@ -1,6 +1,7 @@
 import { brandName } from "@/lib/brand";
 import { advanceJob, type GenerationJob, GenerationError, type JobAdvance } from "@/lib/generation/worker";
 import { hasDatabase, setting } from "@/lib/server/config";
+import { bookBudgetRpc } from "@/lib/server/ai-budget";
 import { removePrivate, rpc, runtimeSettings } from "@/lib/server/db";
 import { deliverMarketingPurchases } from "@/lib/server/meta";
 import { runEmailQueue } from "@/lib/server/email";
@@ -72,13 +73,12 @@ async function runGeneration(started: number) {
   let processed = 0;
   let blocked = false;
   for (let round = 0; round < roundLimit && Date.now() - started < workerStartWindowMs; round += 1) {
-    const jobs = await rpc<GenerationJob[]>("claim_generation_jobs", {
+    const jobs = await bookBudgetRpc<GenerationJob[]>("claim_generation_jobs", {
       p_limit: Math.min(batchSize, settings.concurrency),
       p_concurrency: settings.concurrency,
       p_lease_seconds: leaseSeconds,
-      p_daily_ai_cents: settings.dailyAi,
       p_daily_preview_cents: settings.dailyPreview,
-    });
+    }, settings);
     if (!jobs.length) break;
     const settled = await Promise.allSettled(jobs.map(advanceLeasedJob));
     for (const result of settled) {

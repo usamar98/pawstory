@@ -6,9 +6,10 @@ import { requireAdminVideo } from "@/lib/server/admin-video";
 import { videoEnabled } from "@/lib/server/config";
 import { claimScene, deliverScene, releaseScene, requireVideoOrder } from "@/lib/server/paid-video";
 import { maxPhotoBytes, normalizePhoto, parseUpload } from "@/lib/server/input";
-import { assertOrigin, errorResponse, ipHash, isId, noStore, rateLimit, RequestError, session } from "@/lib/server/security";
-import { nextScene, reserveVideo, verifyContinuation, videoForTicket, videoTicket } from "@/lib/server/video";
-import { includedDurations, motionLimit, motionText, needsAnchor, sceneCount, videoDurations, videoMotions, videoRatios, type MovieSource } from "@/lib/video";
+import { assertOrigin, errorResponse, ipHash, noStore, rateLimit, RequestError, session } from "@/lib/server/security";
+import { nextScene, verifyContinuation, videoForTicket, videoTicket } from "@/lib/server/video";
+import { movieSource, reserveVideo } from "@/lib/server/video-budget";
+import { includedDurations, motionLimit, motionText, needsAnchor, sceneCount, videoDurations, videoMotions, videoRatios } from "@/lib/video";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -21,14 +22,6 @@ const submission = z.strictObject({
   customMotion: z.string().optional(),
 });
 
-function movieSource(headers: Headers): MovieSource {
-  const orderId = headers.get("x-pawstory-order")?.toLowerCase();
-  const adminTest = headers.get("x-pawstory-admin-video");
-  if (adminTest === null && isId(orderId)) return { orderId };
-  if (adminTest && orderId === undefined) return { adminTest };
-  throw new RequestError("orderRequired", 403);
-}
-
 export async function POST(request: Request) {
   try {
     assertOrigin(request);
@@ -36,8 +29,10 @@ export async function POST(request: Request) {
     if (!videoEnabled()) throw new RequestError("unavailable", 503);
     const ip = ipHash(request);
     const continuation = request.headers.get("x-pawstory-next");
-    if (continuation) await rateLimit("video:continuation:" + ip, 45, 300);
-    else await rateLimit("video:ingress:" + ip, 12, 300);
+    if (source.orderId) {
+      if (continuation) await rateLimit("video:continuation:" + ip, 45, 300, "burstLimit");
+      else await rateLimit("video:ingress:" + ip, 12, 300, "burstLimit");
+    }
     const tier = source.adminTest === undefined ? await requireVideoOrder(source.orderId) : await requireAdminVideo(source.adminTest);
     const form = await parseUpload(request, maxPhotoBytes * 2 + 16_384);
     const input = submission.safeParse(Object.fromEntries(form));
@@ -59,8 +54,7 @@ export async function POST(request: Request) {
     verifyContinuation(owner, plan, continuation);
     const jpeg = await normalizePhoto(photo);
     const end = anchor ? await normalizePhoto(anchor) : undefined;
-    // Only a purchase consumes a fulfillment receipt. Both flows reserve the
-    // same per-scene budget and enforce the session, IP and replay limits.
+    // Only a purchase consumes a fulfillment receipt or customer quota.
     const receipt = source.orderId ? await claimScene(source.orderId, index) : undefined;
     let requestId: string;
     try {
