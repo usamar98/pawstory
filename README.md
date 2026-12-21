@@ -28,6 +28,14 @@ npm run build
 
 Use `npm run test:browser` after the build with an installed Playwright Chromium browser. Set `PAWSTORY_BROWSER_PATH` to use an existing Chromium executable. The check intercepts browser requests and reads the production build from disk. It writes screenshots to `test-results/`. Run `npm run test:brand` to check all public pages, internal links, search metadata and crawler files. Run `node scripts/check-brand.mjs --live` for read-only checks against the deployed site.
 
+## Offline flipbooks
+
+From a completed order, select **Download flipbook** and open the saved `.html` file in a web browser with JavaScript enabled. Select the cover to start, use the arrow buttons, keyboard or swipes to turn pages, and press Escape to return to the cover. A narrow window shows one page at a time. **Download PDF** remains available for printing and PDF readers.
+
+The download contains the illustrated cover, optional dedication, finished pages, captions, fonts and the same reader used on the website. Anyone with the file can read it offline. Original uploads, private links, order details and analytics are excluded. The existing order access checks apply each time a customer downloads a copy.
+
+The build, test and development scripts bundle the reader in `out/reader.json` with esbuild. The order handler streams one illustration at a time from private storage so larger books can exceed the [buffered response limit on Vercel](https://vercel.com/docs/functions/limitations). No new database fields or credentials are required.
+
 ## Pet video maker
 
 The optional [browser AAC encoder and FFmpeg notices](public/licenses/video-audio.txt) include source and rebuild links. The editor loads the encoder only if the browser cannot encode AAC natively.

@@ -8,6 +8,7 @@ import { checkFunnel } from "./check-funnel.mjs";
 import { checkPixel } from "./check-pixel.mjs";
 import { checkPhotoSelection } from "./check-photo-selection.mjs";
 import { checkPayments } from "./check-payments.mjs";
+import { checkOfflineBook } from "./check-offline-book.mjs";
 
 const origin = "https://pawstory.test";
 const root = process.cwd();
@@ -237,6 +238,7 @@ try {
   await checkFounderRecovery(browser, siteUrl);
   await checkPhotoSelection(browser, dispatch, origin);
   await checkPayments(browser, dispatch, origin);
+  await checkOfflineBook(browser, dispatch, origin);
   await checkFunnel(browser, dispatch, origin);
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 980 } });
   await desktop.route("**/*", dispatch);

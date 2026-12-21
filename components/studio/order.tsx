@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { Copy, Download, ExternalLink, Film } from "lucide-react";
+import { BookOpen, Copy, Download, ExternalLink, Film } from "lucide-react";
 import { useEffect, useState } from "react";
-import { publicUrl } from "@/lib/brand";
+import { brandName, publicUrl } from "@/lib/brand";
 import type { Locale, Theme, Tier } from "@/lib/core";
 import { comicFeatures, errorText, phrase, themeName, type PhraseKey } from "@/lib/messages";
+import { readerLabels, type ComicPage } from "@/lib/reader";
 import { track } from "@/lib/client/analytics";
 import { PhotoDeletion } from "./photo-deletion";
-import { ComicReader, type ComicPage } from "./comic-reader";
+import { ComicReader } from "./comic-reader";
 
 type DeliveredItem = {
   id: string; theme: Theme; title: string | null; pdf: boolean; cover: boolean; square: boolean; story: boolean;
@@ -97,12 +98,35 @@ function Comic({ item, id, locale }: { item: DeliveredItem; id: string; locale: 
   const [publishConsent, setPublishConsent] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [book, setBook] = useState<"idle" | "preparing" | "error">("idle");
+  const hasBook = item.cover && item.pages.length > 0;
   const [error, setError] = useState("");
   const title = item.title ?? themeName(locale, item.theme);
   const asset = (kind: string, more = "") => `/api/orders/${id}/asset?item=${item.id}&kind=${kind}${more}`;
   const sharePath = slug ? `/${locale}/share/${slug}` : "";
   const shareUrl = sharePath ? publicUrl(sharePath) : "";
   const shareEncoded = encodeURIComponent(shareUrl);
+
+  async function downloadBook() {
+    if (book === "preparing") return;
+    setBook("preparing");
+    try {
+      const response = await fetch(asset("book", `&locale=${locale}`), { cache: "no-store", redirect: "error" });
+      if (!response.ok || response.headers.get("content-type")?.split(";")[0] !== "application/octet-stream") throw new Error();
+      const file = await response.blob();
+      // An interrupted stream must never leave a partial book in Downloads.
+      if (await file.slice(-7).text() !== "</html>") throw new Error();
+      const link = document.createElement("a");
+      const name = title.replace(/[^\p{L}\p{M}\p{N} -]+/gu, "").trim().slice(0, 72);
+      link.download = `${brandName}-${name || "book"}.html`;
+      link.href = URL.createObjectURL(file);
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+      setBook("idle");
+    } catch { setBook("error"); }
+  }
 
   async function updateShare(publish: boolean) {
     if (publishing || (publish && !publishConsent)) return;
@@ -135,13 +159,21 @@ function Comic({ item, id, locale }: { item: DeliveredItem; id: string; locale: 
 
   return <article className="studio-card">
     <h2>{title}</h2>
-    <div className="studio-actions">
+    <div className="studio-actions studio-downloads">
       {item.pdf && <a className="site-button" href={asset("pdf")}><Download size={16} aria-hidden="true"/>{t("downloadPdf")}</a>}
+      {hasBook && <button className="site-button" type="button" disabled={book === "preparing"} aria-describedby={`book-help-${item.id}`}
+        onClick={() => void downloadBook()}>
+        <BookOpen size={17} aria-hidden="true"/>{t(book === "preparing" ? "bookPreparing" : "downloadBook")}
+      </button>}
+    </div>
+    {hasBook && <p className="studio-note" id={`book-help-${item.id}`} role="status">{t(book === "preparing" ? "bookPreparing" : "bookHelp")}</p>}
+    {book === "error" && <p role="alert" className="studio-error">{t("bookError")}</p>}
+    <ComicReader labels={readerLabels(locale)} pages={item.pages} source={asset("page")} title={title}/>
+    <div className="studio-actions studio-downloads">
       {item.cover && <a className="site-button secondary" href={asset("cover", "&download=1")}>{t("downloadCover")}</a>}
       {item.square && <a className="site-button secondary" href={asset("square", "&download=1")}>{t("square")}</a>}
       {item.story && <a className="site-button secondary" href={asset("story", "&download=1")}>{t("storyAsset")}</a>}
     </div>
-    <ComicReader locale={locale} pages={item.pages} source={asset("page")} title={title}/>
     <section className="mt-6 border-t border-[var(--line)] pt-5">
       <h3>{t("share")}</h3>
       {!slug ? <>

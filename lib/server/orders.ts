@@ -40,12 +40,13 @@ export async function getOwnedOrder(id: string) {
 
 type ItemRow = {
   id: string; theme: Theme; status: string; title: string | null; cover_path: string | null;
+  pages: number; dedication: string | null;
   pdf_path: string | null; share_square_path: string | null; share_story_path: string | null;
 };
 
 export async function orderItems(orderId: string): Promise<ItemRow[]> {
   const { data, error } = await db().from("order_items")
-    .select("id,theme,status,title,cover_path,pdf_path,share_square_path,share_story_path")
+    .select("id,theme,status,title,cover_path,pages,dedication,pdf_path,share_square_path,share_story_path")
     .eq("order_id", orderId).order("created_at").order("id");
   if (error) throw error;
   return data as ItemRow[];

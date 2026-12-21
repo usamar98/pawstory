@@ -1,0 +1,51 @@
+/* Shared with the standalone book, which has no access to the website. */
+:root {
+  --cream: #fff8eb;
+  --paper: #fffcf5;
+  --ink: #29221e;
+  --muted: #6f5d54;
+  --line: #e7d7c4;
+  --accent: #b83a25;
+  --accent-dark: #8f2b1a;
+  --accent-soft: #fbe3d7;
+  --shadow: 0 20px 60px #4a271617;
+  --font-body: "DM Sans", Arial, sans-serif;
+  --font-display: "Instrument Serif", Georgia, serif;
+  scroll-behavior: smooth;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-width: 280px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+}
+button, input, textarea, select { font: inherit; }
+button:not(:disabled) { cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px; }
+
+.site-wordmark {
+  display: inline-flex; align-items: center; text-decoration: none; gap: 9px; width: fit-content;
+  white-space: nowrap; font: 400 2.14rem/1 var(--font-display); letter-spacing: -.065rem;
+}
+.site-wordmark-icon {
+  flex: none;
+  display: grid; place-items: center; background: var(--accent); color: white; width: 31px; height: 31px;
+  border-radius: 9px 9px 10px 6px; transform: rotate(-8deg);
+}
+
+.site-button {
+  display: inline-flex; gap: 9px; align-items: center; justify-content: center; padding: .74rem 1.15rem;
+  min-height: 46px; border: 1px solid transparent; border-radius: 9px;
+  background: var(--accent); color: white; text-decoration: none; font-weight: 700; font-size: .91rem; line-height: 1.25;
+  transition: background-color .16s ease, box-shadow .16s ease;
+}
+.site-button:not(:disabled):hover { background: var(--accent-dark); }
+.site-button:disabled { opacity: .59; cursor: default; }
+.site-button.secondary { color: var(--ink); border-color: #cdb6a0; background: var(--paper); }
+.site-button.secondary:not(:disabled):hover { background: var(--cream); }
+.site-button.quiet { color: var(--accent-dark); background: transparent; padding-inline: .7rem; }
+.site-button.quiet:not(:disabled):hover { background: var(--accent-soft); }

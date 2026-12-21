@@ -1,13 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import { ArrowLeft, ArrowRight, Download } from "lucide-react";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { BookSpread } from "@/components/book";
-import type { Locale } from "@/lib/core";
-import { phrase, type PhraseKey } from "@/lib/messages";
+import { brandName } from "@/lib/brand";
+import type { ComicPage, ReaderLabels } from "@/lib/reader";
 
-export type ComicPage = { number: number; text: string; dialogue: string };
 const spreadQuery = "(min-width: 800px)";
 function subscribeToWidth(notify: () => void) {
   const query = window.matchMedia(spreadQuery);
@@ -15,10 +13,10 @@ function subscribeToWidth(notify: () => void) {
   return () => query.removeEventListener("change", notify);
 }
 
-type ReaderProps = { locale: Locale; title: string; pages: ComicPage[]; source: string };
+type ReaderProps = { labels: ReaderLabels; title: string; pages: ComicPage[]; source: string | string[] };
 
-export function ComicReader({ locale, title, pages, source }: ReaderProps) {
-  const t = (key: PhraseKey) => phrase(locale, key);
+export function ComicReader({ labels, title, pages, source }: ReaderProps) {
+  const reader = useRef<HTMLElement>(null);
   const wide = useSyncExternalStore(subscribeToWidth, () => window.matchMedia(spreadQuery).matches, () => false);
   const [{ position, direction }, setCursor] = useState({ position: 0, direction: 0 });
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -26,24 +24,37 @@ export function ComicReader({ locale, title, pages, source }: ReaderProps) {
   const start = position - position % step;
   const visible = pages.slice(start, start + step);
   const [first, second] = visible;
-  if (!first) return null;
 
   function turn(delta: -1 | 1) {
     const next = start + delta * step;
     if (next >= 0 && next < pages.length) setCursor({ position: next, direction: delta });
   }
 
+  const onArrow = useEffectEvent((event: KeyboardEvent) => {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+    // An order can contain several readers. The standalone file has just one.
+    if (typeof source === "string" && !reader.current?.contains(document.activeElement)) return;
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      turn(event.key === "ArrowLeft" ? -1 : 1);
+    }
+  });
+  useEffect(() => {
+    const navigate = (event: KeyboardEvent) => onArrow(event);
+    window.addEventListener("keydown", navigate);
+    return () => window.removeEventListener("keydown", navigate);
+  }, []);
+  if (!first) return null;
+
+  const image = (number: number, save = false) => typeof source === "string"
+    ? `${source}&page=${number}${save ? "&download=1" : ""}` : source[number];
   const pageArt = (page: ComicPage) => (
-    <Image unoptimized src={`${source}&page=${page.number}`} width={900} height={1200}
-      alt={`${t("page")} ${page.number} · ${title}`} draggable={false} />
+    // eslint-disable-next-line @next/next/no-img-element -- Same original JPEG in the private viewer and the standalone file.
+    <img src={image(page.number)} width={900} height={1200}
+      alt={`${labels.page} ${page.number} · ${title}`} draggable={false} />
   );
 
-  return <figure className="studio-reader mt-7" aria-label={t("reader")} tabIndex={0}
-    onKeyDown={(event) => {
-      if (event.altKey || event.ctrlKey || event.metaKey) return;
-      if (event.key === "ArrowLeft") turn(-1);
-      if (event.key === "ArrowRight") turn(1);
-    }}>
+  return <figure className="studio-reader mt-7" aria-label={labels.reader} ref={reader} tabIndex={0}>
     <div className="studio-sheets" data-turn={direction} onTouchStart={({ touches }) => {
       touch.current = touches.length === 1 ? { x: touches[0].clientX, y: touches[0].clientY } : null;
     }} onTouchEnd={({ changedTouches }) => {
@@ -56,18 +67,19 @@ export function ComicReader({ locale, title, pages, source }: ReaderProps) {
       <BookSpread key={start} left={pageArt(first)} right={second && pageArt(second)} />
     </div>
     <div className="studio-reader-controls">
-      <button type="button" className="site-button secondary" aria-label={t("prevPage")} disabled={start === 0} onClick={() => turn(-1)}><ArrowLeft size={18} aria-hidden="true"/></button>
-      <span role="status">{t("page")} {visible.map((page) => page.number).join("–")} / {pages.length}</span>
-      <button type="button" className="site-button secondary" aria-label={t("nextPage")} disabled={start + step >= pages.length} onClick={() => turn(1)}><ArrowRight size={18} aria-hidden="true"/></button>
+      <button type="button" className="site-button secondary" aria-label={labels.prevPage} disabled={start === 0} onClick={() => turn(-1)}><ArrowLeft size={18} aria-hidden="true"/></button>
+      <span role="status">{labels.page} {visible.map((page) => page.number).join("–")} / {pages.length}</span>
+      <button type="button" className="site-button secondary" aria-label={labels.nextPage} disabled={start + step >= pages.length} onClick={() => turn(1)}><ArrowRight size={18} aria-hidden="true"/></button>
     </div>
     <figcaption className="studio-reader-caption">
       <details>
-        <summary>{t("pageText")}</summary>
+        <summary>{labels.pageText}</summary>
         {visible.map((page) => <p key={page.number}><strong>{page.number}.</strong> {page.text} {page.dialogue && <q>{page.dialogue}</q>}</p>)}
       </details>
       {visible.map((page) => (
-        <a key={page.number} className="site-button quiet" href={`${source}&page=${page.number}&download=1`}>
-          <Download size={16} aria-hidden="true"/>{t("downloadPage")}{second && ` · ${page.number}`}
+        <a key={page.number} className="site-button quiet" href={image(page.number, true)}
+          download={typeof source === "string" ? undefined : `${brandName}-page-${page.number}.jpg`}>
+          <Download size={16} aria-hidden="true"/>{labels.downloadPage}{second && ` · ${page.number}`}
         </a>
       ))}
     </figcaption>

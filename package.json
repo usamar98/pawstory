@@ -6,13 +6,13 @@
     "node": "22.x"
   },
   "scripts": {
-    "dev": "next dev",
+    "dev": "node scripts/build-reader.mjs && next dev",
     "prebuild": "tsx scripts/register-adventures.ts && tsx scripts/configure-payments.ts",
-    "build": "next build --webpack",
+    "build": "node scripts/build-reader.mjs && next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --conditions=react-server --test tests/*.test.ts",
+    "test": "node scripts/build-reader.mjs && node --import tsx --conditions=react-server --test tests/*.test.ts",
     "test:brand": "node scripts/check-brand.mjs",
     "test:browser": "node scripts/browser-check.mjs"
   },
@@ -41,6 +41,7 @@
     "@types/node": "22.20.7",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.0",
     "playwright-core": "1.65.2",

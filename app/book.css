@@ -193,3 +193,12 @@ html:has(.book-dialog[open]) { overflow: hidden; }
   }
   @keyframes unfold-book { from { transform: perspective(1500px) rotateY(var(--turn-angle, 70deg)); } }
 }
+
+.studio-reader { display: grid; justify-items: center; gap: 1.2rem; }
+.studio-sheets { width: 100%; display: grid; justify-items: center; }
+.studio-sheets .book-spread::before { height: 3.7%; }
+.studio-reader-controls { display: flex; align-items: center; justify-content: space-between; width: min(100%, 470px); gap: 8px; font-weight: 600; }
+.studio-reader-controls button { padding: 10px; }
+.studio-reader-caption { width: min(100%, 64ch); font-size: .92rem; color: var(--muted); text-align: center; }
+.studio-reader-caption summary { padding: .6rem; cursor: pointer; }
+.studio-reader-caption p { text-align: start; overflow-wrap: anywhere; }
