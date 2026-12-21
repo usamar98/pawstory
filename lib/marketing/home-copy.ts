@@ -29,7 +29,8 @@ type HomeCopy = {
   styleIntro: string;
   styles: Record<Style, StyleCopy>;
   pricingTitle: string;
-  comparisonTitle: string;
+  pricingHeadline: [string, string];
+  includedTitle: string;
   pricingIntro: string;
   ordersPaused: string;
   planNames: [string, string, string];
@@ -74,8 +75,9 @@ export const homeCopy: Record<Locale, HomeCopy> = {
       cinematic: { title: "Cinematic 3D", body: "Expressive faces and soft, movie-like lighting.", alt: "Example pet in a three-dimensional animated style" },
       watercolor: { title: "Watercolor Storybook", body: "Soft washes and the warmth of a hand-painted book.", alt: "Example pet painted in soft watercolor washes" },
     },
-    pricingTitle: "Choose your comic", comparisonTitle: "Comics & AI videos",
-    pricingIntro: "Preview the cover for free. Each paid comic package includes one AI pet video with music.",
+    pricingTitle: "Choose your comic", pricingHeadline: ["Pay once.", "No subscription."],
+    includedTitle: "Included in every package",
+    pricingIntro: "Preview your pet’s comic cover for free before you buy.",
     planNames: ["Basic", "Premium", "Ultimate Gift Bundle"], planTag: "Recommended",
     tax: "You’ll see the final total, including applicable tax, before you pay.", available: "Preview my cover", unavailable: "Currently unavailable",
     faqTitle: "A few things you might be wondering",
@@ -121,10 +123,11 @@ export const homeCopy: Record<Locale, HomeCopy> = {
       cinematic: { title: "3D wie im Kino", body: "Ausdrucksstarke Gesichter und warmes Licht wie im Animationsfilm.", alt: "Dreidimensional illustrierte Haustierfigur" },
       watercolor: { title: "Aquarell-Bilderbuch", body: "Zarte Farbverläufe wie in einem handgemalten Bilderbuch.", alt: "Haustier in sanften Aquarellfarben" },
     },
-    pricingTitle: "Wähle dein Comicpaket", comparisonTitle: "Comics & KI-Videos",
-    pricingIntro: "Deine Covervorschau ist kostenlos. Jedes gekaufte Comicpaket enthält ein KI-Tiervideo mit Musik.",
+    pricingTitle: "Wähle dein Comicpaket", pricingHeadline: ["Einmal zahlen.", "Kein Abo."],
+    includedTitle: "In jedem Paket enthalten",
+    pricingIntro: "Sieh dir das Comiccover mit deinem Tier vor dem Kauf kostenlos an.",
     planNames: ["Basis", "Premium", "Großes Geschenkpaket"], planTag: "Empfohlen",
-    tax: "Den Gesamtbetrag inklusive anfallender Steuern siehst du vor der Zahlung.", available: "Kostenlose Covervorschau", unavailable: "Derzeit nicht verfügbar",
+    tax: "Den Gesamtbetrag inklusive anfallender Steuern siehst du vor der Zahlung.", available: "Cover ansehen", unavailable: "Derzeit nicht verfügbar",
     faqTitle: "Häufige Fragen",
     ordersPaused: "Zurzeit kannst du keinen kostenpflichtigen Comic bestellen.",
     faq: [
@@ -168,10 +171,11 @@ export const homeCopy: Record<Locale, HomeCopy> = {
       cinematic: { title: "Animation 3D", body: "Des regards expressifs et la lumière douce d’un film d’animation.", alt: "Personnage animal illustré dans un style d’animation 3D" },
       watercolor: { title: "Album à l’aquarelle", body: "Des touches de couleur légères, comme dans un album peint à la main.", alt: "Animal illustré à l’aquarelle avec des couleurs douces" },
     },
-    pricingTitle: "Choisissez votre formule", comparisonTitle: "BD et vidéos IA",
-    pricingIntro: "Découvrez la couverture gratuitement. Chaque formule payante inclut une BD et une vidéo IA de votre animal en musique.",
+    pricingTitle: "Choisissez votre formule", pricingHeadline: ["Un seul paiement.", "Sans abonnement."],
+    includedTitle: "Dans chaque formule",
+    pricingIntro: "Découvrez gratuitement la couverture de la BD de votre animal avant d’acheter.",
     planNames: ["Essentiel", "Premium", "Coffret cadeau"], planTag: "Recommandé",
-    tax: "Le montant total, taxes applicables comprises, s’affiche avant le paiement.", available: "Voir ma couverture gratuite", unavailable: "Indisponible pour le moment",
+    tax: "Le montant total, taxes applicables comprises, s’affiche avant le paiement.", available: "Voir ma couverture", unavailable: "Indisponible pour le moment",
     faqTitle: "Vos questions, nos réponses",
     ordersPaused: "Les commandes de BD payantes sont indisponibles pour le moment.",
     faq: [
@@ -215,10 +219,11 @@ export const homeCopy: Record<Locale, HomeCopy> = {
       cinematic: { title: "Animação 3D", body: "Expressões cheias de vida e luz suave de filme.", alt: "Exemplo de personagem pet em estilo de animação 3D" },
       watercolor: { title: "Livro em Aquarela", body: "Cores suaves com o encanto de um livro pintado à mão.", alt: "Exemplo de pet ilustrado em tons suaves de aquarela" },
     },
-    pricingTitle: "Escolha seu pacote", comparisonTitle: "Gibis e vídeos com IA",
-    pricingIntro: "Veja a capa grátis. Cada pacote pago inclui um gibi e um vídeo do seu pet com IA e música.",
+    pricingTitle: "Escolha seu pacote", pricingHeadline: ["Pague uma vez.", "Sem assinatura."],
+    includedTitle: "Em todos os pacotes",
+    pricingIntro: "Veja grátis a capa do gibi do seu pet antes de comprar.",
     planNames: ["Básico", "Premium", "Pacote Presente"], planTag: "Recomendado",
-    tax: "O total com os impostos aplicáveis aparece antes do pagamento.", available: "Ver minha capa grátis", unavailable: "Indisponível no momento",
+    tax: "O total com os impostos aplicáveis aparece antes do pagamento.", available: "Ver minha capa", unavailable: "Indisponível no momento",
     faqTitle: "Perguntas frequentes",
     ordersPaused: "No momento, os pedidos de gibis pagos estão indisponíveis.",
     faq: [
@@ -262,10 +267,11 @@ export const homeCopy: Record<Locale, HomeCopy> = {
       cinematic: { title: "Animación 3D", body: "Caritas expresivas y la luz cálida de una película animada.", alt: "Personaje animal dibujado con estilo de animación 3D" },
       watercolor: { title: "Cuento en Acuarela", body: "Tonos suaves como los de un álbum pintado a mano.", alt: "Mascota de ejemplo ilustrada con tonos suaves de acuarela" },
     },
-    pricingTitle: "Elige tu paquete", comparisonTitle: "Cómics y videos con IA",
-    pricingIntro: "Mira la portada gratis. Cada paquete de pago incluye un cómic y un video de tu mascota con IA y música.",
+    pricingTitle: "Elige tu paquete", pricingHeadline: ["Paga una vez.", "Sin suscripción."],
+    includedTitle: "En todos los paquetes",
+    pricingIntro: "Mira gratis la portada del cómic de tu mascota antes de comprar.",
     planNames: ["Básico", "Premium", "Paquete de Regalo"], planTag: "Recomendado",
-    tax: "Verás el total con los impuestos aplicables antes de pagar.", available: "Ver mi portada gratis", unavailable: "Por ahora no está disponible",
+    tax: "Verás el total con los impuestos aplicables antes de pagar.", available: "Ver mi portada", unavailable: "Por ahora no está disponible",
     faqTitle: "Preguntas frecuentes",
     ordersPaused: "Por el momento no se pueden comprar cómics.",
     faq: [

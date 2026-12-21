@@ -83,6 +83,25 @@ async function checkShowcase(page, locale, width) {
     [1, 2].map(n => `/art/super-milo/${locale}-${n}.webp`));
 }
 
+async function checkPricingLayout(page, locale, width) {
+  const at = locale + " at " + width;
+  assert.ok(await page.locator(".ps-plan .ps-price, .ps-plan .ps-button, .ps-contents h4").evaluateAll(items =>
+    items.every(item => item.scrollWidth <= item.clientWidth + 1)), "Pricing overflows in " + at);
+  const strips = await page.locator(".ps-filmstrip").evaluateAll(rows =>
+    rows.map(row => ({ y: row.getBoundingClientRect().top, width: row.offsetWidth, height: row.offsetHeight })));
+  assert.ok(strips.length >= 2 && strips.every(strip => strip.height > 45), "Missing filmstrips in " + at);
+  const stacked = width <= 700 || (width < 960 && strips.length === 3);
+  for (const [index, strip] of strips.slice(1).entries()) {
+    const previous = strips[index];
+    if (stacked) {
+      assert.ok(strip.y > previous.y + previous.height, "Overlapping plans in " + at);
+    } else {
+      assert.equal(strip.y, previous.y, "Misaligned filmstrips in " + at);
+      assert.ok(strip.width > previous.width && Math.abs(strip.height - previous.height) <= 1, "Uneven frames in " + at);
+    }
+  }
+}
+
 async function checkFit(page) {
   const brand = page.locator(".site-header .site-wordmark");
   if (await brand.count()) {
@@ -140,6 +159,8 @@ const browser = await chromium.launch({
 });
 try {
   const { siteUrl } = await tsImport("../lib/brand.ts", import.meta.url);
+  const { formatPrice } = await tsImport("../lib/core.ts", import.meta.url);
+  const { comicFeatures } = await tsImport("../lib/messages.ts", import.meta.url);
   await checkPixel(browser, route => serveBuild(route, siteUrl), siteUrl);
   await checkFunnel(browser, dispatch, origin);
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 980 } });
@@ -187,12 +208,26 @@ try {
       nodes.map(node => JSON.parse(node.textContent)).filter(data => data["@type"] === "Product"));
     assert.deepEqual(comicLinks.map(href => new URL(href).search), products.flatMap(product =>
       product.offers.map(offer => new URL(offer.url).search)));
-    for (const [tier, pages] of [["basic", "6"], ["premium", "12"]]) {
+    const hasBundle = await prices.locator(".ps-plan-ultimate").count() > 0;
+    const frames = hasBundle ? { basic: 3, premium: 4, ultimate: 6 } : { basic: 4, premium: 6 };
+    for (const [tier, count] of Object.entries(frames)) {
       const plan = prices.locator(".ps-plan-" + tier);
-      assert.match(await plan.locator("li").first().innerText(), new RegExp("^" + pages + " "));
-      assert.match(await plan.locator("ul").innerText(), /PDF/);
-      assert.equal(await plan.locator(".book-jacket").count(), 1);
+      const features = comicFeatures(locale, tier);
+      assert.equal(await plan.locator(".ps-price").textContent(), formatPrice(locale, tier));
+      assert.equal(await plan.locator("li").first().innerText(), features.pages + " · " + features.pets);
+      const benefits = await plan.locator("ul").innerText();
+      for (const extra of features.extras) assert.ok(benefits.includes(extra));
+      assert.equal(await plan.locator(".ps-filmstrip img").count(), count);
+      if (await plan.locator("a").count()) {
+        assert.equal(await plan.locator("a").getAttribute("href"), `/${locale}/create?tier=${tier}`);
+        assert.equal(await plan.locator(".ps-plan-tag").count(), tier === "premium" ? 1 : 0);
+      }
     }
+    const shared = comicFeatures(locale, "basic");
+    assert.deepEqual(await prices.locator(".ps-contents h4").allTextContents(),
+      [shared.video, shared.reader, shared.choices, shared.covers]);
+    assert.equal(await prices.locator(".ps-contents .book-jacket").count(), 1);
+    assert.equal(await prices.locator(".ps-perk-clip").getAttribute("href"), "#video");
     assert.equal(await prices.locator(".ps-plan-video").count(), 0);
     assert.equal(await prices.locator(".ps-included-video").count(), await prices.locator(".ps-plan").count());
     assert.match(await prices.locator(".ps-plan-basic .ps-included-video").innerText(), /720p[\s\S]*5.*30.*1/);
@@ -317,7 +352,7 @@ try {
   await mobile.addCookies([{ name: "pawstory_consent", value: "essential", url: origin }]);
   const phone = await mobile.newPage();
   phone.on("pageerror", (error) => browserErrors.push(error.message));
-  for (const width of [320, 360, 768, 951, 1440, 390]) {
+  for (const width of [320, 360, 768, 951, 960, 1440, 390]) {
     await phone.setViewportSize({ width, height: 844 });
     for (const locale of Object.keys(languages)) {
       await phone.goto(`${origin}/${locale}`);
@@ -326,8 +361,7 @@ try {
       const stickyVideo = phone.locator(".ps-sticky-create .site-video-cta");
       assert.equal(await stickyVideo.isVisible(), width < 600);
       assert.equal(await stickyVideo.getAttribute("href"), `/${locale}/pet-video-maker`);
-      assert.ok(await phone.locator(".ps-plan .ps-price").evaluateAll(prices =>
-        prices.every(price => price.scrollWidth <= price.clientWidth + 1)), "Price overflows in " + locale + " at " + width);
+      await checkPricingLayout(phone, locale, width);
       if (width === 390) {
         await stickyVideo.click();
         await phone.waitForURL(`${origin}/${locale}/pet-video-maker`);
