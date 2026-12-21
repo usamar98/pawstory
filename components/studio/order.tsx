@@ -6,10 +6,9 @@ import { useEffect, useState } from "react";
 import { brandName, publicUrl } from "@/lib/brand";
 import type { Locale, Theme, Tier } from "@/lib/core";
 import { comicFeatures, errorText, phrase, themeName, type PhraseKey } from "@/lib/messages";
-import { readerLabels, type ComicPage } from "@/lib/reader";
 import { track } from "@/lib/client/analytics";
 import { PhotoDeletion } from "./photo-deletion";
-import { ComicReader } from "./comic-reader";
+import { ComicReader, type ComicPage } from "./comic-reader";
 
 type DeliveredItem = {
   id: string; theme: Theme; title: string | null; pdf: boolean; cover: boolean; square: boolean; story: boolean;
@@ -98,8 +97,9 @@ function Comic({ item, id, locale }: { item: DeliveredItem; id: string; locale: 
   const [publishConsent, setPublishConsent] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [book, setBook] = useState<"idle" | "preparing" | "error">("idle");
-  const hasBook = item.cover && item.pages.length > 0;
+  const [book, setBook] = useState<"idle" | "book-pdf" | "epub" | "error">("idle");
+  const preparing = book === "book-pdf" || book === "epub";
+  const hasEpub = item.cover && item.pages.length > 0;
   const [error, setError] = useState("");
   const title = item.title ?? themeName(locale, item.theme);
   const asset = (kind: string, more = "") => `/api/orders/${id}/asset?item=${item.id}&kind=${kind}${more}`;
@@ -107,18 +107,18 @@ function Comic({ item, id, locale }: { item: DeliveredItem; id: string; locale: 
   const shareUrl = sharePath ? publicUrl(sharePath) : "";
   const shareEncoded = encodeURIComponent(shareUrl);
 
-  async function downloadBook() {
-    if (book === "preparing") return;
-    setBook("preparing");
+  async function downloadBook(kind: "book-pdf" | "epub") {
+    if (preparing) return;
+    setBook(kind);
     try {
-      const response = await fetch(asset("book", `&locale=${locale}`), { cache: "no-store", redirect: "error" });
-      if (!response.ok || response.headers.get("content-type")?.split(";")[0] !== "application/octet-stream") throw new Error();
+      const response = await fetch(asset(kind), { cache: "no-store", redirect: "error" });
+      const type = kind === "epub" ? "application/epub+zip" : "application/pdf";
+      if (!response.ok || response.headers.get("content-type")?.split(";")[0] !== type) throw new Error();
       const file = await response.blob();
-      // An interrupted stream must never leave a partial book in Downloads.
-      if (await file.slice(-7).text() !== "</html>") throw new Error();
+      if (!file.size || file.size !== Number(response.headers.get("x-book-bytes"))) throw new Error();
       const link = document.createElement("a");
       const name = title.replace(/[^\p{L}\p{M}\p{N} -]+/gu, "").trim().slice(0, 72);
-      link.download = `${brandName}-${name || "book"}.html`;
+      link.download = `${brandName}-${name || "book"}.${kind === "epub" ? "epub" : "pdf"}`;
       link.href = URL.createObjectURL(file);
       document.body.append(link);
       link.click();
@@ -160,15 +160,19 @@ function Comic({ item, id, locale }: { item: DeliveredItem; id: string; locale: 
   return <article className="studio-card">
     <h2>{title}</h2>
     <div className="studio-actions studio-downloads">
-      {item.pdf && <a className="site-button" href={asset("pdf")}><Download size={16} aria-hidden="true"/>{t("downloadPdf")}</a>}
-      {hasBook && <button className="site-button" type="button" disabled={book === "preparing"} aria-describedby={`book-help-${item.id}`}
-        onClick={() => void downloadBook()}>
-        <BookOpen size={17} aria-hidden="true"/>{t(book === "preparing" ? "bookPreparing" : "downloadBook")}
+      {item.pdf && <button className="site-button" type="button" disabled={preparing}
+        onClick={() => void downloadBook("book-pdf")}>
+        <Download size={17} aria-hidden="true"/>{t(book === "book-pdf" ? "bookPreparing" : "downloadBookPdf")}
       </button>}
+      {hasEpub && <button className="site-button secondary" type="button" disabled={preparing}
+        onClick={() => void downloadBook("epub")}>
+        <BookOpen size={17} aria-hidden="true"/>{t(book === "epub" ? "bookPreparing" : "downloadEpub")}
+      </button>}
+      {item.pdf && <a className="site-button quiet" href={asset("pdf")}>{t("printPdf")}</a>}
     </div>
-    {hasBook && <p className="studio-note" id={`book-help-${item.id}`} role="status">{t(book === "preparing" ? "bookPreparing" : "bookHelp")}</p>}
+    {item.pdf && hasEpub && <p className="studio-note" role="status">{t(preparing ? "bookPreparing" : "bookHelp")}</p>}
     {book === "error" && <p role="alert" className="studio-error">{t("bookError")}</p>}
-    <ComicReader labels={readerLabels(locale)} pages={item.pages} source={asset("page")} title={title}/>
+    <ComicReader locale={locale} pages={item.pages} source={asset("page")} title={title}/>
     <div className="studio-actions studio-downloads">
       {item.cover && <a className="site-button secondary" href={asset("cover", "&download=1")}>{t("downloadCover")}</a>}
       {item.square && <a className="site-button secondary" href={asset("square", "&download=1")}>{t("square")}</a>}

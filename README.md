@@ -28,13 +28,13 @@ npm run build
 
 Use `npm run test:browser` after the build with an installed Playwright Chromium browser. Set `PAWSTORY_BROWSER_PATH` to use an existing Chromium executable. The check intercepts browser requests and reads the production build from disk. It writes screenshots to `test-results/`. Run `npm run test:brand` to check all public pages, internal links, search metadata and crawler files. Run `node scripts/check-brand.mjs --live` for read-only checks against the deployed site.
 
-## Offline flipbooks
+## Book downloads
 
-From a completed order, select **Download flipbook** and open the saved `.html` file in a web browser with JavaScript enabled. Select the cover to start, use the arrow buttons, keyboard or swipes to turn pages, and press Escape to return to the cover. A narrow window shows one page at a time. **Download PDF** remains available for printing and PDF readers.
+Each comic in a completed order offers **Download book PDF** first. This PDF opens with an illustrated cover and shows facing pages in landscape, with a separate spread for a gift dedication. The original text remains selectable. **Download EPUB** saves a fixed-layout ebook with the cover, optional dedication, illustrated pages and localized table of contents. Use **Print PDF · Single pages** for the original print file. The online reader supports arrow keys, buttons and swipes.
 
-The download contains the illustrated cover, optional dedication, finished pages, captions, fonts and the same reader used on the website. Anyone with the file can read it offline. Original uploads, private links, order details and analytics are excluded. The existing order access checks apply each time a customer downloads a copy.
+The private order handler verifies ownership and completion before building either download from the saved PDF or finished illustrations. This works for earlier orders without a migration, extra credentials or new AI generation. Anyone with the downloaded file can read it offline. The books exclude original uploads, private links and order details.
 
-The build, test and development scripts bundle the reader in `out/reader.json` with esbuild. The order handler streams one illustration at a time from private storage so larger books can exceed the [buffered response limit on Vercel](https://vercel.com/docs/functions/limitations). No new database fields or credentials are required.
+The handler streams the finished files in chunks to support books larger than [Vercel’s buffered response limit](https://vercel.com/docs/functions/limitations). The browser checks the file type and byte count before saving it. The static cover, paper and shadow artwork lives in `lib/generation/book-frames`. To regenerate these graphics after a design change, run `node scripts/build-book-frames.mjs` with Chrome available. Production uses the checked-in graphics.
 
 ## Pet video maker
 

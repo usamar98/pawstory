@@ -6,13 +6,13 @@
     "node": "22.x"
   },
   "scripts": {
-    "dev": "node scripts/build-reader.mjs && next dev",
+    "dev": "next dev",
     "prebuild": "tsx scripts/register-adventures.ts && tsx scripts/configure-payments.ts",
-    "build": "node scripts/build-reader.mjs && next build --webpack",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node scripts/build-reader.mjs && node --import tsx --conditions=react-server --test tests/*.test.ts",
+    "test": "node --import tsx --conditions=react-server --test tests/*.test.ts",
     "test:brand": "node scripts/check-brand.mjs",
     "test:browser": "node scripts/browser-check.mjs"
   },
@@ -21,6 +21,7 @@
     "@fontsource/instrument-serif": "5.3.1",
     "@mediabunny/aac-encoder": "1.66.8",
     "@supabase/supabase-js": "2.120.0",
+    "fflate": "0.8.4",
     "fontkit": "2.0.4",
     "framer-motion": "12.42.2",
     "lucide-react": "1.88.0",

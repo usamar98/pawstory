@@ -1,0 +1,176 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { strFromU8, unzipSync } from "fflate";
+import { PDFDocument } from "pdf-lib";
+import { build } from "esbuild";
+import sharp from "sharp";
+import { tsImport } from "tsx/esm/api";
+
+// The order page is private and dynamic. Mount its real client component with
+// intercepted order assets and inspect the actual bytes saved by the browser.
+export async function checkBookDownloads(browser, dispatch, origin) {
+  const { locales, languageTags } = await tsImport("../lib/core.ts", import.meta.url);
+  const { phrase } = await tsImport("../lib/messages.ts", import.meta.url);
+  const { renderEpub } = await tsImport("../lib/generation/epub.ts", import.meta.url);
+  const { renderBookPdf } = await tsImport("../lib/generation/book-pdf.ts", import.meta.url);
+  const { renderArtwork, coverLayout, panelLayout, renderPdf } = await tsImport("../lib/generation/compose.ts", import.meta.url);
+  const { miloComic } = await tsImport("../lib/marketing/milo.ts", import.meta.url);
+  const id = crypto.randomUUID(), item = crypto.randomUUID();
+  const { outputFiles } = await build({
+    stdin: { loader: "tsx", resolveDir: process.cwd(), contents: `
+      import { createRoot } from "react-dom/client";
+      import { Order } from "./components/studio/order";
+      createRoot(document.getElementById("app")).render(
+        <Order id="${id}" initialStatus="completed" adminTest={false} locale={document.documentElement.lang} />
+      );` },
+    bundle: true, write: false, jsx: "automatic", minify: true,
+    define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" },
+  });
+  const html = await readFile(".next/server/app/en.html", "utf8");
+  const styles = html.match(/<link rel="stylesheet"[^>]*>/g).join("");
+  const site = await browser.newContext({ reducedMotion: "reduce" });
+  await site.route("**/*", dispatch);
+  const page = await site.newPage();
+  const errors = [];
+  page.setDefaultTimeout(8000);
+  page.on("pageerror", error => errors.push(error.message));
+  const endpoint = origin + "/api/orders/" + id;
+  const art = await readFile("public/art/superhero.webp");
+  const downloads = [];
+  page.on("download", file => downloads.push(file.suggestedFilename()));
+  try {
+    for (const locale of locales) {
+      const t = key => phrase(locale, key);
+      const title = locale === "es" ? "¡Súper Milo!" : "Super Milo!";
+      const panels = miloComic[locale].pages;
+      const premium = locale === "de";
+      const pages = (premium ? panels.concat(panels) : panels).map(([text, dialogue], index) =>
+        ({ number: index + 1, text, dialogue }));
+      const dedication = premium ? "Für Milo & seine Freunde <3" : "";
+      const story = { title, locale, pages, dedication, subtitle: "" };
+      const images = [await renderArtwork(coverLayout(title, "", locale), art, 960)];
+      const artwork = [art];
+      // Use the same six illustrated panels for each language and a second
+      // set for the longer order. Recompose captions and numbering as in production.
+      for (const panel of pages) {
+        const file = `public/art/super-milo/${locale}-${(panel.number - 1) % panels.length + 1}.webp`;
+        const layout = panelLayout(panel, locale, panel.number);
+        const scale = (await sharp(file).metadata()).width / layout.w;
+        const crop = await sharp(file).extract({
+          left: Math.round(layout.art.x * scale), top: Math.round(layout.art.y * scale),
+          width: Math.round(layout.art.w * scale), height: Math.round(layout.art.h * scale),
+        }).png().toBuffer();
+        artwork.push(crop);
+        images.push(await renderArtwork(layout, crop, premium ? 1536 : 960));
+      }
+      const print = await renderPdf(story, locale, premium ? "premium" : "standard", async i => artwork[i]);
+      const data = {
+        "book-pdf": Buffer.from(await renderBookPdf(print, pages.length, locale, title)),
+        epub: Buffer.from(await renderEpub(story, async i => images[i])),
+      };
+      let interrupt = locale === "en" ? "book-pdf" : premium ? "epub" : null;
+      await page.route(endpoint, route => route.fulfill({ json: {
+        status: "completed", removalRequested: true,
+        items: [{ id: item, theme: "superhero", title, pdf: true, cover: true, square: true, story: true, pages }],
+      } }));
+      await page.route(endpoint + "/asset?**", route => {
+        const params = new URL(route.request().url()).searchParams;
+        assert.equal(params.get("item"), item);
+        if (params.get("kind") === "page") return route.fulfill({ contentType: "image/jpeg", body: images[Number(params.get("page"))] });
+        const kind = params.get("kind");
+        assert.ok(kind === "book-pdf" || kind === "epub");
+        const body = data[kind];
+        return route.fulfill({
+          headers: { "X-Book-Bytes": String(body.length) },
+          contentType: kind === "epub" ? "application/epub+zip" : "application/pdf",
+          body: interrupt === kind ? body.subarray(0, 512) : body,
+        });
+      });
+      const url = origin + "/" + locale + "/orders/" + id;
+      await page.route(url, route => route.fulfill({ contentType: "text/html", body:
+        `<!doctype html><html lang="${locale}"><head>${styles}</head><body><div id="app"></div></body></html>` }));
+      await page.setViewportSize({ width: locale === "en" ? 1280 : 320, height: 870 });
+      await page.goto(url);
+      await page.addScriptTag({ content: outputFiles[0].text });
+      const pdf = page.getByRole("button", { name: t("downloadBookPdf"), exact: true });
+      const epub = page.getByRole("button", { name: t("downloadEpub"), exact: true });
+      await pdf.waitFor();
+      const buttons = page.locator(".studio-downloads").first().locator(".site-button");
+      assert.equal(await buttons.count(), 3);
+      assert.equal(await buttons.first().innerText(), t("downloadBookPdf"));
+      assert.equal(await pdf.getAttribute("class"), "site-button");
+      assert.match(await epub.getAttribute("class"), /secondary/);
+      assert.equal(await page.getByRole("link", { name: t("printPdf") }).getAttribute("href"),
+        `/api/orders/${id}/asset?item=${item}&kind=pdf`);
+      await page.getByText(t("bookHelp")).waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      for (const width of [320, 390, 768, 1280]) {
+        await page.setViewportSize({ width, height: 870 });
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), locale + " at " + width);
+        if (width === (locale === "en" ? 1280 : 320)) {
+          await page.screenshot({ path: path.join("test-results", "book-order-" + locale + ".png") });
+        }
+      }
+      if (interrupt) {
+        const previous = downloads.length;
+        await (interrupt === "book-pdf" ? pdf : epub).click();
+        await page.getByText(t("bookError")).waitFor();
+        assert.equal(downloads.length, previous);
+        interrupt = null;
+      }
+      for (const [kind, button, ext] of [["book-pdf", pdf, "pdf"], ["epub", epub, "epub"]]) {
+        const saving = page.waitForEvent("download");
+        await button.click();
+        const saved = await saving;
+        assert.match(saved.suggestedFilename(), new RegExp("^MyPawStory-S[uú]per Milo[.]" + ext + "$"));
+        const file = path.resolve("test-results", "book-" + locale + "." + ext);
+        await saved.saveAs(file);
+        const bytes = await readFile(file);
+        assert.ok(bytes.equals(data[kind]));
+        assert.equal(await page.getByText(t("bookError")).count(), 0);
+        if (ext === "pdf") {
+          const book = await PDFDocument.load(bytes);
+          assert.equal(book.getTitle(), title);
+          assert.equal(book.getPageCount(), 1 + Number(Boolean(dedication)) + pages.length / 2);
+          assert.ok(book.getPages().every(sheet => sheet.getWidth() > sheet.getHeight()));
+        } else {
+          const files = unzipSync(bytes);
+          assert.ok(strFromU8(files["EPUB/package.opf"]).includes("<dc:language>" + languageTags[locale] + "</dc:language>"));
+          assert.ok(strFromU8(files["EPUB/nav.xhtml"]).includes(t("bookCover")));
+          assert.equal(Object.keys(files).filter(name => name.endsWith(".jpg")).length, images.length);
+          assert.equal(Boolean(files["EPUB/dedication.xhtml"]), Boolean(dedication));
+          const xml = Object.entries(files).filter(([name]) => /[.](xml|opf|xhtml)$/.test(name)).map(([, content]) => strFromU8(content));
+          assert.ok(await page.evaluate(docs => docs.every(doc =>
+            !new DOMParser().parseFromString(doc, "application/xml").querySelector("parsererror")), xml));
+        }
+      }
+      const reader = page.locator(".studio-reader");
+      await reader.getByText(t("page") + " 1–2 / " + pages.length).waitFor();
+      await reader.getByLabel(t("nextPage")).click();
+      await reader.getByText(t("page") + " 3–4 / " + pages.length).waitFor();
+      await reader.press("ArrowLeft");
+      await reader.getByText(t("page") + " 1–2 / " + pages.length).waitFor();
+      await page.setViewportSize({ width: 320, height: 780 });
+      await reader.getByText(t("page") + " 1 / " + pages.length).waitFor();
+      await reader.locator(".studio-sheets").evaluate(el => {
+        const point = clientX => new Touch({ identifier: 1, target: el, clientX, clientY: 100 });
+        el.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [point(250)] }));
+        el.dispatchEvent(new TouchEvent("touchend", { bubbles: true, changedTouches: [point(80)] }));
+      });
+      await reader.getByText(t("page") + " 2 / " + pages.length).waitFor();
+      await reader.locator("img").first().evaluate(img => img.decode());
+      await page.unroute(endpoint);
+      await page.unroute(endpoint + "/asset?**");
+      await page.unroute(url);
+    }
+    assert.equal(downloads.length, locales.length * 2);
+    assert.deepEqual(errors, []);
+    console.log("Passed primary book PDF, EPUB, interrupted transfers, print links and online reader in five languages.");
+  } catch (error) {
+    if (errors.length) console.error(errors.map(error => error.slice(0, 260)));
+    throw error;
+  } finally {
+    await site.close();
+  }
+}
