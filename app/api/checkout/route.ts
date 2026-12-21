@@ -9,6 +9,7 @@ import { checkoutSchema } from "@/lib/server/input";
 import { assertOrigin, errorResponse, noStore, rateLimit, readJson, RequestError, session } from "@/lib/server/security";
 import { saveMarketingCheckout } from "@/lib/server/meta";
 import { stripeClient } from "@/lib/server/stripe";
+import { createComicCheckout } from "@/lib/server/checkout-payments";
 
 const checkoutLanguages = { en: "en", de: "de", fr: "fr", "pt-br": "pt-BR", es: "es-419" } as const satisfies Record<Locale, string>;
 export const runtime = "nodejs";
@@ -48,7 +49,7 @@ export async function POST(request: Request) {
 
     const metadata = { order_id: orderId };
     const siteUrl = sessionOrigin(new URL(request.url).origin);
-    const checkout = await stripe.checkout.sessions.create({
+    const checkout = await createComicCheckout(stripe, {
       mode: "payment", adaptive_pricing: { enabled: false },
       line_items: [{
         quantity: 1,
@@ -62,7 +63,7 @@ export async function POST(request: Request) {
       customer_email: email, locale: checkoutLanguages[locale],
       success_url: siteUrl + orderUrl, cancel_url: `${siteUrl}/${locale}/create?preview=${projectId}&tier=${tier}`,
       billing_address_collection: "auto", automatic_tax: { enabled: setting("STRIPE_AUTOMATIC_TAX") === "true" },
-    }, { idempotencyKey: `pawstory-checkout-${orderId}` });
+    }, orderId);
     if (!checkout.url) throw new Error("Stripe hosted session has no URL");
     const { error } = await db().from("orders").update({ stripe_session_id: checkout.id })
       .eq("id", orderId).is("stripe_session_id", null);

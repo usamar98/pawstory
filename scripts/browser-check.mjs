@@ -7,6 +7,7 @@ import { tsImport } from "tsx/esm/api";
 import { checkFunnel } from "./check-funnel.mjs";
 import { checkPixel } from "./check-pixel.mjs";
 import { checkPhotoSelection } from "./check-photo-selection.mjs";
+import { checkPayments } from "./check-payments.mjs";
 
 const origin = "https://pawstory.test";
 const root = process.cwd();
@@ -235,6 +236,7 @@ try {
   await checkPixel(browser, route => serveBuild(route, siteUrl), siteUrl);
   await checkFounderRecovery(browser, siteUrl);
   await checkPhotoSelection(browser, dispatch, origin);
+  await checkPayments(browser, dispatch, origin);
   await checkFunnel(browser, dispatch, origin);
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 980 } });
   await desktop.route("**/*", dispatch);
@@ -540,6 +542,7 @@ try {
   await phone.getByRole("button", { name: "Close book" }).click();
   assert.equal(await phone.locator('main .studio-price, main input[type=email], main input[type=checkbox]').count(), 0);
   assert.doesNotMatch(await phone.locator("main").innerText(), /\$|Currently unavailable|secure checkout/);
+  assert.equal(await phone.locator("main .payment-options").count(), 0);
   await checkFit(phone);
   await phone.getByRole("radio", { name: /Basic/ }).check();
   const testRequest = phone.waitForRequest("**/api/admin/comics");

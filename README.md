@@ -88,6 +88,21 @@ Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` for the same Stripe environm
 | Premium | 39.99 | 39.99 | 119.00 | 499.00 |
 | Ultimate Gift Bundle | 59.99 | 59.99 | 179.00 | 749.00 |
 
+### Payment options
+
+The production Vercel prebuild checks for a [Stripe payment method configuration](https://docs.stripe.com/payments/payment-method-configurations) named **MyPawStory comics**. If the account default already requests all supported methods, Checkout can use that default. Otherwise the script requests an app-specific configuration once using the existing Stripe key. It never edits the account default or an existing configuration. If the key cannot manage configurations, the app can still use the existing Stripe settings.
+
+| Customer currency | Options in addition to cards, Apple Pay, Google Pay and Link |
+| --- | --- |
+| USD | Amazon Pay, Klarna and Cash App Pay |
+| EUR | Klarna and Amazon Pay for eligible European businesses |
+| BRL | Pix |
+| MXN | Eligible card wallets |
+
+Stripe decides which methods can appear for each purchase. Check **MyPawStory comics** or the default under [Payment methods](https://dashboard.stripe.com/settings/payment_methods) if a method needs merchant review. Redeploy after Dashboard changes to refresh the informational lists on the static pages. Only method names are passed to the browser. A missing method list does not block checkout. OXXO is excluded because Stripe [cannot return those cash payments to the original payment method](https://docs.stripe.com/payments/oxxo). PayPal requires a separate account.
+
+### Webhooks
+
 Register the HTTPS webhook destination `/api/webhooks/stripe`. Set `STRIPE_SECRET_KEY` and the destination’s `STRIPE_WEBHOOK_SECRET` from the same Stripe mode. Select these events.
 
 - `checkout.session.completed`

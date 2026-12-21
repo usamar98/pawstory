@@ -125,6 +125,19 @@ a { color: inherit; }
 .studio-excerpt, .studio-seller { overflow-wrap: anywhere; border-left: 3px solid var(--line); padding-left: 1rem; margin-block: 1rem; }
 .studio-excerpt small, .studio-seller span { display: block; margin-top: .4rem; color: var(--muted); }
 .studio-seller { font-size: .9rem; }
+.payment-options {
+  color: var(--ink); margin: 1.25rem 0; padding: 1rem 0;
+  border-block: 1px solid var(--line); font-size: .94rem; line-height: 1.45;
+}
+.payment-options strong, .payment-options li { display: flex; align-items: center; gap: .45rem; }
+.payment-options strong svg { color: var(--accent); }
+.payment-options svg { flex: none; }
+.payment-options ul { display: flex; flex-wrap: wrap; gap: .5rem; margin: .7rem 0; padding: 0; list-style: none; }
+.payment-options li {
+  padding: .32rem .65rem; border: 1px solid var(--line); border-radius: 6px;
+  background: #fff; color: var(--ink); font-size: .86rem; font-weight: 650;
+}
+.payment-options p { color: var(--muted); font-size: .85rem; margin: .4rem 0 0; }
 .studio-dedication { margin-top: .8rem; padding: 1rem; background: var(--cream); border: 1px solid var(--line); text-align: center; font: italic 1.65rem/1.2 var(--font-display); overflow-wrap: anywhere; }
 .studio-upload-price { margin: -12px 0 18px; color: var(--accent-dark); font-weight: 600; font-size: .92rem; }
 .studio-drop label:focus-within, .studio-camera:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }

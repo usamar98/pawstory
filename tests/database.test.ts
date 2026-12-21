@@ -454,20 +454,26 @@ test("signed sandbox webhooks accept an attributed Premium order once and reject
     return Response.json(await value<string>(databaseClient, "record_stripe_event($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
       args.map(key => data["p_" + key])));
   });
-  const payload = JSON.stringify({
-    id: "evt_test_premium", type: "checkout.session.completed", livemode: false,
+  const payload = (eventId: string, type: string, status: string) => JSON.stringify({
+    id: eventId, type, livemode: false,
     data: { object: { id: "cs_test_fixture", mode: "payment", metadata: { order_id: order },
       client_reference_id: order, currency: "eur", amount_subtotal: 3999, amount_total: 4199,
-      total_details: { amount_tax: 200 }, payment_intent: "pi_fixture", payment_status: "paid" } },
+      total_details: { amount_tax: 200 }, payment_intent: "pi_fixture", payment_status: status } },
   });
-  const signature = stripe.webhooks.generateTestHeaderString({ payload, secret: keys.STRIPE_WEBHOOK_SECRET });
-  const post = (header: string) => stripeWebhook(new Request("https://www.mypawstory.app/api/webhooks/stripe", {
-    method: "POST", headers: { "stripe-signature": header }, body: payload,
-  }));
-  assert.equal((await post("invalid")).status, 400);
+  const post = (body: string, header = stripe.webhooks.generateTestHeaderString({ payload: body, secret: keys.STRIPE_WEBHOOK_SECRET })) =>
+    stripeWebhook(new Request("https://www.mypawstory.app/api/webhooks/stripe", {
+      method: "POST", headers: { "stripe-signature": header }, body,
+    }));
+  const pending = payload("evt_waiting", "checkout.session.completed", "unpaid");
+  const verified = payload("evt_test_premium", "checkout.session.async_payment_succeeded", "paid");
+  assert.equal((await post(verified, "invalid")).status, 400);
+  assert.equal((await post(pending)).status, 200);
+  assert.equal(await value(databaseClient, "(select status from orders where id = $1)", [order]), "awaiting_payment");
+  assert.equal(await value(databaseClient, "(select count(*)::int from generation_jobs where kind='comic')"), 0);
   assert.equal(await value(databaseClient, "(select count(*)::int from payments)"), 0);
-  assert.equal((await post(signature)).status, 200);
-  assert.equal((await post(signature)).status, 200);
+  assert.equal((await post(verified)).status, 200);
+  assert.equal((await post(verified)).status, 200);
+  assert.equal((await post(payload("evt_late", "checkout.session.completed", "paid"))).status, 200);
   assert.deepEqual((await databaseClient.query("select locale,attribution->>'utm_campaign' campaign,properties->>'amount' amount,properties->>'tier' tier from analytics_events where event_name = 'purchase_completed'")).rows,
     [{ locale: "fr", campaign: "test-premium", amount: "4199", tier: "premium" }]);
   assert.equal(await value(databaseClient, "(select count(*)::int from generation_jobs where kind='comic')"), 1);

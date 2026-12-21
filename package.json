@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "next dev",
-    "prebuild": "tsx scripts/register-adventures.ts",
+    "prebuild": "tsx scripts/register-adventures.ts && tsx scripts/configure-payments.ts",
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",

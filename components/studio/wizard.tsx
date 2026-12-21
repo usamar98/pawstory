@@ -14,6 +14,8 @@ import { BookIntro, BookSpread, Hardcover } from "@/components/book";
 import { AdventureCover } from "@/components/adventure-cover";
 import { BookPreview } from "@/components/book-preview";
 import { PhotoDeletion } from "./photo-deletion";
+import { PaymentOptions } from "@/components/payment-options";
+import type { PaymentMethod } from "@/lib/payment-methods";
 
 type Photo = { file: File; url: string; quality: PhotoQuality; pinned?: boolean };
 type PetDraft = Omit<PetInput, "photoCount"> & { photos: Photo[] };
@@ -37,7 +39,7 @@ const stepLabels = ["photos", "details", "theme", "style"] as const;
 const stepTitles = ["uploadTitle", "detailsTitle", "themeTitle", "styleTitle"] as const;
 const stepDescriptions = ["uploadSubtitle", "detailsSubtitle", "themeSubtitle", "styleSubtitle"] as const;
 
-export function Wizard({ locale, enabled, seller }: { locale: Locale; enabled: boolean; seller: string[] }) {
+export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; enabled: boolean; seller: string[]; methods: PaymentMethod[] }) {
   const t = (key: PhraseKey) => phrase(locale, key);
   const [step, setStep] = useState(0);
   const [pets, setPets] = useState<PetDraft[]>([emptyPet()]);
@@ -364,6 +366,7 @@ export function Wizard({ locale, enabled, seller }: { locale: Locale; enabled: b
           </div>
           <label className="studio-checkbox"><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>{t("payConsent")}</span></label>
           <p className="studio-note">{t("taxNote")} <Link className="underline" href={`/${locale}/legal/terms`}>{t("terms")}</Link> · <Link className="underline" href={`/${locale}/legal/refunds`}>{t("refunds")}</Link></p>
+          <PaymentOptions locale={locale} methods={methods} />
         </>}
         {feedback}
         <button type="submit" className="site-button" disabled={submitting || (!adminTest && coverState !== "ready")}>

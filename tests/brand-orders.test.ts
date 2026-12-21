@@ -10,6 +10,7 @@ import { salesAvailability } from "../lib/server/config";
 import { sendOrderEmail, senderAddress } from "../lib/server/email";
 import { randomToken, tokenHash } from "../lib/server/security";
 import { stripeClient } from "../lib/server/stripe";
+import { checkoutProfileName } from "../lib/stripe-profile";
 import { POST as checkout } from "../app/api/checkout/route";
 import { POST as recover } from "../app/api/recover/route";
 import { GET as download } from "../app/api/orders/[id]/asset/route";
@@ -130,6 +131,10 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
   const stripe = stripeClient();
 
   const sessions: Stripe.Checkout.SessionCreateParams[] = [];
+  const profiles = t.mock.method(stripe.paymentMethodConfigurations, "list", () => [
+    { id: "pmc_default", is_default: true, active: true, card: { available: true } },
+    { id: "pmc_comics", name: checkoutProfileName, is_default: false, active: true, card: { available: true } },
+  ]);
   const lookup = t.mock.method(stripe.prices, "retrieve", async () => assert.fail("Unexpected Stripe catalog request"));
   t.mock.method(stripe.checkout.sessions, "create", async (data: Stripe.Checkout.SessionCreateParams) => {
     sessions.push(data);
@@ -148,7 +153,8 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
   process.env.SUPPORT_EMAIL = config.SUPPORT_EMAIL;
   assert.deepEqual(salesAvailability("en"), { basic: true, premium: true, ultimate: false });
   assert.equal((await purchase(siteUrl, { tier: "ultimate" })).status, 503);
-  for (const field of ["amount", "currency", "locale", "price", "price_data", "unit_amount"]) {
+  for (const field of ["amount", "currency", "locale", "price", "price_data", "unit_amount",
+    "payment_method_configuration", "payment_method_types", "allowed_payment_method_types", "excluded_payment_method_types"]) {
     assert.equal((await purchase(siteUrl, { [field]: 1 })).status, 422);
   }
   assert.equal(initialized.length, 0);
@@ -168,6 +174,9 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     assert.equal(saved.p_subtotal_cents, market[tier]);
     assert.equal(saved.p_currency, market.currency);
     assert.equal(session.mode, "payment");
+    assert.equal(session.payment_method_configuration, "pmc_comics");
+    assert.equal("payment_method_types" in session, false);
+    assert.equal("automatic_payment_methods" in session, false);
     assert.equal(session.locale, { en: "en", de: "de", fr: "fr", "pt-br": "pt-BR", es: "es-419" }[locale]);
     assert.deepEqual(session.line_items, [{
       quantity: 1, price_data: {
@@ -188,4 +197,5 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
   assert.deepEqual(await (await purchase(siteUrl)).json(), { url: "https://checkout.invalid/saved" });
   assert.equal(sessions.length, 0);
   assert.equal(lookup.mock.callCount(), 0);
+  assert.equal(profiles.mock.callCount(), 1);
 });

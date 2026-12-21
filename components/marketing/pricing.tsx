@@ -10,6 +10,8 @@ import { miloPage } from "@/lib/marketing/milo";
 import { videoCopy } from "@/lib/marketing/video-copy";
 import { comicFeatures, phrase } from "@/lib/messages";
 import { previewEnabled, salesAvailability } from "@/lib/server/config";
+import { storefrontMethods } from "@/lib/server/checkout-payments";
+import { PaymentOptions } from "@/components/payment-options";
 
 // These are decorative moments from the same sample, independent of the page and video allowances.
 const frames = { short: [1, 2, 6], medium: [1, 2, 4, 6], long: [1, 2, 3, 4, 5, 6] };
@@ -58,7 +60,7 @@ function PackageContents({ locale }: { locale: Locale }) {
   </div>;
 }
 
-export function Pricing({ locale }: { locale: Locale }) {
+export async function Pricing({ locale }: { locale: Locale }) {
   const copy = homeCopy[locale];
   const purchasable = salesAvailability(locale);
   const acceptingOrders = Object.values(purchasable).some(Boolean);
@@ -109,6 +111,7 @@ export function Pricing({ locale }: { locale: Locale }) {
             <a className="ps-button ps-button-outline" href="#examples">{copy.examples}</a>
           </div>
         )}
+        {acceptingOrders && <PaymentOptions locale={locale} methods={await storefrontMethods(locale)} />}
         <PackageContents locale={locale} />
       </div>
     </section>

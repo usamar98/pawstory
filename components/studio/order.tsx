@@ -60,7 +60,7 @@ export function Order({ locale, id, initialStatus, adminTest }: { locale: Locale
   const video = snapshot?.videoTier && comicFeatures(locale, snapshot.videoTier);
   const heading = error === "notFound" ? "notFound" : finished ? "delivered" : adminTest ? "adminComic" : "orderTitle";
   return <main className="studio-page"><div className={`studio-shell${finished ? "" : " narrow"}`}>
-    <div className="studio-heading"><h1>{t(heading)}</h1>{!error && (producing || waiting) && <p>{t(adminTest ? "adminProgress" : "checkpointNote")}</p>}</div>
+    <div className="studio-heading"><h1>{t(heading)}</h1>{!error && (producing || waiting) && <p>{t(adminTest ? "adminProgress" : waiting ? "paymentPendingNote" : "checkpointNote")}</p>}</div>
     {error && <p className="studio-error" role="alert">{errorText(locale, error)}</p>}
     {error === "notFound" ? <Link className="site-button" href={`/${locale}/${adminTest ? "admin" : "recover"}`}>{t(adminTest ? "adminDashboard" : "recovery")}</Link> : <>
       {(waiting || producing) && <section className="studio-card">
