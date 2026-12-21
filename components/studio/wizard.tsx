@@ -84,7 +84,7 @@ export function Wizard({ locale, enabled, seller }: { locale: Locale; enabled: b
       const initialTier = tiers.find((choice) => choice === initial.get("tier"));
       const initialProject = initial.get("preview");
       const species = initial.get("species");
-      if (species === "cat" || species === "dog") setPets([{ ...emptyPet(), species }]);
+      if (species === "cat" || species === "dog") setPets(current => current.map((pet, i) => i === 0 ? { ...pet, species } : pet));
       if (initialTheme || species === "dog") setTheme(initialTheme);
       if (initialStyle) setStyle(initialStyle);
       if (initialTier) setTier(initialTier);
@@ -163,6 +163,14 @@ export function Wizard({ locale, enabled, seller }: { locale: Locale; enabled: b
 
   function setPrimary(index: number, primary?: Photo) {
     updatePet(index, { photos: pets[index].photos.map(photo => ({ ...photo, pinned: photo === primary })) });
+  }
+
+  // The native picker works before React loads on a slow connection. Read
+  // pending files when the input attaches as well as on later change events.
+  function readPicker(index: number, input: HTMLInputElement | null) {
+    if (!input?.files?.length) return;
+    void addPhotos(index, input.files);
+    input.value = "";
   }
 
   async function addPhotos(index: number, collection: FileList | null) {
@@ -393,13 +401,13 @@ export function Wizard({ locale, enabled, seller }: { locale: Locale; enabled: b
             <label className="site-button secondary">
               {processing === index ? t("analyzingPhotos") : pet.photos.length ? t("morePhotos") : t("addPhoto")}
               <input type="file" accept={photoTypes.join(",")} multiple className="sr-only" aria-label={t("addPhoto")} disabled={processing !== undefined}
-                onChange={(event) => { void addPhotos(index, event.target.files); event.currentTarget.value = ""; }} />
+                ref={input => readPicker(index, input)} onChange={event => readPicker(index, event.currentTarget)} />
             </label>
             <span className="studio-note">{t("photoFormats")} · {photoCount}/{maxCandidates}</span>
           </div>
           <label className="studio-camera"><Camera size={16} aria-hidden="true"/>{t("camera")}
             <input type="file" className="sr-only" aria-label={t("camera")} accept="image/*" capture="environment" disabled={processing !== undefined}
-              onChange={(event) => { void addPhotos(index, event.target.files); event.currentTarget.value = ""; }} />
+              ref={input => readPicker(index, input)} onChange={event => readPicker(index, event.currentTarget)} />
           </label></>}
           {pet.photos.length > 0 && <>
             <div className="studio-picks">

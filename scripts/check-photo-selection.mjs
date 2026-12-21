@@ -71,6 +71,24 @@ export async function checkPhotoSelection(browser, dispatch, origin) {
   }
 
   try {
+    // Simulate a person finishing a selection while the app scripts are still downloading.
+    let releaseScripts;
+    const pending = new Promise(resolve => { releaseScripts = resolve; });
+    const scripts = url => url.pathname.endsWith(".js");
+    await page.route(scripts, async route => { await pending; await route.fallback(); });
+    try {
+      await page.goto(origin + "/en/create?species=cat", { waitUntil: "domcontentloaded" });
+      await picker.setInputFiles(files.slice(0, 4));
+      assert.equal(await picker.evaluate(input => input.files.length), 4);
+    } finally {
+      releaseScripts();
+    }
+    await photos.nth(3).waitFor();
+    assert.equal(await picker.evaluate(input => input.files.length), 0);
+    assert.equal(await selected.count(), 4);
+    assert.equal(uploads, 0);
+    await page.unroute(scripts);
+
     for (const locale of ["en", "de", "fr", "pt-br", "es"]) {
       const before = uploads;
       await page.goto(origin + "/" + locale + "/create");
