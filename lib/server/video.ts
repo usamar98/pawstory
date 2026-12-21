@@ -1,4 +1,5 @@
 import "server-only";
+import type { Tier } from "@/lib/core";
 import { sceneCount, type VideoPlan } from "@/lib/video";
 import { integerSetting, oneDay, videoDailyKey } from "./config";
 import { rpc, runtimeSettings } from "./db";
@@ -18,7 +19,9 @@ function ticketPlan(owner: string, { customMotion, ...plan }: VideoPlan): Ticket
 // Keep the original 5-second ticket format valid during a rolling deployment.
 export function videoTicket(owner: string, requestId: string, now = Date.now(), plan?: VideoPlan, receipt?: number) {
   let job = requestId + "." + (now + validFor);
-  if (plan && (receipt || plan.duration !== "5")) job += "." + Buffer.from(JSON.stringify({ ...ticketPlan(owner, plan), receipt })).toString("base64url");
+  if (plan && (receipt || plan.adminTest || plan.duration !== "5")) {
+    job += "." + Buffer.from(JSON.stringify({ ...ticketPlan(owner, plan), receipt })).toString("base64url");
+  }
   return job + "." + scopedToken("pet-video:" + owner, job);
 }
 
@@ -40,6 +43,7 @@ function proof(owner: string, plan: TicketPlan, day: number) {
   const { id, motion, ratio, duration, index } = plan;
   const fields = [id, motion, ratio, duration, index, day];
   if (plan.orderId) fields.push(plan.orderId);
+  if (plan.adminTest) fields.push("admin", plan.adminTest);
   if (plan.motionRef) fields.push(plan.motionRef);
   return day + "." + scopedToken("video-continuation:" + owner, JSON.stringify(fields));
 }
@@ -59,9 +63,10 @@ export function verifyContinuation(owner: string, plan: VideoPlan, token: string
     || !secretEquals(token, proof(owner, ticketPlan(owner, plan), day))) throw new RequestError("expired", 410);
 }
 
-export async function reserveVideo(owner: string, ip: string, plan: VideoPlan) {
+export async function reserveVideo(owner: string, ip: string, plan: VideoPlan, tier: Tier) {
   const limits = await runtimeSettings();
   if (limits.paused) throw new RequestError("paused", 503);
+  if (plan.adminTest && limits.disabledTiers.includes(tier)) throw new RequestError("unavailable", 503);
   if (!limits.dailyVideos) throw new RequestError("capacity", 429);
   // Atomic UTC windows in hosted Postgres, shared across instances. Charge every
   // five-second scene against the same cap, including uncertain submissions.

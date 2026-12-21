@@ -2,12 +2,13 @@ import { brandName } from "@/lib/brand";
 import { z } from "zod";
 import { GenerationError } from "@/lib/generation/config";
 import { readVideo, submitVideo } from "@/lib/generation/video";
+import { requireAdminVideo } from "@/lib/server/admin-video";
 import { videoEnabled } from "@/lib/server/config";
 import { claimScene, deliverScene, releaseScene, requireVideoOrder } from "@/lib/server/paid-video";
 import { maxPhotoBytes, normalizePhoto, parseUpload } from "@/lib/server/input";
 import { assertOrigin, errorResponse, ipHash, isId, noStore, rateLimit, RequestError, session } from "@/lib/server/security";
 import { nextScene, reserveVideo, verifyContinuation, videoForTicket, videoTicket } from "@/lib/server/video";
-import { includedDurations, motionLimit, motionText, needsAnchor, sceneCount, videoDurations, videoMotions, videoRatios } from "@/lib/video";
+import { includedDurations, motionLimit, motionText, needsAnchor, sceneCount, videoDurations, videoMotions, videoRatios, type MovieSource } from "@/lib/video";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -20,17 +21,24 @@ const submission = z.strictObject({
   customMotion: z.string().optional(),
 });
 
+function movieSource(headers: Headers): MovieSource {
+  const orderId = headers.get("x-pawstory-order")?.toLowerCase();
+  const adminTest = headers.get("x-pawstory-admin-video");
+  if (adminTest === null && isId(orderId)) return { orderId };
+  if (adminTest && orderId === undefined) return { adminTest };
+  throw new RequestError("orderRequired", 403);
+}
+
 export async function POST(request: Request) {
   try {
     assertOrigin(request);
-    const orderId = request.headers.get("x-pawstory-order")?.toLowerCase();
-    if (!isId(orderId)) throw new RequestError("orderRequired", 403);
+    const source = movieSource(request.headers);
     if (!videoEnabled()) throw new RequestError("unavailable", 503);
     const ip = ipHash(request);
     const continuation = request.headers.get("x-pawstory-next");
     if (continuation) await rateLimit("video:continuation:" + ip, 45, 300);
     else await rateLimit("video:ingress:" + ip, 12, 300);
-    const tier = await requireVideoOrder(orderId);
+    const tier = source.adminTest === undefined ? await requireVideoOrder(source.orderId) : await requireAdminVideo(source.adminTest);
     const form = await parseUpload(request, maxPhotoBytes * 2 + 16_384);
     const input = submission.safeParse(Object.fromEntries(form));
     if (!input.success || form.getAll("photo").length !== 1 || form.getAll("motion").length !== 1) {
@@ -43,7 +51,7 @@ export async function POST(request: Request) {
       form.getAll("customMotion").length !== (motion === "custom" ? 1 : 0) || (motion === "custom" && !customMotion)) {
       throw new RequestError("badMotion", 422);
     }
-    const plan = { id, orderId, motion, ratio, duration, index, ...(customMotion && { customMotion }) };
+    const plan = { ...source, id, motion, ratio, duration, index, ...(customMotion && { customMotion }) };
     if (index >= sceneCount(duration) || !!anchor !== needsAnchor(plan) || form.getAll("anchor").length > 1) {
       throw new RequestError("invalid", 422);
     }
@@ -51,13 +59,15 @@ export async function POST(request: Request) {
     verifyContinuation(owner, plan, continuation);
     const jpeg = await normalizePhoto(photo);
     const end = anchor ? await normalizePhoto(anchor) : undefined;
-    const receipt = await claimScene(orderId, index);
+    // Only a purchase consumes a fulfillment receipt. Both flows reserve the
+    // same per-scene budget and enforce the session, IP and replay limits.
+    const receipt = source.orderId ? await claimScene(source.orderId, index) : undefined;
     let requestId: string;
     try {
-      await reserveVideo(owner, ip, plan);
+      await reserveVideo(owner, ip, plan, tier);
       requestId = await submitVideo(jpeg, plan, end);
     } catch (error) {
-      if (!(error instanceof GenerationError && error.submissionUncertain)) await releaseScene(receipt);
+      if (receipt && !(error instanceof GenerationError && error.submissionUncertain)) await releaseScene(receipt);
       throw error;
     }
     return noStore({ ticket: videoTicket(owner, requestId, Date.now(), plan, receipt), status: "queued" }, 202);
@@ -76,6 +86,7 @@ export async function GET(request: Request) {
     if (!owner) throw new RequestError("notFound", 404);
     const { id, plan } = videoForTicket(owner, request.headers.get("x-pawstory-video"));
     await rateLimit("video:poll:" + id, 30, 60);
+    if (plan?.adminTest) await requireAdminVideo(plan.adminTest);
     if (plan?.orderId) await requireVideoOrder(plan.orderId);
     const result = await readVideo(id);
     if (result.state === "failed") {
@@ -85,7 +96,7 @@ export async function GET(request: Request) {
     if (result.state !== "complete") return noStore({ status: result.state === "IN_QUEUE" ? "queued" : "generating" }, 202);
     // Stream the MP4 through this session. Never expose a CDN credential or cache a visitor's video.
     if (plan?.receipt) await deliverScene(plan.receipt);
-    const continuation = plan?.orderId ? nextScene(owner, plan) : undefined;
+    const continuation = plan?.orderId || plan?.adminTest ? nextScene(owner, plan) : undefined;
     return new Response(result.stream, { headers: {
       ...(continuation && { "X-Pawstory-Next": continuation }),
       "Content-Type": "video/mp4", "Content-Disposition": `attachment; filename="${brandName}.mp4"`,

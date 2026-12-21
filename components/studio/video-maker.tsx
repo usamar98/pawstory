@@ -13,7 +13,7 @@ import type { VideoDraft } from "@/lib/client/video-draft";
 import type { EditorText } from "@/lib/marketing/video-editor";
 import {
   includedDurations, motionLimit, motionText, sceneCount, sceneSeconds, videoMotions, videoRatios,
-  type VideoDuration, type VideoMotion, type VideoRatio,
+  type MovieSource, type VideoDuration, type VideoMotion, type VideoRatio,
 } from "@/lib/video";
 
 const icons = {
@@ -26,16 +26,16 @@ const tips = {
 } as const;
 type Photo = { file: File; url: string };
 
-export function VideoMaker({ text: t, sample, orderId, tier, started }: {
-  text: EditorText; sample: ReactNode; orderId: string; tier: Tier; started: boolean;
-}) {
+export function VideoMaker({ text: t, sample, orderId, adminTest, tier, started }: {
+  text: EditorText; sample: ReactNode; tier: Tier; started: boolean;
+} & MovieSource) {
   const [restoring, setRestoring] = useState(true);
   const [used, setUsed] = useState(started);
   const [deleted, setDeleted] = useState(false);
   const [photo, setPhoto] = useState<Photo>();
   const [motion, setMotion] = useState<VideoMotion>("tilt");
   const [ratio, setRatio] = useState<VideoRatio>("auto");
-  const [duration, setDuration] = useState<VideoDuration>("30");
+  const [duration, setDuration] = useState<VideoDuration>(adminTest ? "5" : "30");
   const [customMotion, setCustomMotion] = useState("");
   const [sound, setSound] = useState<Soundtrack>({ music: "playful" });
   const [editing, setEditing] = useState(false);
@@ -76,12 +76,12 @@ export function VideoMaker({ text: t, sample, orderId, tier, started }: {
     if (action.kind === "remix") setStage("assembling");
     try {
       const movie = await runMovie(action, {
-        orderId, signal, paused: () => pause.current, progress: setStage,
+        source: adminTest === undefined ? { orderId } : { adminTest },
+        signal, paused: () => pause.current, progress: setStage,
         update: (value) => {
           if (signal.aborted) return;
           setDraft(value);
-          if (value || action.kind === "discard") setUsed(true);
-          else setUsed(false);
+          setUsed(Boolean(value) || (action.kind === "discard" && !adminTest));
         },
       });
       if (signal.aborted) return;
@@ -107,7 +107,7 @@ export function VideoMaker({ text: t, sample, orderId, tier, started }: {
         setStage(undefined);
       }
     }
-  }, [orderId]);
+  }, [orderId, adminTest]);
 
   useEffect(() => {
     let mounted = true;
@@ -152,7 +152,7 @@ export function VideoMaker({ text: t, sample, orderId, tier, started }: {
 
   const reset = draft && <button type="button" className="movie-link"
     onClick={() => {
-      if (window.confirm(t.confirmDelete)) void run({ kind: "discard", id: draft.plan.id });
+      if (window.confirm(adminTest ? t.adminConfirmDelete : t.confirmDelete)) void run({ kind: "discard", id: draft.plan.id });
     }}>{t.reset}</button>;
   const resume = draft && <button type="button" className="site-button movie-submit"
     onClick={() => void run({ kind: "resume", id: draft.plan.id })}>
@@ -271,7 +271,7 @@ export function VideoMaker({ text: t, sample, orderId, tier, started }: {
         </div> : <button className="site-button movie-submit" type="submit" disabled={locked || !photo || !permission || !ready}>
           <Film size={18} aria-hidden="true" />{t.create} · 720p
         </button>}
-        <p className="movie-private"><LockKeyhole size={15} aria-hidden="true" />{t.privacy}</p>
+        <p className="movie-private"><LockKeyhole size={15} aria-hidden="true" />{adminTest ? t.adminPrivacy : t.privacy}</p>
       </>}
     </div>
     <div className="movie-view">

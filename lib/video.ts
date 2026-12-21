@@ -23,9 +23,10 @@ export type VideoDuration = (typeof videoDurations)[number];
 export type VideoMusic = (typeof videoMusic)[number];
 export const sceneSeconds = 5;
 export const sceneCount = (duration: VideoDuration) => Number(duration) / sceneSeconds;
+export type MovieSource = { orderId: string; adminTest?: never } | { adminTest: string; orderId?: never };
 export type VideoPlan = {
   id: string; motion: VideoMotion; customMotion?: string; ratio: VideoRatio; duration: VideoDuration; index: number;
-  orderId?: string;
+  orderId?: string; adminTest?: string;
 };
 export function needsAnchor(plan: VideoPlan) {
   return (plan.index + 1) % 6 === 0 && plan.index + 1 < sceneCount(plan.duration);

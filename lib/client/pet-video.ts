@@ -1,13 +1,17 @@
 import type { VideoPlan } from "../video";
 
 export type VideoProgress = "queued" | "generating" | "receiving";
-export type VideoProblem = "orderRequired" | "videoUsed" | "badPhoto" | "badMotion" | "badMusic" | "failed" | "limited" | "capacity" | "unavailable" | "unconfirmed" | "expired" | "interrupted" | "provider" | "storage" | "busy" | "exportFailed";
+export type VideoProblem = "orderRequired" | "adminRequired" | "videoUsed" | "badPhoto" | "badMotion" | "badMusic" | "failed" | "limited" | "capacity" | "unavailable" | "unconfirmed" | "expired" | "interrupted" | "provider" | "storage" | "busy" | "exportFailed";
 export class VideoError extends Error {
   constructor(readonly reason: VideoProblem) { super(reason); }
 }
 
 export async function startVideo(photo: File, plan: VideoPlan, signal: AbortSignal, proof?: string, anchor?: File) {
-  if (!plan.orderId) throw new VideoError("orderRequired");
+  const headers = new Headers();
+  if (plan.adminTest) headers.set("x-pawstory-admin-video", plan.adminTest);
+  else if (plan.orderId) headers.set("x-pawstory-order", plan.orderId);
+  else throw new VideoError("orderRequired");
+  if (proof) headers.set("x-pawstory-next", proof);
   const form = new FormData();
   form.set("photo", photo);
   if (anchor) form.set("anchor", anchor);
@@ -20,13 +24,13 @@ export async function startVideo(photo: File, plan: VideoPlan, signal: AbortSign
   form.set("permission", "yes");
   // A failed POST can still have reached the model. Never re-submit automatically.
   const response = await fetch("/api/video", {
-    method: "POST", body: form, headers: { "x-pawstory-order": plan.orderId, ...(proof && { "x-pawstory-next": proof }) },
+    method: "POST", body: form, headers,
     signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
   });
   const data = await response.json();
   if (response.status === 202 && typeof data.ticket === "string" && data.ticket) return data.ticket as string;
   switch (data.error) {
-    case "orderRequired": case "videoUsed": throw new VideoError(data.error);
+    case "orderRequired": case "adminRequired": case "videoUsed": throw new VideoError(data.error);
     case "badMotion": throw new VideoError("badMotion");
     case "invalid": case "photoInvalid": throw new VideoError("badPhoto");
     case "expired": case "capacity": case "limited": case "provider": case "unconfirmed": throw new VideoError(data.error);
@@ -64,7 +68,10 @@ export async function receiveVideo(ticket: string, signal: AbortSignal, progress
         if (await clip.slice(4, 8).text() !== "ftyp") throw new VideoError("failed");
         return { clip, next: response.headers.get("x-pawstory-next") ?? undefined };
       }
-      if (response.status === 403) throw new VideoError("orderRequired");
+      if (response.status === 403) {
+        const { error } = await response.json();
+        throw new VideoError(error === "adminRequired" ? "adminRequired" : "orderRequired");
+      }
       if (response.status === 404 || response.status === 410) throw new VideoError("expired");
       if (response.status === 422) throw new VideoError("failed");
       if (response.status !== 202) throw new Error("retry");

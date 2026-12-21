@@ -9,6 +9,7 @@ import { checkPixel } from "./check-pixel.mjs";
 import { checkPhotoSelection } from "./check-photo-selection.mjs";
 import { checkPayments } from "./check-payments.mjs";
 import { checkBookDownloads } from "./check-book-downloads.mjs";
+import { checkAdminVideo } from "./check-admin-video.mjs";
 
 const origin = "https://pawstory.test";
 const root = process.cwd();
@@ -28,6 +29,7 @@ async function serveBuild(route, allowedOrigin) {
   const url = new URL(route.request().url());
   if (url.origin !== allowedOrigin) { await route.abort(); return; }
   const pathname = decodeURIComponent(url.pathname);
+  if (pathname === "/api/admin/video") return route.fulfill({ json: { tests: [] } });
   if (pathname.startsWith("/api/")) { await route.fulfill({ status: 404, json: { error: "notFound" } }); return; }
   let candidates;
   if (pathname.startsWith("/_next/static/")) {
@@ -239,6 +241,7 @@ try {
   await checkPhotoSelection(browser, dispatch, origin);
   await checkPayments(browser, dispatch, origin);
   await checkBookDownloads(browser, dispatch, origin);
+  await checkAdminVideo(browser, dispatch, origin);
   await checkFunnel(browser, dispatch, origin);
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 980 } });
   await desktop.route("**/*", dispatch);

@@ -1,6 +1,37 @@
 import { locales, type Locale } from "../core";
 
 const labels = {
+  adminTitle: ["Test an AI video","KI-Video testen","Tester une vidéo IA","Testar um vídeo com IA","Probar un video con IA"],
+  adminIntro: [
+    "Pick a plan to test its video lengths with one photo. You can skip the comic and checkout.",
+    "Wähle ein Paket und teste die Videolängen mit einem Foto. Du kannst den Comic und die Bezahlung überspringen.",
+    "Choisissez une formule pour tester les durées de vidéo avec une photo. Vous pouvez passer la création de la BD et le paiement.",
+    "Escolha um plano para testar as durações de vídeo com uma foto. Você pode pular a criação do gibi e o pagamento.",
+    "Elige un plan para probar las duraciones de video con una foto. Puedes omitir la creación del cómic y el pago.",
+  ],
+  adminBudget: [
+    "Admin test · Generating a video uses fal credits and counts toward your daily video limit.",
+    "Admin-Test · Die Erstellung verbraucht fal-Guthaben und zählt zu deinem täglichen Videolimit.",
+    "Test admin · La création utilise des crédits fal et compte dans votre quota vidéo quotidien.",
+    "Teste de administrador · A geração usa créditos fal e conta para o limite diário de vídeos.",
+    "Prueba de administrador · La generación usa créditos de fal y cuenta para tu límite diario de videos.",
+  ],
+  adminChange: ["Change test plan","Testpaket wechseln","Changer de formule de test","Trocar plano de teste","Cambiar plan de prueba"],
+  adminPrivacy: ["Test scenes are saved in this browser.","Testszenen werden in diesem Browser gespeichert.","Les scènes de test sont enregistrées dans ce navigateur.","As cenas de teste ficam salvas neste navegador.","Las escenas de prueba se guardan en este navegador."],
+  adminConfirmDelete: [
+    "Delete this test from the browser and start over? This won’t refund fal credits.",
+    "Test aus diesem Browser löschen und neu beginnen? Verbrauchtes fal-Guthaben wird nicht erstattet.",
+    "Supprimer ce test du navigateur et recommencer ? Les crédits fal utilisés ne seront pas remboursés.",
+    "Apagar este teste do navegador e recomeçar? Os créditos fal usados não serão reembolsados.",
+    "¿Eliminar esta prueba del navegador y empezar de nuevo? Los créditos de fal usados no se reembolsarán.",
+  ],
+  adminRequired: [
+    "Sign in to the admin dashboard again, then reopen the video test.",
+    "Melde dich erneut in der Verwaltung an und öffne dann den Videotest wieder.",
+    "Reconnectez-vous au tableau de bord admin, puis rouvrez le test vidéo.",
+    "Entre novamente no painel do administrador e reabra o teste de vídeo.",
+    "Inicia sesión de nuevo en el panel de administración y vuelve a abrir la prueba de video.",
+  ],
   privacy: ["One video per order. Your scenes are saved in this browser.","Ein Video pro Bestellung. Die Szenen bleiben in diesem Browser.","Une vidéo par commande. Les scènes restent dans ce navigateur.","Um vídeo por pedido. As cenas ficam neste navegador.","Un video por pedido. Las escenas se guardan en este navegador."],
   reset: ["Delete saved video","Gespeichertes Video löschen","Supprimer la vidéo enregistrée","Apagar vídeo salvo","Eliminar video guardado"],
   confirmDelete: ["Delete the scenes from this browser? This won’t restore your video allowance.","Szenen aus diesem Browser löschen? Du bekommst dadurch kein neues Video.","Supprimer les scènes de ce navigateur ? Cela ne donne pas droit à une nouvelle vidéo.","Apagar as cenas deste navegador? Isso não libera outro vídeo.","¿Eliminar las escenas de este navegador? Esto no te da derecho a otro video."],

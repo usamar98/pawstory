@@ -1,18 +1,18 @@
-import { needsAnchor, sceneCount, videoScores, type VideoMusic, type VideoPlan } from "../video";
+import { needsAnchor, sceneCount, videoScores, type MovieSource, type VideoMusic, type VideoPlan } from "../video";
 import { prepareMusic, type CustomTrack } from "./custom-music";
 import { receiveVideo, startVideo, VideoError, type VideoProgress } from "./pet-video";
 import { sceneFrame } from "./scene-frame";
-import { discardDraft, loadDraft, readMusic, readScene, saveDraft, withDraftLock, type VideoDraft } from "./video-draft";
+import { discardDraft, draftKey, loadDraft, readMusic, readScene, saveDraft, withDraftLock, type VideoDraft } from "./video-draft";
 
 export type MovieStage = VideoProgress | "preparing" | "mixing" | "submitting" | "assembling";
 type MusicChoice = { music: VideoMusic; upload?: CustomTrack };
 type MovieAction =
-  | ({ kind: "new"; plan: VideoPlan; photo: File } & MusicChoice)
+  | ({ kind: "new"; plan: Omit<VideoPlan, keyof MovieSource>; photo: File } & MusicChoice)
   | ({ kind: "remix"; id: string } & MusicChoice)
   | { kind: "restore" }
   | { kind: "resume" | "partial" | "discard"; id: string };
 type Controls = {
-  orderId: string;
+  source: MovieSource;
   signal: AbortSignal;
   paused: () => boolean;
   progress: (step: MovieStage) => void;
@@ -35,9 +35,10 @@ async function exportMovie(draft: VideoDraft, { progress, signal }: Controls, pr
   try {
     const { assembleVideo } = await import("./assemble-video");
     const count = draft.plan.index;
+    const key = draftKey(draft.plan);
     let music = null;
     if (draft.music === "upload") {
-      music = prepared ?? await readMusic(draft.plan.orderId);
+      music = prepared ?? await readMusic(key);
     } else if (draft.music !== "silent") {
       if (!videoScores.some(key => key === draft.music)) throw new VideoError("exportFailed");
       const url = "/music/" + draft.music + (count === 1 ? "-short" : "") + ".m4a";
@@ -45,7 +46,7 @@ async function exportMovie(draft: VideoDraft, { progress, signal }: Controls, pr
       if (!response.ok) throw new Error("Music unavailable");
       music = await response.blob();
     }
-    return await assembleVideo(count, index => readScene(draft.plan.orderId, index), music, signal);
+    return await assembleVideo(count, index => readScene(key, index), music, signal);
   } catch (error) {
     if (error instanceof VideoError) throw error;
     throw new VideoError("exportFailed");
@@ -53,20 +54,21 @@ async function exportMovie(draft: VideoDraft, { progress, signal }: Controls, pr
 }
 
 export function runMovie(action: MovieAction, controls: Controls) {
-  const { orderId } = controls;
-  return withDraftLock(orderId, async () => {
+  const key = draftKey(controls.source);
+  return withDraftLock(key, async () => {
     const { update, signal, progress } = controls;
-    let draft = await loadDraft(orderId);
+    let draft = await loadDraft(key);
+    if (draft && draftKey(draft.plan) !== key) throw new VideoError("storage");
     let prepared: Blob | undefined;
     signal.throwIfAborted();
     if (action.kind === "new") {
       if (draft) throw new VideoError("busy");
       prepared = await soundtrack(action, action.plan, controls);
-      draft = { plan: { ...action.plan, orderId }, music: action.music, updated: Date.now() };
+      draft = { plan: { ...action.plan, ...controls.source }, music: action.music, updated: Date.now() };
     } else {
       if (action.kind !== "restore" && draft?.plan.id !== action.id) throw new VideoError("busy");
       if (action.kind === "discard") {
-        await discardDraft(orderId);
+        await discardDraft(key);
         update();
         return;
       }
@@ -93,10 +95,10 @@ export function runMovie(action: MovieAction, controls: Controls) {
         if (action.kind === "restore" || controls.paused()) return;
         if (plan.index && !draft.next) throw new VideoError("expired");
         progress("submitting");
-        const photo = plan.index ? await sceneFrame(await readScene(orderId, plan.index - 1))
+        const photo = plan.index ? await sceneFrame(await readScene(key, plan.index - 1))
           : action.kind === "new" ? action.photo : null;
         if (!photo) throw new VideoError("expired");
-        const anchor = needsAnchor(plan) ? await sceneFrame(await readScene(orderId, 0), true) : undefined;
+        const anchor = needsAnchor(plan) ? await sceneFrame(await readScene(key, 0), true) : undefined;
         signal.throwIfAborted();
         if (plan.index && controls.paused()) return;
         const ticket: string = await startVideo(photo, plan, signal, draft.next, anchor);
@@ -118,7 +120,7 @@ export function runMovie(action: MovieAction, controls: Controls) {
             await saveDraft(draft);
             update(draft);
           } else {
-            await discardDraft(orderId);
+            await discardDraft(key);
             update();
           }
         }

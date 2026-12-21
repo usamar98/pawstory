@@ -96,6 +96,7 @@ export default async function AdminPage({ params, searchParams }: PageProps) {
         <nav aria-label="Reporting period">
           {periods.map((period) => <Link key={period} className="admin-period" aria-current={period === days ? "page" : undefined} href={`/${locale}/admin?days=${period}`}>{period} days</Link>)}
         </nav>
+        <a href={`/${locale}/pet-video-maker#admin`} className="admin-operations-link">Test an AI video</a>
         <a href="#operations" className="admin-operations-link">Generation and spending controls</a>
       </div>
       {metrics.status === "fulfilled" ? <AdminReports metrics={metrics.value} /> : (

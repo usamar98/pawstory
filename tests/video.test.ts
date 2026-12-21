@@ -5,9 +5,12 @@ import headers from "next/headers";
 import sharp from "sharp";
 import { includedDurations, motionLimit, videoMotions } from "../lib/video";
 import { tokenHash } from "../lib/server/security";
+import { createAdminCookie } from "../lib/server/admin";
+import { GET as adminPlans } from "../app/api/admin/video/route";
 import { GET as access } from "../app/api/orders/[id]/video/route";
 
 const origin = "https://pawstory-eosin.vercel.app";
+const founder = { email: "founder@example.invalid", password_hash: "fixture-only" };
 
 async function setup(t: TestContext) {
   const environment = {
@@ -15,6 +18,7 @@ async function setup(t: TestContext) {
     SUPABASE_SERVICE_ROLE_KEY: "fixture", SESSION_SECRET: "s".repeat(43), FAL_KEY: "test-fal-key",
     ENABLE_VIDEOS: "", ENABLE_PREVIEWS: "true", DAILY_AI_CENTS: "15000", DAILY_VIDEO_CENTS: "100",
     VIDEO_SESSION_LIMIT: "2", VIDEO_IP_LIMIT: "3", PREVIEW_SESSION_LIMIT: "2", PREVIEW_IP_LIMIT: "8",
+    ADMIN_EMAILS: founder.email, NEXT_PUBLIC_ENABLE_ULTIMATE: "false", ENABLE_CHECKOUT: "false",
   };
   for (const [key, value] of Object.entries(environment)) {
     const old = process.env[key];
@@ -36,19 +40,21 @@ async function setup(t: TestContext) {
   const orderId: string = randomUUID();
   const another = randomUUID();
   const photo = new File([new Uint8Array(image)], "test.png", { type: "image/png" });
-  function post(overrides: Record<string, string | File> = {}, from = origin, next?: string, order = orderId) {
+  function post(overrides: Record<string, string | File> = {}, from = origin, next?: string, order = orderId, adminTest?: string) {
     const body = new FormData();
     for (const [key, value] of Object.entries({ id, photo, permission: "yes", motion: "run", ratio: "9:16", ...overrides })) {
       body.set(key, value);
     }
     return route.POST(new Request(origin + "/api/video", { method: "POST", headers: {
       origin: from, ...(order && { "x-pawstory-order": order }), ...(next && { "x-pawstory-next": next }),
+      ...(adminTest && { "x-pawstory-admin-video": adminTest }),
     }, body }));
   }
   function poll(ticket: string) {
     return route.GET(new Request(origin + "/api/video", { headers: { "x-pawstory-video": ticket } }));
   }
   const calls = {
+    credential: { ...founder }, disabled: [] as string[], orderReads: 0,
     tier: "premium", paidAt: "2026-12-01" as string | null, orderStatus: "completed", admin: false, deleted: false,
     submissions: [] as Request[], polls: 0, downloads: [] as Request[], counters: new Map<string, number>(),
     status: "IN_QUEUE", result: "https://v3b.fal.media/files/b/test/movie.mp4",
@@ -62,12 +68,16 @@ async function setup(t: TestContext) {
     const request = new Request(input, init);
     const endpoint = new URL(request.url);
     const equals = (name: string) => endpoint.searchParams.get(name)?.slice(3);
+    if (endpoint.pathname === "/rest/v1/admin_credentials") {
+      return Response.json(equals("email") === calls.credential.email ? [calls.credential] : []);
+    }
     if (endpoint.pathname === "/rest/v1/order_access_tokens") {
       const valid = equals("order_id") === orderId && equals("token_hash") === tokenHash(recoveredToken)
         && endpoint.searchParams.get("expires_at")?.startsWith("gt.");
       return Response.json(valid ? [{ order_id: orderId }] : []);
     }
     if (endpoint.pathname === "/rest/v1/orders") {
+      calls.orderReads++;
       const selected = equals("id")!;
       return Response.json([orderId, another].includes(selected) ? [{
         id: selected, locale: "en", tier: calls.tier, status: calls.orderStatus, paid_at: calls.paidAt, project_id: id,
@@ -100,7 +110,7 @@ async function setup(t: TestContext) {
       return Response.json([]);
     }
     if (request.url.startsWith("https://db.invalid/rest/v1/app_settings?")) {
-      return Response.json({ generation_paused: calls.paused, daily_ai_cents: calls.limit });
+      return Response.json({ generation_paused: calls.paused, daily_ai_cents: calls.limit, disabled_tiers: calls.disabled });
     }
     if (request.url === "https://db.invalid/rest/v1/rpc/take_rate_limit") {
       const { p_key: key, p_limit: limit } = await request.json();
@@ -126,6 +136,87 @@ async function setup(t: TestContext) {
   const check = (id = orderId) => access(new Request(origin), { params: Promise.resolve({ id }) });
   return { post, poll, sessions, calls, photo, check, orderId, another, receipts, recoveredToken };
 }
+
+test("founder tests require a current admin session at selection, submission and retrieval", async t => {
+  const { calls, sessions, post, poll, receipts, orderId } = await setup(t);
+  assert.deepEqual(await (await adminPlans()).json(), { tests: [] });
+  const cookie = "pawstory_admin_session";
+  sessions.set(cookie, createAdminCookie(founder, Date.now() - 9 * 3600_000));
+  assert.deepEqual(await (await adminPlans()).json(), { tests: [] });
+  sessions.set(cookie, createAdminCookie(founder));
+  sessions.delete("pawstory_session");
+  const response = await adminPlans();
+  assert.match(response.headers.get("cache-control")!, /private, no-store/);
+  const { tests } = await response.json();
+  assert.deepEqual(tests.map((plan: { tier: string }) => plan.tier), ["basic", "premium"]);
+  const [{ id: basic }, { id: premium }] = tests;
+  assert.notEqual(basic, premium);
+  assert.ok(!JSON.stringify(tests).includes(founder.email));
+  assert.equal((await post({}, origin, undefined, orderId, basic)).status, 403);
+  assert.equal((await post({}, origin, undefined, "", "basic")).status, 403);
+  assert.equal((await post({}, "https://other.invalid", undefined, "", basic)).status, 403);
+  assert.equal((await post({ duration: "120" }, origin, undefined, "", basic)).status, 403);
+  sessions.delete(cookie);
+  assert.equal((await post({}, origin, undefined, "", basic)).status, 403);
+  assert.equal(calls.submissions.length, 0);
+  sessions.set(cookie, createAdminCookie(founder));
+  const submitted = await post({}, origin, undefined, "", basic);
+  assert.equal(submitted.status, 202);
+  assert.ok(sessions.has("pawstory_session"));
+  const { ticket } = await submitted.json();
+  calls.status = "COMPLETED";
+  sessions.delete(cookie);
+  assert.equal((await poll(ticket)).status, 403);
+  sessions.set(cookie, createAdminCookie(founder));
+  calls.credential.password_hash = "replaced";
+  assert.equal((await poll(ticket)).status, 403);
+  assert.equal(calls.polls, 0);
+  sessions.set(cookie, createAdminCookie(calls.credential));
+  const done = await poll(ticket);
+  assert.equal(done.status, 200);
+  assert.equal(done.headers.get("content-type"), "video/mp4");
+  assert.equal(done.headers.get("x-pawstory-next"), null);
+  assert.equal(calls.orderReads, 0);
+  assert.equal(receipts.size, 0);
+  assert.equal(calls.counters.get("video:daily"), 1);
+});
+
+test("admin tests keep plan limits, continuation ownership and the normal spending controls", async t => {
+  const { calls, sessions, post, poll, receipts } = await setup(t);
+  sessions.set("pawstory_admin_session", createAdminCookie(founder));
+  process.env.NEXT_PUBLIC_ENABLE_ULTIMATE = "true";
+  const { tests } = await (await adminPlans()).json();
+  const [, { id: premium }, { id: ultimate }] = tests;
+  process.env.NEXT_PUBLIC_ENABLE_ULTIMATE = "false";
+  assert.equal((await post({}, origin, undefined, "", ultimate)).status, 403);
+  const testScene = (index: string, next?: string, plan = premium) =>
+    post({ duration: "180", index }, origin, next, "", plan);
+  calls.disabled = ["premium"];
+  assert.equal((await testScene("0")).status, 503);
+  calls.disabled = [];
+  calls.paused = true;
+  assert.equal((await testScene("0")).status, 503);
+  calls.paused = false;
+  assert.equal(calls.submissions.length, 0);
+  const first = await testScene("0");
+  assert.equal(first.status, 202);
+  assert.equal((await testScene("0")).status, 429);
+  calls.status = "COMPLETED";
+  const next = (await poll((await first.json()).ticket)).headers.get("x-pawstory-next")!;
+  assert.ok(next);
+  process.env.NEXT_PUBLIC_ENABLE_ULTIMATE = "true";
+  assert.equal((await testScene("1", next, ultimate)).status, 410);
+  assert.equal((await testScene("1", next)).status, 202);
+  assert.equal((await testScene("1", next)).status, 429);
+  assert.equal(calls.counters.get("video:daily"), 2);
+  assert.equal([...calls.counters.entries()].find(([key]) => key.startsWith("video:session:"))?.[1], 1);
+  assert.equal([...calls.counters.entries()].find(([key]) => key.startsWith("video:ip:"))?.[1], 1);
+  calls.counters.set("video:daily", 10);
+  assert.deepEqual(await (await post({ id: randomUUID() }, origin, undefined, "", premium)).json(), { error: "capacity" });
+  assert.equal(calls.orderReads, 0);
+  assert.equal(receipts.size, 0);
+  assert.equal(calls.submissions.length, 2);
+});
 
 test("only the owner of a paid, active comic order can use its included video", async t => {
   const { post, check, orderId, calls, sessions, receipts } = await setup(t);
