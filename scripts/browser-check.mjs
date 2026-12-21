@@ -125,6 +125,76 @@ async function checkFit(page) {
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2), false, "layout overflows viewport");
 }
 
+async function checkFounderRecovery(browser, origin) {
+  const context = await browser.newContext({ reducedMotion: "reduce" });
+  const requests = [], issues = [];
+  const token = "r".repeat(43);
+  const password = "offline sample passphrase";
+  const path = "/api/admin/password-reset";
+  await context.addCookies([{ name: "pawstory_consent", value: "marketing", url: origin }]);
+  await context.route("**/*", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin !== origin || request.url().includes(token) || request.headers().referer?.includes(token)) {
+      issues.push("Unintended external request or token leak");
+      return route.abort();
+    }
+    if (url.pathname !== path) return serveBuild(route, origin);
+    if (request.headers().origin !== origin || request.method() !== "POST") issues.push("Unexpected origin or method");
+    const body = request.postDataJSON();
+    requests.push(body);
+    if (body.action === "request") return route.fulfill({ status: 202, json: { ok: true } });
+    if (body.token !== token) return route.fulfill({ status: 400, json: { error: "invalidLink" } });
+    return route.fulfill({ json: { ok: true } });
+  });
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(8000);
+    page.on("pageerror", error => issues.push(error.message));
+    for (const locale of Object.keys(languages)) {
+      await page.setViewportSize({ width: locale === "en" ? 1366 : 320, height: 820 });
+      await page.goto(origin + "/" + locale + "/admin/reset");
+      await page.getByLabel("Founder email").waitFor();
+      await checkFit(page);
+      assert.equal(await page.locator(".admin-entry-link").getAttribute("href"), "/" + locale + "/admin");
+      assert.equal(await page.locator('meta[name="referrer"]').getAttribute("content"), "no-referrer");
+      assert.match(await page.locator('meta[name="robots"]').getAttribute("content"), /noindex/);
+    }
+    const url = origin + "/en/admin/reset";
+    await page.goto(url);
+    await page.getByLabel("Founder email").fill("founder@example.test");
+    await page.getByRole("button", { name: "Email me a reset link" }).click();
+    await page.getByText("Check your email", { exact: true }).waitFor();
+    assert.deepEqual(requests, [{ action: "request", email: "founder@example.test", locale: "en" }]);
+    await page.getByRole("button", { name: "Request a new link" }).click();
+    await page.getByLabel("Founder email").waitFor();
+    for (const secret of ["x".repeat(43), token]) {
+      await page.goto(url + "#" + secret);
+      const first = page.getByLabel(/^New password/);
+      const confirm = page.getByLabel("Confirm new password");
+      const save = page.getByRole("button", { name: "Save new password" });
+      await first.waitFor();
+      assert.equal(page.url(), url);
+      assert.equal(await page.evaluate(value => JSON.stringify([localStorage, sessionStorage, history.state]).includes(value), secret), false);
+      assert.equal(await page.evaluate(() => typeof window.fbq), "undefined");
+      assert.equal(requests.length, secret === token ? 2 : 1);
+      await first.fill(password);
+      await confirm.fill(password + "x");
+      await save.click();
+      await page.locator(".admin-recovery").getByRole("alert").waitFor();
+      await confirm.fill(password);
+      await save.click();
+      await page.getByText(secret === token ? "Password updated" : "Link unavailable", { exact: true }).waitFor();
+      assert.deepEqual(requests.at(-1), { action: "reset", token: secret, password, confirmPassword: password });
+      await checkFit(page);
+    }
+    assert.equal(requests.length, 3);
+    assert.deepEqual(issues, []);
+  } finally {
+    await context.close();
+  }
+}
+
 async function checkMovie(file, width, height, duration, audio) {
   const input = new Input({ source: new FilePathSource(file), formats: ALL_FORMATS });
   try {
@@ -162,6 +232,7 @@ try {
   const { formatPrice } = await tsImport("../lib/core.ts", import.meta.url);
   const { comicFeatures } = await tsImport("../lib/messages.ts", import.meta.url);
   await checkPixel(browser, route => serveBuild(route, siteUrl), siteUrl);
+  await checkFounderRecovery(browser, siteUrl);
   await checkFunnel(browser, dispatch, origin);
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 980 } });
   await desktop.route("**/*", dispatch);

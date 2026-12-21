@@ -60,6 +60,12 @@ On an existing database, apply only the `pawstory_founder_passwords` migration i
 
 Open `/en/admin` and enter the email from `ADMIN_EMAILS`, your setup code, and a new password of at least 15 characters. If `ADMIN_SETUP_CODE` is empty, you can enter the existing `ADMIN_TOKEN` during this setup. Each allowlisted email can create its password once. Later sign-ins use your chosen password. The app stores a salted password hash in Supabase.
 
+## Recover a founder password
+
+Apply the [founder recovery migration](supabase/migrations/20261221114712_pawstory_founder_password_reset.sql) after the founder password migration. In Supabase SQL Editor, run the entire file. The confirmation row should read `MyPawStory password reset ready`. Keep the `pawstory_founder` schema private. The app reuses `ADMIN_EMAILS`, `SESSION_SECRET`, the server Supabase credentials, `RESEND_API_KEY` and `EMAIL_FROM`. Disable click tracking for the sender so the private fragment in the link stays intact.
+
+Use **Forgot password?** on `/en/admin` or open `/en/admin/reset`. Only previously registered addresses still in the founder allowlist receive mail. The newest link works once for 30 minutes. Opening it alone makes no changes. Saving a new password expires previous founder sessions and requires signing in again. Customer order links use a separate flow.
+
 ## Generate an admin test comic
 
 Apply the [admin test migration](supabase/migrations/20261212202950_pawstory_admin_test_comics.sql) after the founder password migration and before deploying the updated app. Sign in at `/en/admin`, then open or refresh a completed preview in the same browser. Choose a format and select **Generate test comic**. Reopening the preview lets you return to the same test.

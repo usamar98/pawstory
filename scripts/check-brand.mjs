@@ -246,7 +246,7 @@ for (const path of social) {
   }
 }
 for (const locale of locales) {
-  for (const suffix of ["create","recover"]) {
+  for (const suffix of ["create","recover","admin/reset"]) {
     const path = "/" + locale + "/" + suffix;
     const html = live ? await (await request(path)).text() : await body(path);
     assert.match(html, /<meta name="robots" content="noindex/);
@@ -254,8 +254,8 @@ for (const locale of locales) {
     checkCreatorLinks(html, path, locale);
   }
 }
-console.log(host, "55 public pages, 4 icon assets, reciprocal alternates, JSON-LD, robots, 10 private pages, 65 localized creator menus and 11 social images passed");
-console.log("Shared Meta Pixel on 65 pages:", pixelId || "disabled");
+console.log(host, "55 public pages, 4 icon assets, reciprocal alternates, JSON-LD, robots, 15 private pages, 70 localized creator menus and 11 social images passed");
+console.log("Shared Meta Pixel on 70 pages:", pixelId || "disabled");
 if (live) {
   for (const alias of [previousOrigin, apexOrigin]) {
     for (const path of ["/sitemap.xml", "/en", "/de/personalisierter-hunde-comic?utm_source=meta&fbclid=test"]) {

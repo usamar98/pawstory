@@ -12,6 +12,7 @@ const metricsMigration = "supabase/migrations/20261212091306_pawstory_owner_metr
 const founderPasswordMigration = "supabase/migrations/20261212181027_pawstory_founder_passwords.sql";
 const adminTestMigration = "supabase/migrations/20261212202950_pawstory_admin_test_comics.sql";
 const adventureMigration = "supabase/migrations/20261220133238_pawstory_more_adventures.sql";
+const adminResetMigration = "supabase/migrations/20261221114712_pawstory_founder_password_reset.sql";
 const owner = "a".repeat(64);
 const visitorIp = "b".repeat(64);
 const payloadHash = "c".repeat(64);
@@ -39,6 +40,7 @@ async function database() {
   await db.exec(await readFile(founderPasswordMigration, "utf8"));
   await db.exec(await readFile(adminTestMigration, "utf8"));
   await db.exec(await readFile(adventureMigration, "utf8"));
+  await db.exec(await readFile(adminResetMigration, "utf8"));
   return db;
 }
 
@@ -61,6 +63,39 @@ test("founder password hashes are private and the service role can only insert o
   await assert.rejects(db.query("update public.admin_credentials set password_hash = $1 where email = $2", [replacement, address]), /permission denied/);
   const stored = await db.query("select password_hash from public.admin_credentials where email = $1", [address]);
   assert.deepEqual(stored.rows, [{ password_hash: original }]);
+});
+
+test("only a matching unexpired founder reset can rotate a password once", async (t) => {
+  const db = await database();
+  t.after(() => db.close());
+  const address = "founder@example.test";
+  const original = `scrypt-v1:${"a".repeat(22)}:${"b".repeat(43)}`;
+  const replacement = `scrypt-v1:${"c".repeat(22)}:${"d".repeat(43)}`;
+  const digest = "e".repeat(64);
+  const redeem = (email = address, key = digest, hash = replacement) =>
+    value<boolean>(db, "public.redeem_admin_password_reset($1, $2, $3)", [email, key, hash]);
+  await db.query("insert into public.admin_credentials (email, password_hash) values ($1, $2)", [address, original]);
+  await db.exec(await readFile(adminResetMigration, "utf8"));
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec(`set role ${role}`);
+    await assert.rejects(db.query("select * from public.admin_password_resets"), /permission denied/);
+    await assert.rejects(redeem(), /permission denied/);
+    await assert.rejects(db.query("select pawstory_founder.redeem_reset('x','y','z')"), /permission denied/);
+    await db.exec("reset role");
+  }
+  await db.exec("set role service_role");
+  await db.query("insert into public.admin_password_resets values ($1,$2,now() - interval '1 minute')", [address, digest]);
+  assert.equal(await redeem(), false);
+  await db.query("update public.admin_password_resets set expires_at = now() + interval '30 minutes' where email = $1", [address]);
+  assert.equal(await redeem("other@example.test"), false);
+  assert.equal(await redeem(address, "0".repeat(64)), false);
+  await assert.rejects(redeem(address, digest, "invalid"), /check constraint/);
+  const stored = () => value<string>(db, "(select password_hash from public.admin_credentials where email = $1)", [address]);
+  assert.equal(await stored(), original);
+  assert.equal(await redeem(), true);
+  assert.equal(await redeem(address, digest, original), false);
+  assert.equal(await stored(), replacement);
+  assert.equal(await value<boolean>(db, "not exists(select from public.admin_password_resets)"), true);
 });
 
 async function value<T>(db: PGlite, expression: string, parameters: unknown[] = []) {

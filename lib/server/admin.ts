@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { themes, tiers, type ActiveTheme, type Tier } from "@/lib/core";
+import { locales, themes, tiers, type ActiveTheme, type Tier } from "@/lib/core";
 import { hashAdminPassword, maxAdminPasswordInputLength, meetsAdminPasswordLength, normalizeAdminPassword, verifyAdminPassword } from "./admin-password";
 import { oneDay, privateServicesReady, setting, splitAiBudget, videoCents, videoDailyKey, workerLimits } from "./config";
 import { db, rpc } from "./db";
@@ -40,6 +40,10 @@ export function adminReady() {
   return privateServicesReady() && allowedEmails().size > 0;
 }
 
+export function adminAddressAllowed(address: string) {
+  return adminReady() && allowedEmails().has(address);
+}
+
 function adminSetupCode() {
   // Installations with token sign-in can use their current token during password setup.
   const code = setting("ADMIN_SETUP_CODE") || setting("ADMIN_TOKEN");
@@ -67,14 +71,17 @@ export async function authenticateAdmin(address: string, password: string) {
   return matches && allowedEmails().has(address) ? credential : null;
 }
 
+export function validateNewAdminPassword(password: string, confirmation: string) {
+  if (!meetsAdminPasswordLength(password)) throw new RequestError("passwordLength", 400);
+  if (!secretEquals(password, confirmation)) throw new RequestError("passwordMismatch", 400);
+  if (secretEquals(password, adminSetupCode())) throw new RequestError("passwordMatchesSetupCode", 400);
+}
+
 export async function setUpAdminPassword(address: string, setupCode: string, password: string, confirmation: string) {
   const expectedCode = adminSetupCode();
   if (!adminReady() || !expectedCode) throw new RequestError("setupUnavailable", 503);
   if (!secretEquals(setupCode, expectedCode) || !allowedEmails().has(address)) throw new RequestError("unauthorized", 403);
-  if (!meetsAdminPasswordLength(password)) throw new RequestError("passwordLength", 400);
-  if (!secretEquals(password, confirmation)) throw new RequestError("passwordMismatch", 400);
-  if (secretEquals(password, expectedCode)) throw new RequestError("passwordMatchesSetupCode", 400);
-
+  validateNewAdminPassword(password, confirmation);
   const password_hash = await hashAdminPassword(password);
   const { data, error } = await db().from("admin_credentials")
     .upsert({ email: address, password_hash }, { onConflict: "email", ignoreDuplicates: true })
@@ -137,6 +144,14 @@ export const adminSessionAction = z.discriminatedUnion("action", [
     password: submittedPassword, confirmPassword: submittedPassword,
   }),
   z.strictObject({ action: z.literal("logout") }),
+]);
+
+export const adminResetAction = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("request"), email, locale: z.enum(locales) }),
+  z.strictObject({
+    action: z.literal("reset"), token: z.string().regex(/^[\w-]{43}$/),
+    password: submittedPassword, confirmPassword: submittedPassword,
+  }),
 ]);
 
 const currencyInput = z.string().regex(/^\d{1,7}(?:\.\d{1,2})?$/).transform((value) => {

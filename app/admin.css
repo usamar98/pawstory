@@ -19,6 +19,11 @@
 .admin-login .admin-form { gap: .85rem; }
 .admin-login .admin-form > button { justify-self: start; margin-top: .2rem; }
 .admin-entry-link { color: var(--accent-dark); text-decoration: underline; text-underline-offset: .2rem; }
+.admin-login .admin-recovery .admin-form { margin-top: 1.25rem; }
+.admin-recovery .admin-entry-link { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.admin-recovery .admin-button { width: 100%; }
+.admin-recovery .admin-error { color: var(--accent-dark); }
+.admin-recovery .admin-reset-icon { color: var(--accent-dark); margin-bottom: 1rem; }
 
 .admin-header { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
 .admin-header p { margin-top: .45rem; font-size: .92rem; }

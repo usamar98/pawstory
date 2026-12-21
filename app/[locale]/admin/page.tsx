@@ -64,6 +64,7 @@ async function FounderEntry({ locale, setupRequested }: { locale: Locale; setupR
               <label>Email address<input type="email" name="email" required maxLength={254} autoComplete="username" /></label>
               <label>Password<input type="password" name="password" required maxLength={maxAdminPasswordInputLength} autoComplete="current-password" /></label>
             </AdminForm>
+            <p className="admin-note"><Link className="admin-entry-link" href={`${dashboard}/reset`}>Forgot password?</Link></p>
             {canSetPassword && <p className="admin-note"><Link className="admin-entry-link" href={`${dashboard}?setup=1`}>Set up your password</Link></p>}
           </>
         )}

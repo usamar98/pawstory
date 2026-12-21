@@ -48,14 +48,36 @@ ${paragraphs.map((part) => `<p style="line-height:1.55">${escape(part)}</p>`).jo
 <p style="font-size:14px;line-height:1.5">${escape(t("linkExpires"))}</p>
 <p style="font-size:14px"><a href="${escape(terms)}">${escape(t("terms"))}</a> · <a href="${escape(refunds)}">${escape(t("refunds"))}</a>${support ? ` · <a href="mailto:${escape(support)}">${escape(t("contact"))}</a>` : ""}</p>
 </div></body></html>`;
+  await deliverEmail(order.email, subject, text, html, `pawstory/${kind}/${queueId}`, support);
+}
+
+export async function sendAdminResetEmail(to: string, locale: Locale, token: string, minutes: number, requestId: string) {
+  const url = publicUrl(`/${locale}/admin/reset#${token}`);
+  const subject = `Reset your ${brandName} founder password`;
+  const instructions = `This link works once and expires in ${minutes} minutes. Only the most recent link works.`;
+  const ignore = "If you didn’t request this, you can ignore this email. Your password will stay the same.";
+  const text = [subject, url, instructions, ignore].join("\n\n");
+  const html = `<!doctype html><html lang="en"><body style="font:16px/1.6 Arial,sans-serif;color:#29221e;background:#fff8eb">
+<div style="max-width:520px;margin:auto;padding:32px 20px">
+<p style="font-weight:bold;color:#963326">${escape(brandName)}</p>
+<h1 style="font:32px Georgia,serif">Reset your founder password</h1>
+<p>${instructions}</p>
+<p><a href="${escape(url)}" style="display:inline-block;padding:12px 18px;background:#a73323;color:white;font-weight:bold;text-decoration:none;border-radius:7px">Choose a new password</a></p>
+<p>${ignore}</p>
+<p style="overflow-wrap:anywhere;font-size:13px">If the button doesn’t work, copy this private link into your browser.<br>${escape(url)}</p>
+</div></body></html>`;
+  await deliverEmail(to, subject, text, html, `pawstory/admin-reset/${requestId}`);
+}
+
+async function deliverEmail(to: string, subject: string, text: string, html: string, idempotencyKey: string, replyTo?: string) {
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
       Authorization: `Bearer ${requireSetting("RESEND_API_KEY")}`,
       "Content-Type": "application/json",
-      "Idempotency-Key": `pawstory/${kind}/${queueId}`,
+      "Idempotency-Key": idempotencyKey,
     },
-    body: JSON.stringify({ from: senderAddress(requireSetting("EMAIL_FROM")), to: [order.email], subject, text, html, ...(support ? { reply_to: support } : {}) }),
+    body: JSON.stringify({ from: senderAddress(requireSetting("EMAIL_FROM")), to: [to], subject, text, html, ...(replyTo ? { reply_to: replyTo } : {}) }),
     signal: AbortSignal.timeout(9000),
   });
   if (!response.ok) throw new Error(`Email API status ${response.status}`);
