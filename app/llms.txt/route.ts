@@ -15,7 +15,7 @@ export function GET() {
     "",
     "## Comics",
     "",
-    "The illustrated cover preview is free. Use one to three photos total, including at least one per pet.",
+    "The illustrated cover preview is free. Choose up to 10 photos in total with at least one per pet. The browser selects up to five distinct views and sends only the marked photos when you request the preview.",
     `Basic includes ${plans.basic.pages} illustrated pages for one pet. Premium includes ${plans.premium.pages} pages for up to two pets. Both include an online comic and a downloadable PDF.`,
     "Check the local pricing section for current availability. Printed books and shipping are not offered.",
     "",

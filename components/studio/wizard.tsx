@@ -2,18 +2,20 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Camera, Check, CircleCheck, CloudUpload, LockKeyhole, PawPrint, X } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowLeft, ArrowRight, Camera, Check, CircleCheck, CloudUpload, LockKeyhole, PawPrint, Sparkles, Star, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { formatPrice, isLocale, isId, isTierListed, plans, styles, themes, tiers, traits, type ActiveTheme, type Locale, type PetInput, type ProjectInput, type Style, type Theme, type Tier } from "@/lib/core";
 import { comicFeatures, errorText, phrase, styleName, themeName, traitName, type PhraseKey } from "@/lib/messages";
 import { browserAttribution, rememberAttribution, track } from "@/lib/client/analytics";
-import { compressPhoto, photoTypes } from "@/lib/client/photos";
+import { prepareComicPhoto, photoTypes } from "@/lib/client/photos";
+import { selectComicPhotos, type PhotoQuality } from "@/lib/client/photo-selection";
+import { maxCandidates } from "@/lib/photo-limits";
 import { BookIntro, BookSpread, Hardcover } from "@/components/book";
 import { AdventureCover } from "@/components/adventure-cover";
 import { BookPreview } from "@/components/book-preview";
 import { PhotoDeletion } from "./photo-deletion";
 
-type Photo = { file: File; url: string };
+type Photo = { file: File; url: string; quality: PhotoQuality; pinned?: boolean };
 type PetDraft = Omit<PetInput, "photoCount"> & { photos: Photo[] };
 type Preview = {
   status: string;
@@ -34,7 +36,6 @@ const emptyPet = (): PetDraft => ({ name: "", species: "dog", traits: [], photos
 const stepLabels = ["photos", "details", "theme", "style"] as const;
 const stepTitles = ["uploadTitle", "detailsTitle", "themeTitle", "styleTitle"] as const;
 const stepDescriptions = ["uploadSubtitle", "detailsSubtitle", "themeSubtitle", "styleSubtitle"] as const;
-const cancelPhotoLinks = (photos: Photo[]) => photos.forEach(({ url }) => URL.revokeObjectURL(url));
 
 export function Wizard({ locale, enabled, seller }: { locale: Locale; enabled: boolean; seller: string[] }) {
   const t = (key: PhraseKey) => phrase(locale, key);
@@ -56,17 +57,21 @@ export function Wizard({ locale, enabled, seller }: { locale: Locale; enabled: b
   const heading = useRef<HTMLHeadingElement>(null);
   const requestId = useRef<string | undefined>(undefined);
   const uploadLock = useRef(false);
+  const mounted = useRef(true);
   const draftUrls = useRef(new Set<string>());
   const trackedPricing = useRef(false);
   const [coverState, setCoverState] = useState<"loading" | "ready" | "error">("loading");
   const photoCount = pets.reduce((sum, pet) => sum + pet.photos.length, 0);
+  const picks = useMemo(() => selectComicPhotos(pets.map(pet => pet.photos)), [pets]);
+  const capacity = (index: number) => maxCandidates - photoCount - pets.filter((pet, i) => i !== index && !pet.photos.length).length;
   const adminTest = preview?.adminTest === true;
   const canSelect = (option: Tier) => Boolean(preview?.available[option] && preview.petCount <= plans[option].maxPets);
   const selectedTier = canSelect(tier) ? tier : tiers.find(canSelect) ?? tier;
 
   useEffect(() => {
+    mounted.current = true;
     const urls = draftUrls.current;
-    return () => { urls.forEach(url => URL.revokeObjectURL(url)); urls.clear(); };
+    return () => { mounted.current = false; urls.forEach(url => URL.revokeObjectURL(url)); urls.clear(); };
   }, []);
 
   useEffect(() => {
@@ -150,10 +155,20 @@ export function Wizard({ locale, enabled, seller }: { locale: Locale; enabled: b
     requestId.current = undefined;
   }
 
+  function releasePhoto(photo: Photo) {
+    URL.revokeObjectURL(photo.url);
+    draftUrls.current.delete(photo.url);
+    setError("");
+  }
+
+  function setPrimary(index: number, primary?: Photo) {
+    updatePet(index, { photos: pets[index].photos.map(photo => ({ ...photo, pinned: photo === primary })) });
+  }
+
   async function addPhotos(index: number, collection: FileList | null) {
     if (uploadLock.current || !collection?.length) return;
     setError("");
-    const max = 3 - photoCount;
+    const max = capacity(index);
     if (collection.length > max) { setError("photoLimit"); return; }
     uploadLock.current = true;
     setProcessing(index);
@@ -161,8 +176,9 @@ export function Wizard({ locale, enabled, seller }: { locale: Locale; enabled: b
       const newPhotos: Photo[] = [];
       for (const file of Array.from(collection)) {
         try {
-          const normalized = await compressPhoto(file);
-          newPhotos.push({ file: normalized, url: "" });
+          const prepared = await prepareComicPhoto(file);
+          if (!mounted.current) return;
+          newPhotos.push({ ...prepared, url: "" });
         } catch (error) {
           setError(error instanceof Error && ["heicHelp", "photoLarge"].includes(error.message) ? error.message : "photoInvalid");
         }
@@ -211,14 +227,15 @@ export function Wizard({ locale, enabled, seller }: { locale: Locale; enabled: b
     setError("");
     setSubmitting(true);
     try {
-      const input: ProjectInput = { locale, theme, style, pets: pets.map(({ photos, ...pet }) => ({ ...pet, photoCount: photos.length })) };
+      const selectedPets = pets.map((pet, index) => ({ ...pet, photos: picks[index] }));
+      const input: ProjectInput = { locale, theme, style, pets: selectedPets.map(({ photos, ...pet }) => ({ ...pet, photoCount: photos.length })) };
       const form = new FormData();
       requestId.current ??= crypto.randomUUID();
       form.append("id", requestId.current);
       form.append("project", JSON.stringify(input));
       form.append("permission", permission ? "yes" : "no");
       form.append("attribution", JSON.stringify(browserAttribution()));
-      pets.forEach((pet, index) => pet.photos.forEach((photo, position) => form.append(`photo-${index}-${position}`, photo.file)));
+      selectedPets.forEach((pet, index) => pet.photos.forEach((photo, position) => form.append(`photo-${index}-${position}`, photo.file)));
       const response = await fetch("/api/preview", { method: "POST", body: form, signal: AbortSignal.timeout?.(90_000) });
       const output = await response.json() as { projectId?: string; error?: string };
       if (!response.ok || !output.projectId) {
@@ -366,38 +383,59 @@ export function Wizard({ locale, enabled, seller }: { locale: Locale; enabled: b
         <p className="studio-upload-price">{t("digitalPrice").replace("{price}", formatPrice(locale, "basic"))} · {t("digitalFormat")}</p>
         {pets.map((pet, index) => <section key={index} className="studio-card">
           {index > 0 && <div className="studio-card-head"><h2>{t("secondPet")}</h2><button type="button" className="site-button quiet" disabled={processing !== undefined} onClick={() => {
-            cancelPhotoLinks(pet.photos); setPets((current) => current.slice(0, 1)); requestId.current = undefined;
+            pet.photos.forEach(releasePhoto); setPets((current) => current.slice(0, 1)); requestId.current = undefined;
           }}>{t("remove")}</button></div>}
-          {photoCount < 3 && <><div className="studio-drop" data-dragging={dragging === index}
+          {capacity(index) > 0 && <><div className="studio-drop" data-compact={pet.photos.length > 0} data-dragging={dragging === index}
             onDragOver={(event) => { event.preventDefault(); setDragging(index); }}
             onDragLeave={() => setDragging(undefined)}
             onDrop={(event) => { event.preventDefault(); setDragging(undefined); void addPhotos(index, event.dataTransfer.files); }}>
             <span className="studio-drop-icon"><CloudUpload aria-hidden="true" size={24}/></span>
             <label className="site-button secondary">
-              {processing === index ? t("busy") : pet.photos.length ? t("morePhotos") : t("addPhoto")}
+              {processing === index ? t("analyzingPhotos") : pet.photos.length ? t("morePhotos") : t("addPhoto")}
               <input type="file" accept={photoTypes.join(",")} multiple className="sr-only" aria-label={t("addPhoto")} disabled={processing !== undefined}
                 onChange={(event) => { void addPhotos(index, event.target.files); event.currentTarget.value = ""; }} />
             </label>
-            <span className="studio-note">{t("photoFormats")}</span>
+            <span className="studio-note">{t("photoFormats")} · {photoCount}/{maxCandidates}</span>
           </div>
           <label className="studio-camera"><Camera size={16} aria-hidden="true"/>{t("camera")}
             <input type="file" className="sr-only" aria-label={t("camera")} accept="image/*" capture="environment" disabled={processing !== undefined}
               onChange={(event) => { void addPhotos(index, event.target.files); event.currentTarget.value = ""; }} />
           </label></>}
-          {pet.photos.length > 0 && <div className="studio-photo-grid">
-            {pet.photos.map((photo, position) => <div key={photo.url} className="studio-photo">
-              <Image unoptimized width={200} height={200} src={photo.url} alt={`${t("photos")} ${position + 1}`}/>
-              <button type="button" disabled={processing !== undefined} aria-label={`${t("remove")} ${position + 1}`} onClick={() => {
-                URL.revokeObjectURL(photo.url); updatePet(index, { photos: pet.photos.filter((item) => item !== photo) });
-              }}><X size={17} aria-hidden="true"/></button>
-            </div>)}
-          </div>}
+          {pet.photos.length > 0 && <>
+            <div className="studio-picks">
+              <strong role="status"><Sparkles size={17} aria-hidden="true"/>{t("smartPicks")
+                .replace("{picked}", String(picks[index].length)).replace("{total}", String(pet.photos.length))}</strong>
+              {pet.photos.some(photo => photo.pinned) && <button type="button" disabled={processing !== undefined}
+                onClick={() => setPrimary(index)}>{t("resetPicks")}</button>}
+            </div>
+            <p className="studio-note">{t("picksNote")}</p>
+            <div className="studio-photo-grid">
+              {pet.photos.map((photo, position) => {
+                const selected = picks[index].includes(photo);
+                const primary = picks[index][0] === photo;
+                const label = primary ? t("mainPhoto") : selected ? t("pickedPhoto") : t("unusedPhoto");
+                return <div key={photo.url} className="studio-photo" data-selected={selected}>
+                  <button type="button" className="studio-photo-choice" aria-pressed={primary} disabled={processing !== undefined}
+                    aria-label={`${t("makePrimary").replace("{number}", String(position + 1))} · ${label}`}
+                    onClick={() => setPrimary(index, photo)}>
+                    <Image unoptimized width={200} height={200} src={photo.url} alt={`${t("photos")} ${position + 1}`}/>
+                    {selected && <span className="studio-photo-label" aria-hidden="true">{primary
+                      ? <><Star size={14} fill="currentColor"/>{t("mainPhoto")}</>
+                      : <Check size={16} strokeWidth={3}/>}</span>}
+                  </button>
+                  <button type="button" className="studio-photo-remove" disabled={processing !== undefined} aria-label={`${t("remove")} ${position + 1}`} onClick={() => {
+                    releasePhoto(photo); updatePet(index, { photos: pet.photos.filter((item) => item !== photo) });
+                  }}><X size={17} aria-hidden="true"/></button>
+                </div>;
+              })}
+            </div>
+          </>}
         </section>)}
         {pets.length === 1 && <div className="studio-actions">
-          <button type="button" className="site-button secondary" disabled={processing !== undefined || photoCount >= 3} onClick={() => { setPets([...pets, emptyPet()]); requestId.current = undefined; }}>
+          <button type="button" className="site-button secondary" disabled={processing !== undefined || photoCount >= maxCandidates} onClick={() => { setPets([...pets, emptyPet()]); requestId.current = undefined; }}>
             <PawPrint size={17} aria-hidden="true"/>{t("addPet")}
           </button>
-          <span className="studio-note">{t("secondPetNote").replace("{price}", formatPrice(locale, "premium"))}{photoCount >= 3 && " · " + t("photoLimit")}</span>
+          <span className="studio-note">{photoCount >= maxCandidates ? t("makeRoom") : t("secondPetNote").replace("{price}", formatPrice(locale, "premium"))}</span>
         </div>}
         <label className="studio-checkbox"><input required type="checkbox" checked={permission} onChange={(event) => setPermission(event.target.checked)} /><span>{t("permissions")} <Link className="underline" href={`/${locale}/legal/privacy`}>{t("privacy")}</Link></span></label>
       </>}

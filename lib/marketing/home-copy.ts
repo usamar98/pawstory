@@ -64,7 +64,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     themes: adventures["en"],
     processTitle: "From camera roll to comic book",
     steps: [
-      { title: "Add your pet’s photos", body: "Choose one to three sharp photos. A close-up helps us capture the little details that make them yours." },
+      { title: "Add your pet’s photos", body: "Choose up to 10 photos. We’ll pick up to five clear, distinct views on your device. A close-up helps us capture the little details that make them yours." },
       { title: "Pick their adventure", body: "Tell us what they love, then choose a story and an illustration style." },
       { title: "Meet your new main character", body: "See the personalized cover for free. If you love it, choose a digital package and get the finished comic by email." },
     ],
@@ -83,7 +83,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     faqTitle: "A few things you might be wondering",
     ordersPaused: "Paid comic orders are currently unavailable.",
     faq: [
-      { title: "How do I turn a pet photo into a comic book?", body: `Start with one clear photo of your dog or cat. You can use up to three photos in total, with at least one per pet. Add a favorite habit, choose an adventure and pick an art style. ${brandName} creates an illustrated cover you can preview for free.` },
+      { title: "How do I turn a pet photo into a comic book?", body: `Start with one clear photo of your dog or cat. Choose up to 10 photos in total, with at least one per pet. Your device selects up to five to send for the preview. Add a favorite habit, choose an adventure and pick an art style. ${brandName} creates an illustrated cover you can preview for free.` },
       { title: "How many pages are in a personalized pet comic?", body: `Basic gives one pet a ${plans.basic.pages}-page adventure. Premium has ${plans.premium.pages} illustrated pages for up to two pets in the same story. Both include an online comic and a PDF you can download.` },
       { title: "Will the comic look like my pet?", body: "We use your own photos to guide the illustrations, including the colors, ears, and markings. Artwork is AI-assisted and stylized. The free cover lets you see how your pet comes out before you decide to buy." },
       { title: "What photos work best?", body: "Use a sharp JPG, PNG, or WebP taken in good light. Include a clear view of your cat or dog’s face. A second angle helps if your pet has distinctive patches or markings." },
@@ -112,7 +112,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     themes: adventures["de"],
     processTitle: "Vom Lieblingsfoto zum eigenen Comic",
     steps: [
-      { title: "Tierfotos hochladen", body: "Wähle ein bis drei scharfe Bilder. Auf einer Nahaufnahme lassen sich Fellzeichnung und Gesicht gut erkennen." },
+      { title: "Tierfotos hochladen", body: "Wähle bis zu 10 Bilder. Dein Gerät wählt bis zu fünf scharfe, unterschiedliche Ansichten aus. Auf einer Nahaufnahme lassen sich Fellzeichnung und Gesicht gut erkennen." },
       { title: "Ein Abenteuer wählen", body: "Verrate uns, was dein Tier liebt. Wähle dann das Thema und den Zeichenstil." },
       { title: "Deine Hauptfigur kennenlernen", body: "Sieh dir das Cover kostenlos an. Gefällt es dir, wählst du ein Paket und erhältst den fertigen Comic per E-Mail." },
     ],
@@ -131,7 +131,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     faqTitle: "Häufige Fragen",
     ordersPaused: "Zurzeit kannst du keinen kostenpflichtigen Comic bestellen.",
     faq: [
-      { title: "Wie wird aus einem Haustierfoto ein Comic?", body: `Ein klares Foto deines Hundes oder deiner Katze reicht aus. Du kannst insgesamt bis zu drei Fotos hochladen, mindestens eines pro Tier. Erzähl uns von einer typischen Eigenheit und wähle ein Abenteuer und einen Zeichenstil. ${brandName} zeigt dir das illustrierte Cover kostenlos.` },
+      { title: "Wie wird aus einem Haustierfoto ein Comic?", body: `Ein klares Foto deines Hundes oder deiner Katze reicht aus. Wähle insgesamt bis zu 10 Fotos, mindestens eines pro Tier. Dein Gerät wählt bis zu fünf für die Vorschau aus. Erzähl uns von einer typischen Eigenheit und wähle ein Abenteuer und einen Zeichenstil. ${brandName} zeigt dir das illustrierte Cover kostenlos.` },
       { title: "Wie viele Seiten hat mein Tiercomic?", body: `Im Basispaket erlebt ein Tier ein Abenteuer auf ${plans.basic.pages} Seiten. Bei Premium teilen sich bis zu zwei Tiere eine Geschichte mit ${plans.premium.pages} illustrierten Seiten. Beide Pakete enthalten den Online-Comic und ein PDF zum Herunterladen.` },
       { title: "Erkenne ich mein Tier im Comic wieder?", body: "Wir nutzen deine Fotos als Vorlage für Fellfarben, Ohren und besondere Merkmale. Die Illustrationen entstehen mit KI-Unterstützung. In der kostenlosen Covervorschau siehst du vor dem Kauf, wie die Figur aussieht." },
       { title: "Welche Fotos eignen sich am besten?", body: "Ein gut belichtetes Bild im JPG-, PNG- oder WebP-Format eignet sich am besten. Das Gesicht sollte scharf zu sehen sein. Ein Foto aus einer anderen Perspektive hilft bei besonderen Fellzeichnungen." },
@@ -160,7 +160,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     themes: adventures["fr"],
     processTitle: "De votre galerie photos à la BD",
     steps: [
-      { title: "Ajoutez ses photos", body: "Choisissez une à trois images nettes. Un portrait de près permet de bien voir le museau et les marques du pelage." },
+      { title: "Ajoutez ses photos", body: "Choisissez jusqu’à 10 photos. Votre appareil retient jusqu’à cinq vues nettes et variées. Un portrait de près permet de bien voir le museau et les marques du pelage." },
       { title: "Choisissez son aventure", body: "Racontez-nous ce qu’il adore, puis choisissez un univers et un style d’illustration." },
       { title: "Découvrez votre héros", body: "Découvrez gratuitement sa couverture. Si elle vous plaît, choisissez une formule et recevez la BD terminée par e-mail." },
     ],
@@ -179,7 +179,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     faqTitle: "Vos questions, nos réponses",
     ordersPaused: "Les commandes de BD payantes sont indisponibles pour le moment.",
     faq: [
-      { title: "Comment créer une BD à partir d’une photo de mon animal ?", body: `Une photo nette de votre chien ou de votre chat suffit. Vous pouvez ajouter jusqu’à trois photos en tout, avec au moins une photo par animal. Décrivez une petite habitude, puis choisissez une aventure et un style de dessin. ${brandName} vous propose un aperçu gratuit de la couverture illustrée.` },
+      { title: "Comment créer une BD à partir d’une photo de mon animal ?", body: `Une photo nette de votre chien ou de votre chat suffit. Choisissez jusqu’à 10 photos en tout, avec au moins une photo par animal. Votre appareil en sélectionne jusqu’à cinq pour l’aperçu. Décrivez une petite habitude, puis choisissez une aventure et un style de dessin. ${brandName} vous propose un aperçu gratuit de la couverture illustrée.` },
       { title: "Combien de pages contient ma BD personnalisée ?", body: `La formule Essentiel raconte l’aventure d’un animal en ${plans.basic.pages} pages. La formule Premium réunit jusqu’à deux animaux dans une histoire de ${plans.premium.pages} pages illustrées. Les deux formules incluent la BD en ligne et un PDF à télécharger.` },
       { title: "Est-ce que je reconnaîtrai vraiment mon animal ?", body: "Ses photos guident les illustrations, notamment pour la couleur du pelage, les oreilles et les marques distinctives. La création est assistée par IA. La couverture gratuite vous permet de juger du résultat avant l’achat." },
       { title: "Quelles photos dois-je choisir ?", body: "Privilégiez une photo JPG, PNG ou WebP bien éclairée, avec un visage net. Un deuxième angle peut aider à reproduire les taches particulières du pelage." },
@@ -208,7 +208,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     themes: adventures["pt-br"],
     processTitle: "Da galeria do celular para o gibi",
     steps: [
-      { title: "Envie as fotos do seu pet", body: "Separe de uma a três fotos nítidas. Um retrato de perto ajuda a mostrar as manchinhas, o focinho e o olhar." },
+      { title: "Envie as fotos do seu pet", body: "Escolha até 10 fotos. Seu dispositivo seleciona até cinco fotos nítidas de ângulos variados. Um retrato de perto ajuda a mostrar as manchinhas, o focinho e o olhar." },
       { title: "Escolha a aventura", body: "Conte do que ele gosta e escolha o tema e o estilo dos desenhos." },
       { title: "Conheça o protagonista", body: "Veja a capa personalizada de graça. Gostou? Escolha o pacote e receba o gibi pronto por e-mail." },
     ],
@@ -227,7 +227,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     faqTitle: "Perguntas frequentes",
     ordersPaused: "No momento, os pedidos de gibis pagos estão indisponíveis.",
     faq: [
-      { title: "Como transformar uma foto do meu pet em gibi?", body: `Comece com uma foto nítida do seu cachorro ou gato. Você pode enviar até três fotos no total, com pelo menos uma de cada pet. Conte uma mania dele e escolha uma aventura e um estilo de ilustração. A ${brandName} mostra uma prévia grátis da capa.` },
+      { title: "Como transformar uma foto do meu pet em gibi?", body: `Comece com uma foto nítida do seu cachorro ou gato. Escolha até 10 fotos no total, com pelo menos uma de cada pet. Seu dispositivo seleciona até cinco para enviar para a prévia. Conte uma mania dele e escolha uma aventura e um estilo de ilustração. A ${brandName} mostra uma prévia grátis da capa.` },
       { title: "Quantas páginas tem o gibi personalizado?", body: `No Básico, um pet vive uma aventura de ${plans.basic.pages} páginas. No Premium, até dois pets dividem a mesma história em ${plans.premium.pages} páginas ilustradas. Os dois pacotes incluem o gibi online e um PDF para baixar.` },
       { title: "Meu pet vai ficar parecido com o desenho?", body: "As fotos servem de referência para a cor do pelo, o formato das orelhas e as marcas. As ilustrações estilizadas são feitas com auxílio de IA. Você pode conferir a capa grátis antes de comprar." },
       { title: "Quais fotos posso enviar?", body: "Use uma foto JPG, PNG ou WebP, em boa luz e com o rosto do seu cachorro ou gato em foco. Uma segunda foto de outro ângulo ajuda a mostrar as marquinhas dele." },
@@ -256,7 +256,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     themes: adventures["es"],
     processTitle: "De tus fotos a su propio cómic",
     steps: [
-      { title: "Sube sus fotos", body: "Elige de una a tres fotos claras. Un retrato de cerca ayuda a ver sus ojos, sus orejas y las marcas de su pelaje." },
+      { title: "Sube sus fotos", body: "Elige hasta 10 fotos. Tu dispositivo selecciona hasta cinco fotos nítidas de distintos ángulos. Un retrato de cerca ayuda a ver sus ojos, sus orejas y las marcas de su pelaje." },
       { title: "Elige su aventura", body: "Cuéntanos lo que más disfruta y escoge el tema y el estilo de ilustración." },
       { title: "Conoce al protagonista", body: "Mira su portada personalizada gratis. Si te encanta, elige un paquete y recibe el cómic completo por correo." },
     ],
@@ -275,7 +275,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     faqTitle: "Preguntas frecuentes",
     ordersPaused: "Por el momento no se pueden comprar cómics.",
     faq: [
-      { title: "¿Cómo convierto una foto de mi mascota en un cómic?", body: `Empieza con una foto nítida de tu perro o gato. Puedes subir hasta tres fotos en total, con al menos una de cada mascota. Cuéntanos algo que le guste hacer y elige una aventura y un estilo de dibujo. ${brandName} te muestra gratis la portada ilustrada.` },
+      { title: "¿Cómo convierto una foto de mi mascota en un cómic?", body: `Empieza con una foto nítida de tu perro o gato. Elige hasta 10 fotos en total, con al menos una por mascota. Tu dispositivo selecciona hasta cinco para la vista previa. Cuéntanos algo que le guste hacer y elige una aventura y un estilo de dibujo. ${brandName} te muestra gratis la portada ilustrada.` },
       { title: "¿Cuántas páginas tiene el cómic personalizado?", body: `El paquete Básico cuenta la aventura de una mascota en ${plans.basic.pages} páginas. Con Premium, hasta dos mascotas comparten una historia de ${plans.premium.pages} páginas ilustradas. Ambos incluyen el cómic en línea y un PDF para descargar.` },
       { title: "¿Voy a reconocer a mi mascota en el cómic?", body: "Las fotos guían el color del pelo, la forma de las orejas y las marcas distintivas. Los dibujos tienen un estilo propio y se crean con ayuda de IA. Puedes revisar la portada gratis antes de decidirte." },
       { title: "¿Qué fotos funcionan mejor?", body: "Sube una foto JPG, PNG o WebP bien iluminada, con la cara de tu perro o gato en foco. Un segundo ángulo ayuda si tiene manchas o marcas particulares." },

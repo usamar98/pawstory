@@ -84,7 +84,7 @@ export async function writePreview(project: ProjectInput, references: PetReferen
   const content: (TextPart | PhotoPart)[] = [text(`Create the title, introductory teaser and cover design for this ${languageTags[project.locale]} comic. This is the preview. Use a title that includes the pet name, preferably under 52 characters (100 absolute maximum), and write a one- or two-sentence teaser up to 360 characters. The title and teaser must read naturally in ${languageTags[project.locale]}. When a habit is provided, weave one of those details into the teaser. Do not invent memories. Describe one energetic cover scene in English with the pets front and center, at most 650 characters. Include character references in order, numbering from 1. Describe visible traits concretely, but say when an eye color or feature is not clear. Suggest one visually defining, original costume detail for the story. For physical appearance, prefer the photos. Theme: ${themes[project.theme]} Visual direction: ${styles[project.style]} Data follows.`),
     text(JSON.stringify({ pets: project.pets, theme: project.theme, style: project.style }))];
   for (const reference of references) {
-    content.push(text(`Reference photo of pet ${reference.petIndex + 1}:`), {
+    content.push(text(`Reference for pet ${reference.petIndex + 1}. Multiple views in a reference show the same animal. Combine their visible details into one character.`), {
       type: "input_image", image_url: reference.url, detail: "high",
     });
   }
@@ -129,6 +129,7 @@ export function illustrationPrompt({ project, characters, referenceIndexes, scen
   return [
     cover ? "Create the full-bleed artwork for an illustrated pet comic cover." : "Create a single full-bleed wide panel in an illustrated pet comic.",
     styles[project.style], matching, anchor,
+    "Each real reference may contain several views of the same pet. Use all views for likeness. Draw each pet only once and never reproduce a photo grid or dividers.",
     `Show only the story characters needed for this scene. This is the consistent character sheet (pet numbers correspond to the reference labels): ${JSON.stringify(characters)}.`,
     `Depict this original scene as visual story data: ${JSON.stringify(scene)}.`,
     "Make faces unobstructed and recognizable. Keep important subjects inside the central 80 percent of frame. Compose from the stated scene and use fresh camera staging. Avoid letters, symbols suggesting lettering, text, logos, signatures, speech balloons, borders, or layout frames. The art should remain readable at small viewing sizes.",

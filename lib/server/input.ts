@@ -2,6 +2,7 @@ import "server-only";
 import sharp from "sharp";
 import { z } from "zod";
 import { locales, storedThemes, styles, themes, tiers, traits } from "@/lib/core";
+import { maxComicPhotos, maxComicUploadBytes } from "@/lib/photo-limits";
 import { RequestError } from "./security";
 
 const text = (length: number) => z.string().trim().max(length).optional();
@@ -11,12 +12,12 @@ const petSchema = z.object({
   breed: text(55), gender: text(40), age: text(30),
   traits: z.array(z.enum(traits)).max(5),
   activity: text(100), food: text(70), habits: text(240), memory: text(300),
-  photoCount: z.int().min(1).max(3),
+  photoCount: z.int().min(1).max(maxComicPhotos),
 });
 
 export const projectSchema = z.object({
   locale: z.enum(locales), theme: z.enum(themes), style: z.enum(styles),
-  pets: z.array(petSchema).min(1).max(2).refine((pets) => pets.reduce((count, pet) => count + pet.photoCount, 0) <= 3),
+  pets: z.array(petSchema).min(1).max(2).refine((pets) => pets.reduce((count, pet) => count + pet.photoCount, 0) <= maxComicPhotos),
   dedication: text(200),
 });
 export const storedProjectSchema = projectSchema.extend({ theme: z.enum(storedThemes) });
@@ -37,7 +38,7 @@ export type Attribution = z.infer<typeof attributionSchema>;
 const acceptedMimes = new Set(["image/jpeg", "image/png", "image/webp"]);
 const acceptedFormats = new Set(["jpeg", "png", "webp"]);
 export const maxPhotoBytes = 1_200_000;
-export const maxSubmitBytes = 3_700_000;
+export const maxSubmitBytes = maxComicUploadBytes;
 
 export async function parseUpload(request: Request, limit = maxSubmitBytes) {
   const type = request.headers.get("content-type") || "";

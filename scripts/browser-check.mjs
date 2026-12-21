@@ -6,6 +6,7 @@ import { ALL_FORMATS, FilePathSource, Input } from "mediabunny";
 import { tsImport } from "tsx/esm/api";
 import { checkFunnel } from "./check-funnel.mjs";
 import { checkPixel } from "./check-pixel.mjs";
+import { checkPhotoSelection } from "./check-photo-selection.mjs";
 
 const origin = "https://pawstory.test";
 const root = process.cwd();
@@ -233,6 +234,7 @@ try {
   const { comicFeatures } = await tsImport("../lib/messages.ts", import.meta.url);
   await checkPixel(browser, route => serveBuild(route, siteUrl), siteUrl);
   await checkFounderRecovery(browser, siteUrl);
+  await checkPhotoSelection(browser, dispatch, origin);
   await checkFunnel(browser, dispatch, origin);
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 980 } });
   await desktop.route("**/*", dispatch);

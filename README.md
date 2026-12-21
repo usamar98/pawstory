@@ -8,7 +8,7 @@ The [MyPawStory migration guide](docs/domain-migration.md) covers the www domain
 
 - A responsive storefront with original fictional examples, a before-and-after slider, six story themes with localized hardcover previews, three illustration styles, and localized purchase-intent pages.
 - A one-photo AI pet video generator using fal, with 11 movement presets, custom movement text, automatic or fixed aspect ratios, six original soundtracks, local music import, and downloadable 720p MP4s.
-- Private uploads for one or two pets, up to three photos total. The browser compresses the images. The server verifies and re-encodes them before private storage.
+- For one or two pets, choose up to 10 comic photos total, with at least one per pet. On-device scoring considers focus, lighting, resolution and variety, removes near-duplicates per pet and keeps 3–5 views when available. You can set the main photo for each pet. Only the selected JPEGs are sent for preview. The server validates each and groups extra views of the same pet into up to three private reference files per project.
 - A reference-based OpenAI and fal pipeline that creates a cover first, then generates paid stories, illustrations, selectable-text PDFs, web pages, and social images. Stripe Checkout and Supabase-backed job leases connect the stages.
 - Guest checkout, localized emails, expiring recovery links, private downloads, and an opt-in public cover link that can be revoked.
 - First-party conversion events, consent preferences, referral attribution, optional Meta measurement and a protected founder dashboard for orders, estimated spend, job retries, budgets, theme toggles, and advertising costs. See the [comic launch checklist](docs/comic-launch.md) for setup and QA.

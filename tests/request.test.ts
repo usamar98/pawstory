@@ -18,13 +18,19 @@ test("preserves uploaded pet orientation and strips photo metadata during server
   assert.equal(info.exif, undefined);
 });
 
-test("rejects misleading MIME types, undersized references, and more than three project photos", async () => {
+test("rejects misleading MIME types, undersized references, and more than five selected photos", async () => {
   const text = new File(["<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>"], "bad.jpg", { type: "image/jpeg" });
   const tiny = await sharp({ create: { width: 32, height: 32, channels: 3, background: "white" } }).png().toBuffer();
   await assert.rejects(normalizePhoto(text), { message: "photoInvalid" });
   await assert.rejects(normalizePhoto(new File([new Uint8Array(tiny)], "tiny.png", { type: "image/png" })), { message: "photoInvalid" });
   const pet = { name: "Lúa", species: "cat", traits: ["curious"], photoCount: 2 };
-  assert.equal(projectSchema.safeParse({ locale: "es", theme: "superhero", style: "watercolor", pets: [pet, pet] }).success, false);
+  const valid = (...counts: number[]) => projectSchema.safeParse({ locale: "es", theme: "superhero", style: "watercolor",
+    pets: counts.map(photoCount => ({ ...pet, photoCount })) }).success;
+  assert.equal(valid(5), true);
+  assert.equal(valid(3, 2), true);
+  assert.equal(valid(6), false);
+  assert.equal(valid(3, 3), false);
+  assert.equal(valid(0, 5), false);
 });
 
 test("only new adventures are accepted for previews, while existing jobs retain their original theme", () => {

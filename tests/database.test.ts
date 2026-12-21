@@ -3,6 +3,9 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import sharp from "sharp";
+import { prepareComicReferences } from "../lib/server/comic-references";
+import { storedProjectSchema } from "../lib/server/input";
 import { themes } from "../lib/core";
 import { stripeClient } from "../lib/server/stripe";
 import { POST as stripeWebhook } from "../app/api/webhooks/stripe/route";
@@ -114,6 +117,36 @@ function reserve(db: PGlite, id: string, { session = owner, hash = payloadHash, 
     { ref: "anniversary" }, [{ pet_index: 0, position: 0, object_path: `${id}/photos/0.webp` }], sessionLimit, budget,
   ]);
 }
+
+test("five chosen views fit existing preview reservation, activation and cleanup for one or two pets", async (t) => {
+  const db = await database();
+  t.after(() => db.close());
+  const bytes = await sharp({ create: { width: 200, height: 150, channels: 3, background: "#ba8a32" } }).jpeg().toBuffer();
+  const file = new File([new Uint8Array(bytes)], "test.jpg", { type: "image/jpeg" });
+  for (const counts of [[5], [3, 2]]) {
+    const id = randomUUID();
+    const form = new FormData();
+    const pets = counts.map((photoCount, i) => {
+      for (let j = 0; j < photoCount; j++) form.append(`photo-${i}-${j}`, file);
+      return { name: "Milo " + i, species: "dog" as const, traits: [], photoCount };
+    });
+    const { input, images, requestHash } = await prepareComicReferences(form, { locale: "en", theme: "superhero", style: "classic", pets }, id);
+    const refs = images.map(({ pet_index, position, object_path }) => ({ pet_index, position, object_path }));
+    const reserveViews = () => value<ProjectResult>(db, "reserve_preview($1,$2,$3,$4,$5,$6,$7,18,5,10,100,500)",
+      [id, owner, visitorIp, requestHash, input, {}, refs]);
+    assert.equal((await reserveViews()).result, "reserved");
+    assert.equal((await reserveViews()).project_id, id);
+    const stored = await value(db, "(select input from story_projects where id = $1)", [id]);
+    assert.deepEqual(storedProjectSchema.parse(stored), input);
+    assert.equal(await value(db, "activate_preview($1,$2)", [id, owner]), true);
+    await db.query("update generation_jobs set status = 'failed' where project_id = $1", [id]);
+    await db.query("update story_projects set photos_deletion_requested_at = now() where id = $1", [id]);
+    assert.deepEqual((await db.query("select * from claim_photo_cleanup(10)")).rows,
+      [{ project_id: id, paths: refs.map(ref => ref.object_path) }]);
+    assert.equal(await value(db, "finish_photo_cleanup($1)", [id]), true);
+    assert.equal(await value(db, "(select count(*)::int from pet_images)"), 0);
+  }
+});
 
 test("each listed theme can start a preview and catalog updates respect owner settings", async (t) => {
   const db = await database();
