@@ -126,6 +126,7 @@ a { color: inherit; }
 .studio-excerpt small, .studio-seller span { display: block; margin-top: .4rem; color: var(--muted); }
 .studio-seller { font-size: .9rem; }
 .payment-options {
+  container-type: inline-size;
   color: var(--ink); margin: 1.25rem 0; padding: 1rem 0;
   border-block: 1px solid var(--line); font-size: .94rem; line-height: 1.45;
 }
@@ -134,8 +135,22 @@ a { color: inherit; }
 .payment-options svg { flex: none; }
 .payment-options ul { display: flex; flex-wrap: wrap; gap: .5rem; margin: .7rem 0; padding: 0; list-style: none; }
 .payment-options li {
-  padding: .32rem .65rem; border: 1px solid var(--line); border-radius: 6px;
+  justify-content: center; min-height: 48px; border: 1px solid var(--line); border-radius: 8px;
   background: #fff; color: var(--ink); font-size: .86rem; font-weight: 650;
+}
+.payment-options [data-method="card"] { padding: .32rem .8rem; }
+/* Stripe's 150 × 30 SVGs have varying amounts of empty space on either side. */
+.payment-options img { display: block; width: 96px; height: auto; aspect-ratio: 3; object-fit: cover; }
+.payment-options [data-method="amazon_pay"] img { width: 128px; aspect-ratio: 4.25; }
+.payment-options [data-method="cashapp"] img { width: 150px; aspect-ratio: 5; }
+@container (max-width: 57rem) {
+  .payment-options li { flex: 1 0 0; min-width: 0; }
+  .payment-options [data-method="card"] { flex-basis: 100%; }
+  .payment-options img { max-width: 100%; }
+}
+@container (max-width: 41rem) {
+  .payment-options li { flex-basis: 42%; }
+  .payment-options :is([data-method="apple_pay"], [data-method="google_pay"], [data-method="link"]) { flex-basis: 27%; }
 }
 .payment-options p { color: var(--muted); font-size: .85rem; margin: .4rem 0 0; }
 .studio-dedication { margin-top: .8rem; padding: 1rem; background: var(--cream); border: 1px solid var(--line); text-align: center; font: italic 1.65rem/1.2 var(--font-display); overflow-wrap: anywhere; }

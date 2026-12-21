@@ -101,6 +101,8 @@ The production Vercel prebuild checks for a [Stripe payment method configuration
 
 Stripe decides which methods can appear for each purchase. Check **MyPawStory comics** or the default under [Payment methods](https://dashboard.stripe.com/settings/payment_methods) if a method needs merchant review. Redeploy after Dashboard changes to refresh the informational lists on the static pages. Only method names are passed to the browser. A missing method list does not block checkout. OXXO is excluded because Stripe [cannot return those cash payments to the original payment method](https://docs.stripe.com/payments/oxxo). PayPal requires a separate account.
 
+Pricing and the order form display locally hosted SVGs from [Stripe’s payment method directory](https://stripe.com/payments/payment-methods) for eligible methods. Each logo in `public/art/payments` uses its brand name as alternative text. Stripe controls the final list and payment buttons on hosted Checkout.
+
 ### Webhooks
 
 Register the HTTPS webhook destination `/api/webhooks/stripe`. Set `STRIPE_SECRET_KEY` and the destination’s `STRIPE_WEBHOOK_SECRET` from the same Stripe mode. Select these events.

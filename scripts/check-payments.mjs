@@ -56,18 +56,28 @@ export async function checkPayments(browser, dispatch, origin) {
         document.querySelector("main .studio-shell").appendChild(fixture);
       }, markup);
       const fixture = page.locator("#payment-fixture .payment-options");
-      assert.deepEqual(await fixture.locator("li").allTextContents(), methods.map(key => key === "card" ? phrase(locale, "cardMethod") : methodNames[key]));
+      await fixture.scrollIntoViewIfNeeded();
+      const logos = fixture.getByRole("img");
+      const brands = methods.filter(key => key !== "card").map(key => methodNames[key]);
+      assert.equal(await fixture.locator('[data-method="card"]').innerText(), phrase(locale, "cardMethod"));
+      assert.deepEqual(await logos.evaluateAll(async images => Promise.all(images.map(async image => {
+        await image.decode();
+        return [image.alt, image.getAttribute("src"), image.naturalWidth, image.naturalHeight];
+      }))), brands.map(name => [name, "/art/payments/" + name.toLowerCase().replaceAll(" ", "-") + ".svg", 150, 30]));
       assert.equal(await fixture.locator("button, a, input").count(), 0);
-      for (const width of [320, 390, 768, 1440]) {
+      for (const width of [320, 390, 540, 768, 1024, 1440]) {
         await page.setViewportSize({ width, height: 860 });
+        // Wait for the responsive card padding and container layout to settle.
+        await fixture.scrollIntoViewIfNeeded();
         assert.ok(await fixture.evaluate(el => el.scrollWidth <= el.clientWidth + 1 &&
+          [...el.querySelectorAll("img")].every(img => img.clientWidth <= img.parentElement.clientWidth && img.clientHeight >= 20) &&
           [...el.querySelectorAll("li")].every(item => item.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1)),
         locale + " payment options at " + width);
       }
     }
     assert.equal(requests.length, locales.length);
     assert.deepEqual(errors, []);
-    console.log("Passed localized payment guidance, hosted checkout handoff and wallet layouts in five languages.");
+    console.log("Passed localized payment guidance, hosted checkout handoff and payment logo checks in five languages.");
   } finally {
     await context.close();
   }
