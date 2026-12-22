@@ -8,7 +8,8 @@ import { comicIntent, comicPath, landingPath, languagePath, offerPath } from "..
 import { POST, DELETE } from "../app/api/analytics/route";
 import { GET as noScriptView } from "../app/api/meta/pageview/route";
 import { pixelPath, privateSurface } from "../lib/client/meta-pixel";
-import { browserPixelId, deliverMarketingPurchases, metaSettings, metaVisitor, reportPurchase, saveMarketingCheckout, type Receipt } from "../lib/server/meta";
+import { browserPixelId, deliverMarketingPurchases, metaSettings, metaStatus, metaVisitor, reportPurchase, saveMarketingCheckout, type Receipt } from "../lib/server/meta";
+import { MetaStatus } from "../components/admin/meta-status";
 
 function setup(t: TestContext) {
   const config = {
@@ -104,6 +105,34 @@ test("the production Pixel is independent of CAPI and never runs in off, preview
   process.env.META_TEST_EVENT_CODE = "";
   process.env.NEXT_PUBLIC_META_PIXEL_ID = "1234</script>";
   assert.equal(browserPixelId(), undefined);
+});
+
+test("the admin Pixel report separates browser and server status in every language without secrets", t => {
+  setup(t);
+  assert.deepEqual(metaStatus(), { pixel: { state: "nonProduction" }, api: "test" });
+  process.env.VERCEL_ENV = "production";
+  assert.deepEqual(metaStatus(), { pixel: { state: "testing" }, api: "test" });
+  const reports = () => locales.map(locale => {
+    const section = MetaStatus({ locale });
+    assert.equal(section.props.id, "meta-pixel");
+    const copy = JSON.stringify(section.props.children);
+    assert.doesNotMatch(copy, /test-only|TEST123|sk_test_fake|sk_live_dummy|<script>/);
+    return copy;
+  });
+  assert.equal(new Set(reports()).size, locales.length);
+  Object.assign(process.env, { META_EVENTS_MODE: "live", META_TEST_EVENT_CODE: "" });
+  const pixel = { state: "configured", id: "12345678" };
+  assert.deepEqual(metaStatus(), { pixel, api: "inactive" });
+  process.env.STRIPE_SECRET_KEY = "sk_live_dummy";
+  assert.deepEqual(metaStatus(), { pixel, api: "live" });
+  for (const report of reports()) assert.match(report, /12345678/);
+  process.env.META_TEST_EVENT_CODE = "TEST123";
+  assert.deepEqual(metaStatus(), { pixel: { state: "testing" }, api: "inactive" });
+  process.env.META_EVENTS_MODE = "off";
+  assert.deepEqual(metaStatus(), { pixel: { state: "off" }, api: "inactive" });
+  Object.assign(process.env, { META_EVENTS_MODE: "", META_TEST_EVENT_CODE: "", NEXT_PUBLIC_META_PIXEL_ID: "<script>" });
+  assert.deepEqual(metaStatus(), { pixel: { state: "invalid" }, api: "inactive" });
+  assert.equal(new Set(reports()).size, locales.length);
 });
 
 test("Pixel URLs omit customer details in every language", () => {

@@ -18,11 +18,18 @@ const defaultPixel = "29475574262107860";
 
 // Browser events need only the public Pixel ID. An explicit off switch,
 // preview build or Test Events configuration must never produce live views.
-export function browserPixelId() {
-  if (setting("VERCEL_ENV") !== "production" || !["", "live"].includes(setting("META_EVENTS_MODE"))
-    || setting("META_TEST_EVENT_CODE")) return;
+function browserPixelConfig() {
+  if (setting("VERCEL_ENV") !== "production") return { state: "nonProduction" } as const;
+  const mode = setting("META_EVENTS_MODE");
+  if (mode === "off") return { state: "off" } as const;
+  if (mode === "test" || setting("META_TEST_EVENT_CODE")) return { state: "testing" } as const;
   const id = setting("NEXT_PUBLIC_META_PIXEL_ID") || defaultPixel;
-  return /^\d{5,25}$/.test(id) ? id : undefined;
+  if (!["", "live"].includes(mode) || !/^\d{5,25}$/.test(id)) return { state: "invalid" } as const;
+  return { state: "configured", id } as const;
+}
+
+export function browserPixelId() {
+  return browserPixelConfig().id;
 }
 
 export function metaSettings() {
@@ -32,6 +39,11 @@ export function metaSettings() {
   if (!pixel || !/^\d{5,25}$/.test(pixel) || !setting("META_ACCESS_TOKEN")) return;
   if (mode === "test" && !/^(sk|rk)_live_/.test(setting("STRIPE_SECRET_KEY")) && /^TEST\w{1,60}$/.test(code)) return { mode, pixel, code } as const;
   if (mode === "live" && /^(sk|rk)_live_/.test(setting("STRIPE_SECRET_KEY")) && !code && setting("VERCEL_ENV") === "production") return { mode, pixel } as const;
+}
+
+// Only expose configuration status. Event receipt is visible in Events Manager.
+export function metaStatus() {
+  return { pixel: browserPixelConfig(), api: metaSettings()?.mode ?? "inactive" } as const;
 }
 
 export function metaVisitor(request: Request) {

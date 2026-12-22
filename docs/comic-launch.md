@@ -47,6 +47,8 @@ The existing cron job looks for matching paid orders, claims a receipt once, and
 
 ## Verification
 
+- Sign in at `/{locale}/admin#meta-pixel` to see the browser Pixel configuration and Conversions API mode separately. The dashboard excludes its own visits. To check delivery, open Test Events in Meta Events Manager, visit the public site in a fresh browser profile and choose the marketing consent option. Check for one PageView, then visit a comic offer and check for ViewContent.
+- Run `npm run test:brand:live` to check the expected public Pixel ID on every deployed language variant and verify consent redirects. Run `npm run test:pixel:live` to check the browser event queue, consent withdrawal and private links. Both commands stop requests before they reach Meta. A build on disk can omit the Pixel even when production has it enabled.
 - Run `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`, `npm run test:brand` and `npm run test:browser`. The browser checks use the built files with intercepted requests. Exercise the full purchase flow with previews and checkout enabled in the fixture build.
 - On physical iPhones and Android phones, open each ad in Facebook and Instagram. Try the camera and gallery, a rotated photo, HEIC, a large upload, a slow connection, retry and Back. Unsupported HEIC should explain how to export a JPEG. Verify the price and preview action remain accessible while the cookie choices are open.
 - Try declining and accepting marketing. Verify the selected offer, language and tier through upload, preview, checkout and cancellation. Confirm the actual story, illustrated lettering, dedication, delivery email, PDF, reader and recovery link in every language.

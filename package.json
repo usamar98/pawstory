@@ -14,6 +14,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --conditions=react-server --test tests/*.test.ts",
     "test:brand": "node scripts/check-brand.mjs",
+    "test:brand:live": "node scripts/check-brand.mjs --live",
+    "test:pixel:live": "node scripts/check-pixel-live.mjs",
     "test:browser": "node scripts/browser-check.mjs"
   },
   "dependencies": {

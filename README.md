@@ -26,7 +26,9 @@ npm test
 npm run build
 ```
 
-Use `npm run test:browser` after the build with an installed Playwright Chromium browser. Set `PAWSTORY_BROWSER_PATH` to use an existing Chromium executable. The check intercepts browser requests and reads the production build from disk. It writes screenshots to `test-results/`. Run `npm run test:brand` to check all public pages, internal links, search metadata and crawler files. Run `node scripts/check-brand.mjs --live` for read-only checks against the deployed site.
+Use `npm run test:browser` after the build with an installed Playwright Chromium browser. Set `PAWSTORY_BROWSER_PATH` to use an existing Chromium executable. The check intercepts browser requests and reads the production build from disk. It writes screenshots to `test-results/`. Run `npm run test:brand` to check public pages, internal links, search metadata and crawler files in that local build.
+
+For production, run `npm run test:brand:live` to verify the deployed pages, Pixel ID and consent redirects. Run `npm run test:pixel:live` to exercise consent and navigation in Chromium across all five languages. These checks intercept Meta requests. See [measurement and verification](docs/comic-launch.md#measurement) for the admin status and delivery checks.
 
 ## Book downloads
 

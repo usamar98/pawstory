@@ -4,10 +4,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import sharp from "sharp";
 import { tsImport } from "tsx/esm/api";
+import { expectedPixel } from "./check-pixel.mjs";
 
 const { brandName, previousOrigin, apexOrigin, siteUrl: host } = await tsImport("../lib/brand.ts", import.meta.url);
 const { comicIntent, comicPath, offerPath } = await tsImport("../lib/marketing/landing-paths.ts", import.meta.url);
-const live = process.argv.includes("--live");
+// PowerShell can strip npm's standalone -- separator. npm then receives
+// --live as a config flag instead of forwarding it to this process.
+const live = process.argv.includes("--live") ||
+  (process.env.npm_lifecycle_event === "test:brand" && process.env.npm_config_live === "true");
 const languages = ["en", "de-DE", "fr-FR", "pt-BR", "es-MX"];
 const locales = ["en", "de", "fr", "pt-br", "es"];
 const rows = [
@@ -20,6 +24,8 @@ const rows = [
 ];
 const paths = rows.map(row => row.map((suffix, i) => "/" + locales[i] + (suffix ? "/" + suffix : "")));
 const output = ".next/server/app";
+const source = live ? "Live site " + host : "Local build " + output;
+console.log("Checking " + source);
 const oldBrand = /\bPaw[ ._-]?Story\b(?![-_:.](?:session|consent|order|locale|admin|video|next|attribution|cookie))|MyMyPawStory|https?:\/\/(?:www\.)?(?:pawstory\.(?:app|com|example)|mypawstory\.com)\b/i;
 function checkNames(text, path) {
   assert.equal(oldBrand.exec(text)?.[0], undefined, "Unexpected branding on " + path);
@@ -66,11 +72,15 @@ function checkCreatorLinks(html, path, locale) {
   const head = html.split("</head>")[0];
   const script = head.match(/<script id="mypawstory-meta-pixel">([\s\S]*?)<\/script>/)?.[1];
   const id = script?.match(/fbq\('init', '(\d+)'\)/)?.[1] ?? "";
+  if (live) assert.equal(id, expectedPixel, "Missing or incorrect production Meta Pixel on " + path);
   pixelId ??= id;
   assert.equal(id, pixelId, "Inconsistent Meta Pixel on " + path);
   assert.equal(html.split('id="mypawstory-meta-pixel"').length - 1, id ? 1 : 0, path);
   assert.equal(html.includes('<noscript><img src="/api/meta/pageview"'), Boolean(id), path);
-  if (id) assert.ok(script.includes("fbq('track', 'PageView')"), path);
+  if (id) {
+    assert.equal(script.split("fbq('init',").length - 1, 1, "Duplicate Meta Pixel on " + path);
+    assert.ok(script.includes("fbq('track', 'PageView')"), path);
+  }
   const header = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0] ?? "";
   const links = tags(header, /<a [^>]*>/g);
   const intent = comicIntent(locale, path);
@@ -257,9 +267,23 @@ for (const locale of locales) {
     checkCreatorLinks(html, path, locale);
   }
 }
-console.log(host, "55 public pages, 4 icon assets, reciprocal alternates, JSON-LD, robots, 15 private pages, 70 localized creator menus and 11 social images passed");
-console.log("Shared Meta Pixel on 70 pages:", pixelId || "disabled");
+console.log(source, "passed 55 public pages, 4 icon assets, reciprocal alternates, JSON-LD, robots, 15 private pages, 70 localized creator menus and 11 social images");
+console.log(pixelId ? source + " includes Meta Pixel " + pixelId + " on 70 pages."
+  : "This local build omits Meta Pixel. Run npm run test:brand:live to check production.");
 if (live) {
+  // Stop at our own response. Never follow the image redirect into a real ad account.
+  for (const cookie of ["", "pawstory_consent=essential", "pawstory_consent=analytics",
+    "pawstory_consent=marketing; pawstory_admin_session=fixture"]) {
+    const blocked = await request("/api/meta/pageview", 204, { headers: { cookie } });
+    assert.equal(blocked.headers.get("location"), null);
+  }
+  const allowed = await request("/api/meta/pageview", 302, { headers: { cookie: "pawstory_consent=marketing" } });
+  const target = new URL(allowed.headers.get("location"));
+  assert.equal(target.origin + target.pathname, "https://www.facebook.com/tr/");
+  assert.deepEqual(Object.fromEntries(target.searchParams), { id: pixelId, ev: "PageView", dl: host, noscript: "1" });
+  assert.equal(allowed.headers.get("referrer-policy"), "no-referrer");
+  assert.match(allowed.headers.get("cache-control") ?? "", /no-store/);
+  console.log("Live consent checks passed for the no-script Pixel. Redirects stopped before Meta.");
   for (const alias of [previousOrigin, apexOrigin]) {
     for (const path of ["/sitemap.xml", "/en", "/de/personalisierter-hunde-comic?utm_source=meta&fbclid=test"]) {
       const response = await request(path, 308, { method: "HEAD" }, alias);

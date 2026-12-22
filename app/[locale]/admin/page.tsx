@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { OfferReport } from "@/components/admin/offer-report";
+import { MetaStatus } from "@/components/admin/meta-status";
 import { loadOfferReport } from "@/lib/server/offer-report";
 import { notFound } from "next/navigation";
 import { AdminForm } from "@/components/admin/admin-form";
@@ -106,6 +107,7 @@ export default async function AdminPage({ params, searchParams }: PageProps) {
         <a href="#operations" className="admin-operations-link">Generation and spending controls</a>
       </div>
       <OfferReport rows={sales.status === "fulfilled" ? sales.value : undefined} days={days} locale={locale} />
+      <MetaStatus locale={locale} />
       {metrics.status === "fulfilled" ? <AdminReports metrics={metrics.value} /> : (
         <section className="admin-panel"><h2>Reporting is temporarily unavailable</h2><p className="admin-note">Review the database connection and owner metrics migration.</p></section>
       )}
