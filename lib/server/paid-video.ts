@@ -1,4 +1,5 @@
 import "server-only";
+import type { BundleProgress } from "@/lib/video";
 import { tiers, type Tier } from "@/lib/core";
 import { db } from "./db";
 import { getOwnedOrder, type OrderSummary } from "./orders";
@@ -6,7 +7,7 @@ import { RequestError } from "./security";
 
 // Only Stripe-confirmed orders unlock a movie. A private link to an unpaid
 // order, an admin test or a public share never grants a video allowance.
-export function paidVideoTier(order: OrderSummary | null): Tier | undefined {
+export function paidVideoTier(order: Pick<OrderSummary, "paid_at" | "status" | "is_admin_test" | "tier"> | null): Tier | undefined {
   if (!order?.paid_at || order.is_admin_test || !["paid", "generating", "completed", "generation_failed"].includes(order.status)) return;
   return tiers.find(tier => tier === order.tier);
 }
@@ -24,11 +25,29 @@ const key = (orderId: string, index: number) => `video_scene:${orderId}:${index}
 // Allow a lost submission to recover once its 30-minute ticket has expired.
 const staleBefore = () => new Date(Date.now() - 35 * 60_000).toISOString();
 
-export async function videoStarted(orderId: string) {
+export const setupKey = (orderId: string) => "video_setup:" + orderId;
+
+async function setupProgress(orderId: string) {
+  const { data, error } = await db().from("analytics_events").select("event_name")
+    .eq("dedupe_key", setupKey(orderId)).maybeSingle();
+  if (error) throw error;
+  if (data?.event_name === "video_scheduled" || data?.event_name === "video_starting") return "scheduled";
+  return data?.event_name === "video_requested" ? "retry" : "included";
+}
+
+export async function videoScheduled(orderId: string) {
+  return (await setupProgress(orderId)) === "scheduled";
+}
+
+export async function videoProgress(orderId: string): Promise<BundleProgress> {
   const { data, error } = await db().from("analytics_events").select("event_name,created_at")
     .eq("dedupe_key", key(orderId, 0)).maybeSingle();
   if (error) throw error;
-  return !!data && (data.event_name !== "video_pending" || Date.parse(data.created_at) >= Date.parse(staleBefore()));
+  if (data?.event_name === "video_expired") return "expired";
+  if (["video_ready", "video_complete", "video_delivered"].includes(data?.event_name)) return "ready";
+  if (data?.event_name === "video_rendering") return "rendering";
+  if (data?.event_name === "video_pending" && Date.parse(data.created_at) >= Date.parse(staleBefore())) return "scheduled";
+  return setupProgress(orderId);
 }
 
 export async function claimScene(orderId: string, index: number) {

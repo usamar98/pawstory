@@ -30,7 +30,7 @@ export function GET() {
     videoCopy.en.description,
     "Choose from 11 pet movements or describe a custom movement. Use six original soundtracks, silence or your own music. Audio stays in the browser.",
     "One AI video with music per paid comic order. Basic includes 30 seconds at 720p. Premium includes 1 or 2 minutes at 1080p.",
-    "Start from your private order page after payment. Daily limits apply. Scenes render in the background. Return within 24 hours of starting to download the MP4.",
+    "Customize the video and book before one checkout. Confirm video settings to start both after payment or create the included video later using your private order link. Daily limits apply. Scenes render in the background. Return within 24 hours of starting to download the MP4.",
     "",
     "## Languages and local pricing",
     "",

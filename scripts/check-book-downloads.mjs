@@ -70,8 +70,9 @@ export async function checkBookDownloads(browser, dispatch, origin) {
         epub: Buffer.from(await renderEpub(story, async i => images[i])),
       };
       let interrupt = locale === "en" ? "book-pdf" : premium ? "epub" : null;
+      const videoProgress = ["included", "scheduled", "rendering", "ready", "expired"][locales.indexOf(locale)];
       await page.route(endpoint, route => route.fulfill({ json: {
-        status: "completed", removalRequested: true,
+        status: "completed", removalRequested: true, videoTier: premium ? "premium" : "basic", videoProgress,
         items: [{ id: item, theme: "superhero", title, pdf: true, cover: true, square: true, story: true, pages }],
       } }));
       await page.route(endpoint + "/asset?**", route => {
@@ -96,6 +97,11 @@ export async function checkBookDownloads(browser, dispatch, origin) {
       const pdf = page.getByRole("button", { name: t("downloadBookPdf"), exact: true });
       const epub = page.getByRole("button", { name: t("downloadEpub"), exact: true });
       await pdf.waitFor();
+      assert.equal(await page.locator(".bundle-status .studio-card").count(), 2);
+      assert.equal(await page.locator('.bundle-status a[href="#my-book"]').count(), 1);
+      const videoLink = page.locator(`[data-video-status="${videoProgress}"] a.site-button`);
+      if (videoProgress === "scheduled") assert.equal(await videoLink.count(), 0);
+      else assert.equal(await videoLink.getAttribute("href"), `/${locale}/pet-video-maker#order=${id}`);
       const buttons = page.locator(".studio-downloads").first().locator(".site-button");
       assert.equal(await buttons.count(), 3);
       assert.equal(await buttons.first().innerText(), t("downloadBookPdf"));
@@ -108,6 +114,10 @@ export async function checkBookDownloads(browser, dispatch, origin) {
       for (const width of [320, 390, 768, 1280]) {
         await page.setViewportSize({ width, height: 870 });
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), locale + " at " + width);
+        if (width === 1280) {
+          const tops = await page.locator(".bundle-status .studio-card").evaluateAll(cards => cards.map(card => card.getBoundingClientRect().top));
+          assert.equal(tops[0], tops[1], locale + " book and video panels align");
+        }
         if (width === (locale === "en" ? 1280 : 320)) {
           await page.screenshot({ path: path.join("test-results", "book-order-" + locale + ".png") });
         }

@@ -2,7 +2,7 @@ import { type FilmStatus, filmSpec, needsAnchor, sceneCount, videoScores, type M
 import { prepareMusic, type CustomTrack } from "./custom-music";
 import { filmClip, filmStatus, wait, receiveVideo, startVideo, VideoError, type VideoProgress } from "./pet-video";
 import { sceneFrame } from "./scene-frame";
-import { discardDraft, draftKey, loadDraft, readMusic, readScene, saveDraft, withDraftLock, type VideoDraft } from "./video-draft";
+import { discardDraft, draftKey, loadDraft, readMusic, readScene, readSetup, saveDraft, withDraftLock, type VideoDraft } from "./video-draft";
 
 export type MovieStage = VideoProgress | "preparing" | "mixing" | "submitting" | "assembling";
 type MusicChoice = { music: VideoMusic; upload?: CustomTrack };
@@ -122,9 +122,10 @@ export function runMovie(action: MovieAction, controls: Controls) {
         const { id, motion, ratio, duration, music, startedAt } = recovered;
         // An uploaded soundtrack stays in its original browser. On a second
         // device export silent footage first and allow a local remix.
+        const local = music === "upload" ? (await readSetup(id))?.prepared : undefined;
         draft = { plan: { ...controls.source, id, motion, ratio, duration, index: 0 },
-          music: music === "upload" ? "silent" : music, updated: Date.now(), batch: true, startedAt };
-        await saveDraft(draft);
+          music: music === "upload" && !local ? "silent" : music, updated: Date.now(), batch: true, startedAt };
+        await saveDraft(draft, undefined, local);
       }
       if (!draft) return;
       if (action.kind === "remix") {

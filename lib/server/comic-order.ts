@@ -36,7 +36,7 @@ export async function prepareComicOrder(
   if (mode === "admin-test") await checkFalCredits(plan.stories * (plan.pages + 1) * imageEstimateCents(plan.quality));
 
   return {
-    locale: input.locale,
+    locale: input.locale, petCount: input.pets.length,
     market: marketPricing[input.locale],
     controls, ownerHash: preview.ownerHash,
     items: selectedThemes.map((theme) => ({

@@ -5,7 +5,7 @@ import { ArrowRight, ChevronRight, Dog, EyeClosed, PawPrint, Plus } from "lucide
 import { SampleVideo } from "@/components/marketing/sample-video";
 import { StructuredData } from "@/components/marketing/structured-data";
 import { VideoAccess } from "@/components/studio/video-access";
-import { brandName, formatPrice, isLocale, isTierListed, languageTags, marketPricing, tiers } from "@/lib/core";
+import { brandName, isLocale, isTierListed, languageTags, marketPricing, tiers } from "@/lib/core";
 import { comicFeatures, phrase } from "@/lib/messages";
 import { salesAvailability } from "@/lib/server/config";
 import { breadcrumbSchema, marketingMetadata, pageSchema, publicUrl, publisherId } from "@/lib/marketing/seo";
@@ -31,7 +31,7 @@ export default async function MoviePage({ params }: Props) {
   const market = marketPricing[locale];
   const available = salesAvailability(locale);
   const packages = tiers.filter(isTierListed).map(tier => ({
-    tier, name: phrase(locale, tier), features: comicFeatures(locale, tier), href: `/${locale}/create?tier=${tier}`,
+    tier, name: phrase(locale, tier), features: comicFeatures(locale, tier), href: moviePath(locale),
   }));
   return <main className="ps-home movie-page" id="main-content">
     <StructuredData value={pageSchema({
@@ -58,27 +58,7 @@ export default async function MoviePage({ params }: Props) {
       <div className="ps-breadcrumb"><Link href={`/${locale}`}>{brandName}</Link><ChevronRight size={15} aria-hidden="true" />{phrase(locale, "video")}</div>
       <h1 className="ps-display" id="movie-heading">{copy.headline}</h1>
       <p>{copy.description}</p>
-      <VideoAccess locale={locale} sample={<SampleVideo locale={locale} />} offers={
-        <section className="movie-controls movie-bundles">
-          <h2>{phrase(locale, "videoBundle")}</h2>
-          <p>{phrase(locale, "videoUnlock")}</p>
-          <ul>{packages.map(({ tier, name, features, href }) => {
-            const label = <>
-              <span><strong>{name}</strong><small>{features.lengths}</small></span>
-              <strong>{formatPrice(locale, tier)}</strong>
-            </>;
-            return <li key={tier}>{available[tier]
-              ? <Link href={href}>{label}<ArrowRight size={18} aria-hidden="true" /></Link>
-              : <div>{label}<small>{phrase(locale, "offerUnavailable")}</small></div>}
-            </li>;
-          })}</ul>
-          <p className="movie-wait">{phrase(locale, "videoWait")}</p>
-          <nav>
-            <Link href={`/${locale}#pricing`}>{phrase(locale, "pricing")}</Link>
-            <Link href={`/${locale}/recover`}>{phrase(locale, "videoRecover")}</Link>
-          </nav>
-        </section>
-      } />
+      <VideoAccess locale={locale} sample={<SampleVideo locale={locale} />} />
     </section>
     <section className="ps-shell ps-block movie-ideas" aria-labelledby="ideas-heading">
       <h2 className="ps-display" id="ideas-heading">{copy.heading}</h2>

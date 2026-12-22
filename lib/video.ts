@@ -35,6 +35,11 @@ export const videoScores = ["playful", "gentle", "disco", "lofi", "adventure", "
 export const videoMusic = [...videoScores, "silent", "upload"] as const;
 export type VideoDuration = (typeof legacyDurations)[number];
 export type VideoMusic = (typeof videoMusic)[number];
+export type FilmChoice = {
+  id: string; duration: (typeof videoDurations)[number]; ratio: VideoRatio; motion: VideoMotion;
+  customMotion?: string; pet: number; music: VideoMusic; permission: true;
+};
+export type BundleProgress = "included" | "scheduled" | "rendering" | "ready" | "expired" | "retry";
 export const sceneSeconds = 5;
 export const sceneCount = (duration: VideoDuration) => Number(duration) / sceneSeconds;
 export type MovieSource = { orderId: string; adminTest?: never } | { adminTest: string; orderId?: never };

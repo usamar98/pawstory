@@ -1,3 +1,4 @@
+import { videoReference } from "@/lib/server/bundle-video";
 import { adminSession } from "@/lib/server/admin";
 import { adminComicAvailability, salesAvailability } from "@/lib/server/config";
 import { db, runtimeSettings, signPrivate } from "@/lib/server/db";
@@ -11,6 +12,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const { id } = await params;
     const item = await getOwnedPreview(id);
     if (!item) throw new RequestError("notFound", 404);
+    const pet = new URL(request.url).searchParams.get("videoPhoto");
+    if (pet !== null) {
+      if (!item.canOrder || item.status !== "completed" || !/^[01]$/.test(pet) || Number(pet) >= item.project.input.pets.length) {
+        throw new RequestError("notFound", 404);
+      }
+      return privateRedirect(await signPrivate(await videoReference(id, Number(pet))));
+    }
     if (new URL(request.url).searchParams.has("cover")) {
       if (item.status !== "completed" || !item.cover_path) throw new RequestError("notFound", 404);
       return privateRedirect(await signPrivate(item.cover_path));

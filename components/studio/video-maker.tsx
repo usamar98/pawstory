@@ -4,7 +4,8 @@ import { brandName } from "@/lib/brand";
 import type { Locale, Tier } from "@/lib/core";
 import { useVideoCapacity } from "./video-capacity";
 import Image from "next/image";
-import { ArrowUpFromLine, Check, Dog, Download, EyeClosed, Film, Hand, Heart, ImagePlus, LoaderCircle, LockKeyhole, Music2, Music4, PawPrint, PencilLine, RotateCw, Sunrise, Waves, X, Zap } from "lucide-react";
+import { Check, Download, Film, ImagePlus, LoaderCircle, LockKeyhole, Music2, X } from "lucide-react";
+import { VideoControls } from "./video-controls";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { MusicPicker, musicReady, type Soundtrack } from "./music-picker";
 import { compressPhoto, photoTypes } from "@/lib/client/photos";
@@ -13,18 +14,10 @@ import { runMovie, type MovieStage } from "@/lib/client/run-movie";
 import type { VideoDraft } from "@/lib/client/video-draft";
 import type { EditorText } from "@/lib/marketing/video-editor";
 import {
-  availableRatios, filmSpec, includedDurations, motionLimit, motionText, sceneCount, videoMotions,
-  type MovieSource, type VideoDuration, type VideoMotion, type VideoRatio,
+  filmSpec, includedDurations, motionText, sceneCount,
+  type MovieSource, type FilmChoice, type VideoMotion, type VideoRatio,
 } from "@/lib/video";
 
-const icons = {
-  tilt: Dog, dance: Music4, wave: Hand, run: PawPrint, spin: RotateCw, jump: ArrowUpFromLine,
-  boop: Heart, wag: Waves, relax: EyeClosed, stretch: Sunrise, zoomies: Zap, custom: PencilLine,
-};
-const tips = {
-  tilt: "portraitHint", dance: "bodyHint", wave: "pawHint", run: "bodyHint", spin: "bodyHint", jump: "bodyHint",
-  boop: "portraitHint", wag: "tailHint", relax: "portraitHint", stretch: "bodyHint", zoomies: "bodyHint",
-} as const;
 type Photo = { file: File; url: string };
 
 export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, started }: {
@@ -36,7 +29,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
   const [photo, setPhoto] = useState<Photo>();
   const [motion, setMotion] = useState<VideoMotion>("tilt");
   const [ratio, setRatio] = useState<VideoRatio>("auto");
-  const [duration, setDuration] = useState<VideoDuration>(includedDurations(tier)[0]);
+  const [duration, setDuration] = useState<FilmChoice["duration"]>(includedDurations(tier)[0]);
   const [customMotion, setCustomMotion] = useState("");
   const [sound, setSound] = useState<Soundtrack>({ music: "playful" });
   const [editing, setEditing] = useState(false);
@@ -230,41 +223,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
             </button>
             {photo && <button type="button" className="movie-delete" aria-label={t.remove} onClick={clearPhoto}><X size={18} /></button>}
           </div>
-          <div className="movie-actions">
-            <fieldset className="movie-looks">
-              <legend>{t.motion}</legend>
-              {videoMotions.map((action) => {
-                const Icon = icons[action];
-                return <label key={action}>
-                  <input type="radio" name="motion" value={action} checked={motion === action} onChange={() => setMotion(action)} />
-                  <Icon size={22} aria-hidden="true" />{t[action]}
-                </label>;
-              })}
-            </fieldset>
-            {motion === "custom" ? <div className="movie-custom">
-              <label htmlFor="pet-movement">{t.motionLabel}</label>
-              <textarea id="pet-movement" required rows={3} value={customMotion} maxLength={motionLimit}
-                aria-invalid={!!customMotion && !custom} aria-describedby="motion-help"
-                placeholder={t.motionExample} onChange={event => setCustomMotion(event.target.value)} />
-              <div>
-                {!customMotion && <button type="button" className="movie-link" onClick={() => setCustomMotion(t.motionExample)}>{t.useExample}</button>}
-                <span>{customMotion.length} / {motionLimit}</span>
-              </div>
-              <p id="motion-help">{customMotion && !custom ? t.badMotion : t.motionTip}</p>
-            </div> : <p className="movie-tip" aria-live="polite">{t[tips[motion]]}</p>}
-          </div>
-          <div className="movie-options">
-            <label className="movie-format">{t.format}
-              <select value={ratio} onChange={(event) => setRatio(event.target.value as VideoRatio)}>
-                {availableRatios(tier).map((format) => <option key={format} value={format}>{t[format]}{format !== "auto" && " · " + format}</option>)}
-              </select>
-            </label>
-            <label className="movie-format">{t.duration}
-              <select disabled={tier === "basic"} value={duration} onChange={(event) => setDuration(event.target.value as VideoDuration)}>
-                {includedDurations(tier).map((length) => <option key={length} value={length}>{t[length]} · {spec.resolution}</option>)}
-              </select>
-            </label>
-          </div>
+          <VideoControls {...{ t, tier, motion, setMotion, customMotion, setCustomMotion, ratio, setRatio, duration, setDuration }} />
           {panel}
           <MusicPicker t={t} value={sound} change={setSound} duration={Number(duration)} />
           {(adminTest || total > 1) && <p className="movie-hint">{adminTest ? t.adminHold : total + " " + t.scenes + " · " + t.notice}</p>}

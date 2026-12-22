@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { z } from "zod";
 import { locales, storedThemes, styles, themes, tiers, traits } from "@/lib/core";
 import { maxComicPhotos, maxComicUploadBytes } from "@/lib/photo-limits";
+import { motionLimit, motionText, videoDurations, videoMotions, videoMusic, videoRatios } from "@/lib/video";
 import { RequestError } from "./security";
 
 const text = (length: number) => z.string().trim().max(length).optional();
@@ -21,7 +22,14 @@ export const projectSchema = z.object({
   dedication: text(200),
 });
 export const storedProjectSchema = projectSchema.extend({ theme: z.enum(storedThemes) });
+export const filmChoiceSchema = z.strictObject({
+  id: z.uuid(), permission: z.literal(true), duration: z.enum(videoDurations), ratio: z.enum(videoRatios),
+  motion: z.enum(videoMotions), customMotion: z.string().max(motionLimit).optional(),
+  pet: z.int().min(0).max(1), music: z.enum(videoMusic),
+}).refine(value => value.motion === "custom" ? !!motionText(value.customMotion ?? "") : value.customMotion === undefined);
+
 export const checkoutSchema = z.strictObject({
+  video: filmChoiceSchema.optional(),
   projectId: z.uuid(), tier: z.enum(tiers), email: z.email().max(254).transform((email) => email.toLowerCase()),
   consent: z.literal(true), dedication: text(200),
 });

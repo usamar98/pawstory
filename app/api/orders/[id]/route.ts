@@ -1,7 +1,7 @@
 import { privateServicesReady } from "@/lib/server/config";
 import { db } from "@/lib/server/db";
 import { getOwnedOrder, orderItems } from "@/lib/server/orders";
-import { paidVideoTier } from "@/lib/server/paid-video";
+import { paidVideoTier, videoProgress } from "@/lib/server/paid-video";
 import { assertOrigin, errorResponse, noStore, rateLimit, RequestError } from "@/lib/server/security";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -13,6 +13,11 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const snapshot: Record<string, unknown> = {
       status: order.status, removalRequested: order.removalRequested, projectId: order.project_id, videoTier: paidVideoTier(order),
     };
+    if (snapshot.videoTier) {
+      // Film availability must never block a paid reader or book download.
+      try { snapshot.videoProgress = await videoProgress(id); }
+      catch { console.warn("Order video status unavailable"); }
+    }
     if (["paid", "generating"].includes(order.status)) {
       const { data, error } = await db().from("generation_jobs").select("stage,progress,order_items!inner(order_id)")
         .eq("order_items.order_id", id).eq("kind", "comic");

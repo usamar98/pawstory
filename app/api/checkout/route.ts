@@ -2,11 +2,12 @@ import { randomUUID } from "node:crypto";
 import { sessionOrigin } from "@/lib/brand";
 import { brandName, type Locale } from "@/lib/core";
 import { phrase } from "@/lib/messages";
+import { bindBundleVideo, validateBundleVideo } from "@/lib/server/bundle-video";
 import { prepareComicOrder } from "@/lib/server/comic-order";
 import { setting } from "@/lib/server/config";
 import { db, rpc } from "@/lib/server/db";
 import { checkoutSchema } from "@/lib/server/input";
-import { assertOrigin, errorResponse, noStore, rateLimit, readJson, RequestError, session } from "@/lib/server/security";
+import { assertOrigin, errorResponse, ipHash, noStore, rateLimit, readJson, RequestError, session } from "@/lib/server/security";
 import { saveMarketingCheckout } from "@/lib/server/meta";
 import { stripeClient } from "@/lib/server/stripe";
 import { createComicCheckout } from "@/lib/server/checkout-payments";
@@ -22,9 +23,11 @@ export async function POST(request: Request) {
     if (!hash) throw new RequestError("unauthorized", 403);
     const result = checkoutSchema.safeParse(await readJson(request));
     if (!result.success) throw new RequestError("invalid", 422);
-    const { projectId, tier, email } = result.data;
+    const { projectId, tier, email, video } = result.data;
+    if (video && video.id !== projectId) throw new RequestError("invalid", 422);
     await rateLimit(`checkout:${hash}`, 12, 600);
-    const { locale, market, items } = await prepareComicOrder("purchase", result.data);
+    const { locale, market, items, petCount } = await prepareComicOrder("purchase", result.data);
+    if (video) validateBundleVideo(video, tier, petCount);
 
     // The saved preview determines the market. Use the same minor units for
     // the order and the Stripe line item that the webhook reconciles.
@@ -38,6 +41,7 @@ export async function POST(request: Request) {
     if (order.result === "conflict") throw new RequestError("checkoutActive", 409);
     const orderId = order.order_id;
     if (!orderId) throw new RequestError("unavailable", 503);
+    await bindBundleVideo(orderId, hash, ipHash(request), !!order.stripe_session_id, video);
     const orderUrl = `/${locale}/orders/${orderId}`;
     const saveConsent = (live: boolean) => saveMarketingCheckout(request, hash, orderId, locale, live)
       .catch(() => console.warn("Marketing receipt unavailable"));
@@ -56,7 +60,7 @@ export async function POST(request: Request) {
         price_data: {
           currency: market.currency,
           unit_amount: amount,
-          product_data: { name: `${brandName} · ${phrase(locale, tier)}` },
+          product_data: { name: `${brandName} · ${phrase(locale, tier)} · ${phrase(locale, "bundleTitle")}` },
         },
       }],
       client_reference_id: orderId, metadata, payment_intent_data: { metadata },

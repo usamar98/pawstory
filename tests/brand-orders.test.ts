@@ -21,7 +21,7 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     NEXT_PUBLIC_APP_URL: siteUrl, NEXT_PUBLIC_SUPABASE_URL: "https://db.invalid",
     SUPABASE_SERVICE_ROLE_KEY: "fixture", SESSION_SECRET: "s".repeat(44),
     OPENAI_API_KEY: "fixture", FAL_KEY: "fixture", FAL_PREVIEW_MODEL: "fixture", FAL_IMAGE_MODEL: "fixture",
-    CRON_SECRET: "fixture", ENABLE_CHECKOUT: "true", ENABLE_PREVIEWS: "true", STRIPE_SECRET_KEY: "sk_test_fixture",
+    CRON_SECRET: "fixture", ENABLE_CHECKOUT: "true", ENABLE_PREVIEWS: "true", ENABLE_VIDEOS: "true", STRIPE_SECRET_KEY: "sk_test_fixture",
     STRIPE_WEBHOOK_SECRET: "fixture", NEXT_PUBLIC_ENABLE_ULTIMATE: "false", STRIPE_AUTOMATIC_TAX: "false",
     EMAIL_FROM: "Old name <verified@example.invalid>", SUPPORT_EMAIL: "help@example.invalid",
     RESEND_API_KEY: "fixture", MERCHANT_NAME: "", MERCHANT_ADDRESS: "",
@@ -49,6 +49,7 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
   let previewLocale: Locale = "en";
   let checkoutTier = "basic";
   let resume = false;
+  let scheduled = false;
   const initialized: { p_tier: string; p_currency: string; p_subtotal_cents: number }[] = [];
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const req = new Request(input, init);
@@ -90,6 +91,17 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
         input: { locale: previewLocale, theme: "superhero", style: "classic", pets: [{ name: "Jolly", species: "dog", traits: [], photoCount: 1 }] },
       }]);
       case "/rest/v1/previews": return Response.json([{ status: "completed", title: "Jolly" }]);
+      case "/rest/v1/analytics_events": {
+        if (req.method === "POST") {
+          const draft = await req.json();
+          assert.equal(draft.event_name, scheduled ? "video_scheduled" : "video_later");
+          if (scheduled) assert.ok(draft.properties.sealed);
+          assert.doesNotMatch(JSON.stringify(draft), /Milo dances/);
+          assert.equal(draft.order_id, id);
+          return new Response(null, { status: 201 });
+        }
+        return Response.json([]);
+      }
       case "/rest/v1/app_settings": return Response.json({ generation_paused: false, disabled_tiers: [] });
       case "/rest/v1/story_templates": return Response.json(themes.slice(0, checkoutTier === "ultimate" ? 3 : 1).map(id => ({ id })));
       case "/rest/v1/rpc/initialize_checkout":
@@ -157,6 +169,10 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     "payment_method_configuration", "payment_method_types", "allowed_payment_method_types", "excluded_payment_method_types"]) {
     assert.equal((await purchase(siteUrl, { [field]: 1 })).status, 422);
   }
+  const selected = { id: projectId, pet: 0, motion: "custom", customMotion: "Milo dances", duration: "30", ratio: "auto", music: "gentle", permission: true };
+  for (const forbidden of [{ id: randomUUID() }, { pet: 1 }, { permission: false }, { duration: "120" }, { music: "invalid" }]) {
+    assert.equal((await purchase(siteUrl, { video: { ...selected, ...forbidden } })).status, 422);
+  }
   assert.equal(initialized.length, 0);
   assert.equal(sessions.length, 0);
 
@@ -166,7 +182,8 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     checkoutTier = tier;
     const market = marketPricing[locale];
     const origin = locale === "en" && tier === "basic" ? previousOrigin : siteUrl;
-    const result = await purchase(origin);
+    scheduled = tier !== "ultimate";
+    const result = await purchase(origin, scheduled ? { video: { ...selected, duration: tier === "basic" ? "30" : "120" } } : {});
     assert.equal(result.status, 200, locale + "/" + tier);
     const saved = initialized.shift()!;
     const session = sessions.shift()!;
@@ -174,6 +191,7 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     assert.equal(saved.p_subtotal_cents, market[tier]);
     assert.equal(saved.p_currency, market.currency);
     assert.equal(session.mode, "payment");
+    assert.doesNotMatch(JSON.stringify(session), /Milo dances|customMotion|gentle|sealed/);
     assert.equal(session.payment_method_configuration, "pmc_comics");
     assert.equal("payment_method_types" in session, false);
     assert.equal("automatic_payment_methods" in session, false);
@@ -181,7 +199,7 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     assert.deepEqual(session.line_items, [{
       quantity: 1, price_data: {
         currency: saved.p_currency, unit_amount: saved.p_subtotal_cents,
-        product_data: { name: `MyPawStory · ${phrase(locale, tier)}` },
+        product_data: { name: `MyPawStory · ${phrase(locale, tier)} · ${phrase(locale, "bundleTitle")}` },
       },
     }]);
     assert.equal(session.success_url, origin + "/" + locale + "/orders/" + id);

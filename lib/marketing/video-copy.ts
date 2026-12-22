@@ -44,7 +44,7 @@ export const videoCopy: Record<Locale, VideoPage> = {
     questions: "Making and saving your AI pet video",
     answers: [
       ["Can I use my own music?", "Choose Custom music and select an MP3, M4A or WAV up to 25 MB and 10 minutes. Set the start and volume. Short selections repeat. You can change the music on a finished video without generating the scenes again."],
-      ["How can I animate a photo of my dog or cat?", "Upload one JPG, PNG or WebP up to 25 MB. Choose a movement and format, confirm your permission and start. Once queued, scenes render together in the background."],
+      ["How can I animate a photo of my dog or cat?", "Choose one JPG, PNG or WebP up to 25 MB, then pick movement, length and music. Personalize your book and review both before paying once. Confirm your video to start both after payment, or make the video later from your private order link."],
       ["What does the AI change?", "Wan 2.2 Turbo for Basic and LTX-2.3 Fast for Premium animate the same photo in each scene. Markings, paws and scenery can vary slightly. Use a sharp photo of just one pet."],
       ["Can I download the video?", "Yes. Open the video maker from your order within 24 hours of starting. Save an MP4 with music or choose silence. Use the original browser for your custom audio."],
       ["Which video lengths are included?", "Each order includes one video. Basic includes 30 seconds at 720p. Premium includes 1 or 2 minutes at 1080p. Daily limits apply."],
@@ -71,7 +71,7 @@ export const videoCopy: Record<Locale, VideoPage> = {
     questions: "Dein KI-Tiervideo erstellen und speichern",
     answers: [
       ["Kann ich eigene Musik verwenden?", "Wähle „Eigene Musik“ und eine MP3-, M4A- oder WAV-Datei bis 25 MB und 10 Minuten. Stelle Start und Lautstärke ein. Kurze Ausschnitte wiederholen sich. Auch im fertigen Video kannst du die Musik wechseln, ohne Szenen neu zu erstellen."],
-      ["Wie animiere ich ein Hunde- oder Katzenfoto?", "Lade ein JPG, PNG oder WebP bis 25 MB hoch. Wähle Bewegung und Format, bestätige deine Erlaubnis und starte. Die Szenen entstehen parallel im Hintergrund."],
+      ["Wie animiere ich ein Hunde- oder Katzenfoto?", "Wähle ein JPG, PNG oder WebP bis 25 MB, dann Bewegung, Länge und Musik. Gestalte dein Buch und prüfe beides vor der einmaligen Zahlung. Bestätige dein Video, damit beides nach der Zahlung startet, oder erstelle es später über deinen privaten Bestelllink."],
       ["Was verändert die KI?", "Wan 2.2 Turbo bei Basis und LTX-2.3 Fast bei Premium nutzen dasselbe Foto für jede Szene. Fellmuster, Pfoten und Umgebung können leicht abweichen. Wähle ein scharfes Foto von nur einem Tier."],
       ["Kann ich das Video herunterladen?", "Ja. Öffne innerhalb von 24 Stunden nach dem Start das Videostudio in deiner Bestellung. Speichere die MP4 mit oder ohne Musik. Nutze für eigene Musik denselben Browser."],
       ["Welche Videolängen sind enthalten?", "Jede Bestellung enthält ein Video. Basis bietet 30 Sekunden in 720p, Premium 1 oder 2 Minuten in 1080p. Es gelten Tageslimits."],
@@ -98,7 +98,7 @@ export const videoCopy: Record<Locale, VideoPage> = {
     questions: "Créer et enregistrer votre vidéo IA",
     answers: [
       ["Puis-je ajouter ma propre musique ?", "Choisissez « Ma musique » et un fichier MP3, M4A ou WAV de 25 Mo et 10 minutes maximum. Réglez le début et le volume. Les extraits courts se répètent. Vous pouvez changer la musique du film sans recréer les scènes."],
-      ["Comment animer une photo de mon chien ou de mon chat ?", "Importez un JPG, PNG ou WebP de 25 Mo maximum. Choisissez le mouvement et le format, donnez votre accord et lancez la création. Les scènes se créent en parallèle en arrière-plan."],
+      ["Comment animer une photo de mon chien ou de mon chat ?", "Choisissez un JPG, PNG ou WebP de 25 Mo maximum, puis le mouvement, la durée et la musique. Personnalisez votre livre et vérifiez les deux créations avant de payer en une fois. Confirmez la vidéo pour lancer les deux après paiement ou créez-la plus tard depuis le lien privé de votre commande."],
       ["Que change l’IA ?", "Wan 2.2 Turbo pour Essentiel et LTX-2.3 Fast pour Premium animent la même photo à chaque scène. Le pelage, les pattes et le décor peuvent varier. Choisissez une photo nette d’un seul animal."],
       ["Puis-je télécharger la vidéo ?", "Oui. Ouvrez le studio depuis votre commande dans les 24 heures suivant le lancement. Téléchargez le MP4 avec ou sans musique. Gardez le même navigateur pour votre musique personnelle."],
       ["Quelles durées sont incluses ?", "Chaque commande inclut une vidéo. Essentiel offre 30 secondes en 720p et Premium 1 ou 2 minutes en 1080p. Des limites quotidiennes s’appliquent."],
@@ -125,7 +125,7 @@ export const videoCopy: Record<Locale, VideoPage> = {
     questions: "Criar e salvar o vídeo do seu pet",
     answers: [
       ["Posso usar minha própria música?", "Escolha Minha música e selecione um MP3, M4A ou WAV de até 25 MB e 10 minutos. Ajuste o início e o volume. Trechos curtos se repetem. Você pode trocar a trilha do vídeo pronto sem gerar as cenas de novo."],
-      ["Como animar uma foto do meu cachorro ou gato?", "Envie uma foto JPG, PNG ou WebP de até 25 MB. Escolha o movimento e o formato, confirme a autorização e inicie. As cenas são geradas em paralelo em segundo plano."],
+      ["Como animar uma foto do meu cachorro ou gato?", "Escolha um JPG, PNG ou WebP de até 25 MB, o movimento, a duração e a música. Personalize o livro e confira os dois antes de pagar uma única vez. Confirme o vídeo para iniciar os dois após o pagamento ou crie o vídeo depois pelo link privado do pedido."],
       ["O que a IA muda?", "O Wan 2.2 Turbo no Básico e o LTX-2.3 Fast no Premium animam a mesma foto em cada cena. Pelagem, patas e cenário podem variar um pouco. Escolha uma foto nítida de apenas um pet."],
       ["Posso baixar o vídeo?", "Sim. Abra o editor pelo pedido em até 24 horas após o início. Salve o MP4 com ou sem música. Use o mesmo navegador para manter sua música personalizada."],
       ["Quais durações estão incluídas?", "Cada pedido inclui um vídeo. O Básico inclui 30 segundos em 720p e o Premium inclui 1 ou 2 minutos em 1080p. Há limites diários."],
@@ -152,7 +152,7 @@ export const videoCopy: Record<Locale, VideoPage> = {
     questions: "Cómo crear y guardar tu video con IA",
     answers: [
       ["¿Puedo usar mi propia música?", "Elige Mi música y selecciona un archivo MP3, M4A o WAV de hasta 25 MB y 10 minutos. Ajusta el inicio y el volumen. Los fragmentos cortos se repiten. Puedes cambiar la música del video final sin volver a generar las escenas."],
-      ["¿Cómo animo una foto de mi perro o gato?", "Sube una foto JPG, PNG o WebP de hasta 25 MB. Elige el movimiento y el formato, confirma el permiso y empieza. Las escenas se generan en paralelo en segundo plano."],
+      ["¿Cómo animo una foto de mi perro o gato?", "Elige un JPG, PNG o WebP de hasta 25 MB, el movimiento, la duración y la música. Personaliza el libro y revisa ambos antes de hacer un solo pago. Confirma el video para iniciar ambos después del pago o créalo más tarde desde el enlace privado de tu pedido."],
       ["¿Qué cambia la IA?", "Wan 2.2 Turbo en Básico y LTX-2.3 Fast en Premium animan la misma foto en cada escena. El pelaje, las patas y el entorno pueden variar. Elige una foto nítida de una sola mascota."],
       ["¿Puedo descargar el video?", "Sí. Abre el editor desde tu pedido en las 24 horas siguientes al inicio. Guarda el MP4 con o sin música. Usa el navegador original para conservar tu música personalizada."],
       ["¿Qué duraciones están incluidas?", "Cada pedido incluye un video. Básico ofrece 30 segundos en 720p y Premium 1 o 2 minutos en 1080p. Hay límites diarios."],

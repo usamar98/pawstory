@@ -1,0 +1,174 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { tsImport } from "tsx/esm/api";
+
+export async function checkBundle(browser, dispatch, origin) {
+  const { locales } = await tsImport("../lib/core.ts", import.meta.url);
+  const { phrase } = await tsImport("../lib/messages.ts", import.meta.url);
+  const context = await browser.newContext({ reducedMotion: "reduce" });
+  await context.route("**/*", dispatch);
+  await context.addCookies([{ name: "pawstory_consent", value: "essential", url: origin }]);
+  const page = await context.newPage();
+  page.setDefaultTimeout(8500);
+  const errors = [], checkouts = [], uploads = [], renders = [];
+  page.on("pageerror", error => errors.push(error.message));
+  page.on("request", request => {
+    if (request.method() === "POST" && new URL(request.url()).pathname.startsWith("/api/video")) renders.push(request.url());
+  });
+  let projectId;
+  await page.route("**/api/preview", async route => {
+    const req = route.request();
+    const form = await new Response(req.postDataBuffer(), { headers: { "Content-Type": req.headers()["content-type"] } }).formData();
+    uploads.push([JSON.parse(form.get("project")).pets[0].name, form.get("permission"), form.get("photo-0-0").type]);
+    return route.fulfill({ status: 202, json: { projectId } });
+  });
+  await page.route("**/api/preview/**", route => {
+    if (route.request().url().includes("?videoPhoto=")) return route.fulfill({ path: "public/art/milo-run.webp", contentType: "image/webp" });
+    return route.fulfill({ json: {
+      status: "completed", title: "Milo", petCount: 1, pets: [{ name: "Milo" }], theme: "superhero", style: "classic",
+      cover: "/art/superhero.webp", available: { basic: true, premium: true, ultimate: false },
+    } });
+  });
+  const activeCheckouts = new Set();
+  await page.route("**/api/checkout", route => {
+    const order = route.request().postDataJSON();
+    checkouts.push(order);
+    if (activeCheckouts.has(order.projectId)) return route.fulfill({ status: 409, json: { error: "checkoutActive" } });
+    activeCheckouts.add(order.projectId);
+    return route.fulfill({ json: { url: origin + "/checkout-fixture" } });
+  });
+  await page.route(origin + "/checkout-fixture", route => route.fulfill({ contentType: "text/html", body: "<h1>Checkout</h1>" }));
+  const fit = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), page.url());
+  const next = page.locator(".movie-starter button[type=submit]");
+  const duration = page.locator(".movie-options select").last();
+  const videoConsent = page.locator(".bundle-editor input[type=checkbox]");
+  const fillOrder = async () => {
+    await page.locator(".studio-card input[type=email]").fill("test@example.invalid");
+    await page.locator(".studio-card input[type=checkbox]").last().check();
+  };
+  try {
+    for (const [index, locale] of locales.entries()) {
+      projectId = randomUUID();
+      const url = origin + "/" + locale;
+      const length = ["120", "30", "60", "120", "30"][index];
+      const tier = length === "30" ? "basic" : "premium";
+      const pay = page.getByRole("button", { name: phrase(locale, "goCheckout") });
+      const count = checkouts.length;
+      await page.setViewportSize({ width: [1366, 320, 390, 768, 360][index], height: 860 });
+      await page.goto(url + "/pet-video-maker");
+      await page.locator(".movie-starter input[type=file]").setInputFiles("public/art/milo-run.webp");
+      await page.locator(".movie-starter .movie-pick img").waitFor();
+      await page.locator(".movie-starter input[type=checkbox]").check();
+      await next.click();
+      await duration.selectOption(length);
+      await page.locator(".movie-looks input[value=run]").evaluate(node => node.click());
+      await fit();
+      await next.click();
+      const music = locale === "es" ? "upload" : "gentle";
+      await page.locator(".movie-music select").selectOption(music);
+      if (music === "upload") {
+        await page.locator(".movie-upload-track input[type=file]").setInputFiles("public/music/disco-short.m4a");
+        await page.locator(".movie-audio-file span").waitFor();
+      }
+      await fit();
+      await next.click();
+      await page.locator("input[maxlength='35']").fill("Milo");
+      for (let i = 0; i < 3; i++) await page.locator(".studio-footer button[type=submit]").click();
+      await videoConsent.waitFor();
+      assert.deepEqual(uploads.at(-1), ["Milo", "yes", "image/jpeg"]);
+      assert.equal(await page.locator("input[name=package]:checked").inputValue(), tier);
+      assert.equal(await page.locator(".movie-looks input:checked").inputValue(), "run");
+      assert.equal(await duration.inputValue(), length);
+      assert.equal(await page.locator(".movie-music select").inputValue(), music);
+      if (["en", "de"].includes(locale)) await page.locator(".bundle-editor").screenshot({ path: "test-results/bundle-" + locale + ".png" });
+      await fit();
+      await fillOrder();
+      await pay.click();
+      assert.equal(await videoConsent.evaluate(node => node.validity.valueMissing), true);
+      assert.equal(checkouts.length, count);
+      const returnUrl = page.url();
+      await videoConsent.check();
+      await pay.click();
+      await page.waitForURL(origin + "/checkout-fixture");
+      assert.equal(checkouts.length, count + 1);
+      assert.deepEqual(checkouts.at(-1), {
+        projectId, tier, email: "test@example.invalid", consent: true, dedication: "",
+        video: { id: projectId, duration: length, motion: "run", permission: true, music, ratio: "auto", pet: 0 },
+      });
+
+      await page.goto(returnUrl);
+      await videoConsent.waitFor();
+      assert.equal(await videoConsent.isChecked(), false);
+      assert.equal(await duration.inputValue(), length);
+      assert.equal(await page.locator(".movie-music select").inputValue(), music);
+      if (music === "upload") {
+        const orderId = randomUUID();
+        let reads = 0;
+        const clips = [];
+        await page.route("**/api/orders/" + orderId + "/video", route =>
+          route.fulfill({ json: { tier: "basic", started: true, scheduled: ++reads === 1 } }));
+        await page.route("**/api/video/film", route => {
+          const headers = route.request().headers();
+          assert.equal(headers["x-pawstory-order"], orderId);
+          const index = headers["x-pawstory-scene"];
+          if (index === undefined) return route.fulfill({ json: {
+            id: projectId, motion: "run", duration: "30", ratio: "auto", music, ready: [0,1,2,3,4,5], startedAt: Date.now(),
+          } });
+          assert.equal(headers["x-pawstory-draft"], projectId);
+          clips.push(Number(index));
+          return route.fulfill({ path: "public/video/milo.mp4", contentType: "video/mp4" });
+        });
+        const cancel = page.url();
+        await page.goto(url + "/pet-video-maker#order=" + orderId);
+        await page.getByText(phrase(locale, "bundleScheduled")).waitFor();
+        const download = page.locator(".movie-result a[download]");
+        await download.waitFor({ timeout: 24000 });
+        const saved = page.waitForEvent("download");
+        await download.click();
+        assert.equal((await saved).suggestedFilename(), "MyPawStory.mp4");
+        assert.deepEqual(clips.sort(), [0,1,2,3,4,5]);
+        assert.ok(await download.evaluate(async link =>
+          new TextDecoder().decode(await (await fetch(link.href)).arrayBuffer()).includes("mp4a")));
+        await page.getByRole("button", { name: phrase(locale, "bundleStartOver") }).click();
+        await page.locator(".movie-starter").waitFor();
+        await page.goto(cancel);
+        await videoConsent.waitFor();
+      }
+      await page.locator("input[name=video-when]").last().check();
+      await fillOrder();
+      await pay.click();
+      await page.locator(".studio-error").waitFor();
+      assert.equal(checkouts.length, count + 2);
+      assert.equal("video" in checkouts.at(-1), false);
+      await page.reload();
+      await videoConsent.waitFor();
+      assert.equal(await page.locator(".movie-music select").inputValue(), music);
+
+      // A new customer starting with a book must opt in before a film can start.
+      projectId = randomUUID();
+      await page.goto(url + "/create?preview=" + projectId + "&tier=basic");
+      await page.locator(".bundle-editor").waitFor();
+      assert.equal(await page.locator("input[name=video-when]").last().isChecked(), true);
+      await page.locator("input[name=video-when]").first().check();
+      assert.equal(await duration.inputValue(), "30");
+      await videoConsent.check();
+      await page.locator("input[name=package][value=premium]").evaluate(node => node.click());
+      assert.equal(await videoConsent.isChecked(), false);
+      assert.equal(await duration.inputValue(), "60");
+      await fillOrder();
+      await videoConsent.check();
+      await pay.click();
+      await page.waitForURL(origin + "/checkout-fixture");
+      assert.equal(checkouts.at(-1).video.id, projectId);
+      assert.equal(checkouts.at(-1).video.duration, "60");
+      assert.deepEqual(errors, []);
+      assert.deepEqual(renders, []);
+    }
+    console.log("Passed book-first and video-first checkout, consent, resume and deferral in all five languages.");
+  } catch (error) {
+    console.error(page.url(), await page.locator("main").innerText().catch(() => ""), errors);
+    throw error;
+  } finally {
+    await context.close();
+  }
+}

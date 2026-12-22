@@ -4,6 +4,7 @@ import { hasDatabase, setting } from "@/lib/server/config";
 import { bookBudgetRpc } from "@/lib/server/ai-budget";
 import { removePrivate, rpc, runtimeSettings } from "@/lib/server/db";
 import { deliverMarketingPurchases } from "@/lib/server/meta";
+import { startPaidFilms } from "@/lib/server/bundle-video";
 import { sweepFilms } from "@/lib/server/film";
 import { runEmailQueue } from "@/lib/server/email";
 import { noStore, secretEquals } from "@/lib/server/security";
@@ -100,7 +101,7 @@ async function cleanPhotos() {
 }
 
 async function runMaintenance(started: number) {
-  const work: Promise<unknown>[] = [cleanPhotos(), sweepFilms(), deliverMarketingPurchases().catch(() => console.warn("Marketing delivery unavailable"))];
+  const work: Promise<unknown>[] = [cleanPhotos(), startPaidFilms(), sweepFilms(), deliverMarketingPurchases().catch(() => console.warn("Marketing delivery unavailable"))];
   // Run across two nearby ticks so ordinary scheduler jitter does not skip all cleanup.
   if (Math.floor(started / 60_000) % 10 < 2) work.push(rpc("cleanup_database_ephemera", {}));
   const settled = await Promise.allSettled(work);

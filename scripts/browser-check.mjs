@@ -11,6 +11,7 @@ import { checkPayments } from "./check-payments.mjs";
 import { checkBookDownloads } from "./check-book-downloads.mjs";
 import { hdFixture } from "./hd-fixture.mjs";
 import { checkAdminVideo } from "./check-admin-video.mjs";
+import { checkBundle } from "./check-bundle.mjs";
 
 const origin = "https://pawstory.test";
 const root = process.cwd();
@@ -244,6 +245,7 @@ try {
   await checkPayments(browser, dispatch, origin);
   await checkBookDownloads(browser, dispatch, origin);
   await checkAdminVideo(browser, dispatch, origin);
+  await checkBundle(browser, dispatch, origin);
   await checkFunnel(browser, dispatch, origin);
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 980 } });
   await desktop.route("**/*", dispatch);
@@ -341,9 +343,10 @@ try {
     assert.equal(webApp.isAccessibleForFree, false);
     assert.equal(webApp.offers.length, comicLinks.length);
     assert.ok(webApp.offers.every(offer => Number(offer.price) > 0));
-    assert.equal(await page.locator('input[type="file"]').count(), 0);
-    assert.deepEqual(await page.locator(".movie-bundles li a").evaluateAll(links => links.map(link => link.href)), comicLinks);
-    assert.equal(await page.locator(`.movie-bundles a[href="/${locale}/recover"]`).count(), 1);
+    await page.locator('.movie-starter input[type="file"]').waitFor({ state: "attached" });
+    assert.equal(await page.locator('.movie-starter .bundle-steps li').count(), 3);
+    assert.equal(await page.locator('.movie-starter a[href*="/create"]').count(), 0);
+    assert.equal(await page.locator(`.movie-starter a[href="/${locale}/recover"]`).count(), 1);
     await checkFit(page);
     const selectedOrder = locale === "fr" ? ultimateOrder : ["en", "es"].includes(locale) ? basicOrder : premiumOrder;
     await page.evaluate(id => sessionStorage.setItem("pawstory_video_order", id), selectedOrder);

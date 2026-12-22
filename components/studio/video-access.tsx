@@ -1,13 +1,14 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { isId, tiers, type Locale, type Tier } from "@/lib/core";
 import { comicFeatures, phrase } from "@/lib/messages";
 import { editorText } from "@/lib/marketing/video-editor";
+import { VideoStarter } from "./bundle-video";
 import { VideoMaker } from "./video-maker";
 
-type Access = { orderId: string; tier: Tier; started: boolean };
+type Access = { orderId: string; tier: Tier; started: boolean; scheduled?: boolean };
 type AdminPlan = { id: string; tier: Tier };
 
 function selectedTest() {
@@ -52,20 +53,19 @@ function AdminVideo({ locale, plans, sample }: { locale: Locale; plans: AdminPla
 
 // An order ID points to the private order, it never authorizes generation.
 // Keep it out of public page requests, analytics and shared marketing URLs.
-export function VideoAccess({ locale, offers, sample }: { locale: Locale; offers: ReactNode; sample: ReactNode }) {
+export function VideoAccess({ locale, sample }: { locale: Locale; sample: ReactNode }) {
   const [access, setAccess] = useState<Access>();
   const [tests, setTests] = useState<AdminPlan[]>();
-  const cards = useRef<HTMLDivElement>(null);
+  const [checked, setChecked] = useState(false);
   const [adminError, setAdminError] = useState(false);
+  const [newOrder, setNewOrder] = useState(false);
   const [problem, setProblem] = useState<string>();
   useEffect(() => {
+    if (newOrder) return;
     const controller = new AbortController();
-    // Keep server-rendered purchase links usable without JS. During the
-    // private check a fast click must not send a founder to the comic wizard.
-    const currentCards = cards.current;
-    if (currentCards) currentCards.inert = true;
-    const signal = AbortSignal.any?.([controller.signal, AbortSignal.timeout(10_000)]) ?? controller.signal;
+    let timer: number | undefined;
     async function check() {
+      const signal = AbortSignal.any?.([controller.signal, AbortSignal.timeout(10_000)]) ?? controller.signal;
       const fragment = new URLSearchParams(location.hash.slice(1));
       const fromOrder = fragment.get("order");
       // A direct paid link always opens that order. An admin visiting the
@@ -100,20 +100,21 @@ export function VideoAccess({ locale, offers, sample }: { locale: Locale; offers
           return;
         }
         if (!result.ok) throw new Error();
-        const { tier, started } = await result.json();
+        const { tier, started, scheduled } = await result.json();
         if (!tiers.includes(tier) || typeof started !== "boolean") throw new Error();
         if (controller.signal.aborted) return;
-        setAccess({ orderId: id, tier, started });
+        setAccess({ orderId: id, tier, started, scheduled });
+        if (scheduled) timer = window.setTimeout(check, 9000);
         try { sessionStorage.setItem("pawstory_video_order", id); } catch { /* The direct link still works. */ }
       } catch {
         if (!controller.signal.aborted) setProblem(phrase(locale, "network"));
       }
     }
     void check().finally(() => {
-      if (!controller.signal.aborted && currentCards) currentCards.inert = false;
+      if (!controller.signal.aborted) setChecked(true);
     });
-    return () => controller.abort();
-  }, [locale]);
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  }, [locale, newOrder]);
 
   if (tests) return <AdminVideo locale={locale} plans={tests} sample={sample} />;
   if (adminError) return <div className="movie-entitlement">
@@ -122,14 +123,24 @@ export function VideoAccess({ locale, offers, sample }: { locale: Locale; offers
   </div>;
   if (!access) return <>
     {problem && <p role="alert" className="studio-error">{problem}</p>}
-    <div className="movie-maker movie-plans" ref={cards}>{offers}<div className="movie-view">{sample}</div></div>
+    {checked && !problem ? <VideoStarter locale={locale} sample={sample} /> : problem ?
+      <a className="site-button" href={`/${locale}/recover`}>{phrase(locale, "videoRecover")}</a>
+      : <p role="status">{phrase(locale, "busy")}</p>}
   </>;
   const features = comicFeatures(locale, access.tier);
   return <>
     <div className="movie-entitlement">
       <strong>{phrase(locale, access.tier)} · {features.video} · {features.lengths}</strong>
       <a href={`/${locale}/orders/${access.orderId}`}>{phrase(locale, "orderTitle")}</a>
+      <button type="button" className="movie-link" onClick={() => {
+        try { sessionStorage.removeItem("pawstory_video_order"); } catch { /* Storage is optional. */ }
+        history.replaceState(history.state, "", location.pathname);
+        setNewOrder(true);
+        setAccess(undefined);
+        setProblem(undefined);
+      }}>{phrase(locale, "bundleStartOver")}</button>
     </div>
-    <VideoMaker locale={locale} key={access.orderId} {...access} text={editorText(locale)} sample={sample} />
+    {access.scheduled ? <p className="movie-entitlement" role="status">{phrase(locale, "bundleScheduled")}</p> :
+      <VideoMaker locale={locale} key={access.orderId} {...access} text={editorText(locale)} sample={sample} />}
   </>;
 }

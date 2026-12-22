@@ -8,6 +8,9 @@ import { tokenHash } from "../lib/server/security";
 import { createAdminCookie } from "../lib/server/admin";
 import { GET as adminPlans } from "../app/api/admin/video/route";
 import { GET as movie } from "../app/api/video/film/route";
+import { bindBundleVideo, startPaidFilms, validateBundleVideo } from "../lib/server/bundle-video";
+import { videoProgress } from "../lib/server/paid-video";
+import { checkoutSchema } from "../lib/server/input";
 import { sweepFilms } from "../lib/server/film";
 import { GET as getCapacity } from "../app/api/video/capacity/route";
 import { capacityProblem, startVideo, VideoError } from "../lib/client/pet-video";
@@ -76,7 +79,7 @@ async function setup(t: TestContext) {
     books: 0, falCents: 10_000 as number | null, billingReads: 0, billingAuth: "",
   };
   const jobs = new Set<string>();
-  const receipts = new Map<string, { id: number; event_name: string; created_at: string; properties?: { checked: number; startedAt: number } }>();
+  const receipts = new Map<string, { id: number; event_name: string; created_at: string; properties?: { checked: number; startedAt: number; next: number } }>();
   let serial = 1;
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
@@ -125,8 +128,14 @@ async function setup(t: TestContext) {
         is_admin_test: calls.admin, email: "test@example.invalid",
       }] : []);
     }
+    if (endpoint.pathname === "/rest/v1/pet_images") {
+      assert.equal(equals("project_id"), id);
+      assert.equal(equals("position"), "0");
+      return Response.json([{ object_path: id + "/photos/" + equals("pet_index") + "-0.jpg" }]);
+    }
+    if (endpoint.pathname.endsWith("/photos/0-0.jpg")) return new Response(new Uint8Array(image));
     if (endpoint.pathname === "/rest/v1/story_projects")
-      return Response.json([{ session_hash: tokenHash(browser), deleted_at: calls.deleted ? "2026-12-02" : null }]);
+      return Response.json([{ input: { pets: [{}] }, session_hash: tokenHash(browser), deleted_at: calls.deleted ? "2026-12-02" : null }]);
     if (endpoint.pathname === "/rest/v1/analytics_events") {
       if (request.method === "POST") {
         const row = await request.json();
@@ -138,10 +147,15 @@ async function setup(t: TestContext) {
       const patch = request.method === "PATCH" ? await request.json() : null;
       const event = endpoint.searchParams.get("event_name");
       const cutoff = endpoint.searchParams.get("created_at")?.slice(3);
+      const when = endpoint.searchParams.get("properties->>next");
+      if (endpoint.searchParams.has("orders.status") &&
+        (!calls.paidAt || calls.admin || !endpoint.searchParams.get("orders.status")!.includes(calls.orderStatus))) return Response.json([]);
       const matches = [...receipts.entries()].filter(([key, row]) =>
         (!equals("dedupe_key") || key === equals("dedupe_key")) && (!equals("id") || row.id === Number(equals("id")))
         && (!event || (event.startsWith("eq.") ? event.slice(3) === row.event_name : event.includes(row.event_name)))
         && (!equals("properties->>checked") || Number(equals("properties->>checked")) === row.properties?.checked)
+        && (!when || (when.startsWith("eq.") ? row.properties?.next === Number(when.slice(3))
+          : (row.properties?.next ?? Infinity) <= Number(when.split(".")[1])))
         && (!cutoff || row.created_at < cutoff));
       if (patch) {
         for (const [, row] of matches) Object.assign(row, patch);
@@ -183,6 +197,111 @@ async function setup(t: TestContext) {
   }));
   return { post, poll, tick, sessions, calls, photo, check, orderId, another, receipts, recoveredToken, capacity, id };
 }
+
+const selected = () => ({
+  id: randomUUID(), permission: true, pet: 0, customMotion: "My dog tilts her head", motion: "custom",
+  ratio: "9:16", music: "disco", duration: "120",
+} as const);
+
+test("checkout accepts explicit video consent and rejects altered plans, invalid pets and hidden fields", () => {
+  const video = selected();
+  const checkout = { projectId: randomUUID(), consent: true, tier: "premium", email: "buyer@example.invalid" };
+  assert.ok(checkoutSchema.safeParse({ ...checkout, video }).success);
+  assert.ok(checkoutSchema.safeParse(checkout).success);
+  for (const patch of [{ permission: false }, { duration: "180" }, { pet: -1 }, { music: "other" }, { customMotion: "" },
+    { motion: "run" }, { orderId: randomUUID() }, { cents: 1 }, { adminTest: "true" }, { image_url: "https://example.org" }]) {
+    assert.equal(checkoutSchema.safeParse({ ...checkout, video: { ...video, ...patch } }).success, false);
+  }
+  assert.throws(() => validateBundleVideo(video, "basic", 1), /invalid/);
+  assert.throws(() => validateBundleVideo({ ...video, pet: 1 }, "premium", 1), /invalid/);
+  assert.throws(() => validateBundleVideo({ ...video, ratio: "1:1" }, "premium", 1), /invalid/);
+});
+
+test("one confirmed payment starts the preconfigured video once without a browser or duplicate fal charges", async t => {
+  const { orderId, calls, check, sessions, post, receipts, tick } = await setup(t);
+  const owner = tokenHash(sessions.get("pawstory_session")!);
+  const video = selected();
+  calls.orderStatus = "awaiting_payment";
+  calls.paidAt = null;
+  await bindBundleVideo(orderId, owner, "network", false, video);
+  await bindBundleVideo(orderId, owner, "network", true, video);
+  await assert.rejects(bindBundleVideo(orderId, owner, "network", true), /checkoutActive/);
+  await assert.rejects(bindBundleVideo(orderId, owner, "network", true, { ...video, music: "lofi" }), /checkoutActive/);
+  assert.doesNotMatch(JSON.stringify([...receipts.values()]), /My dog tilts|network|9:16/);
+  await startPaidFilms();
+  assert.equal(calls.submissions.length, 0);
+  assert.equal((await check()).status, 403);
+  calls.orderStatus = "paid";
+  calls.paidAt = "2026-12-01";
+  assert.equal(await videoProgress(orderId), "scheduled");
+  assert.deepEqual(await (await check()).json(), { tier: "premium", started: true, scheduled: true });
+  assert.deepEqual(await (await post()).json(), { error: "videoUsed" });
+  sessions.clear();
+  await Promise.all([startPaidFilms(), startPaidFilms()]);
+  await startPaidFilms();
+  assert.equal(calls.submissions.length, 6);
+  assert.equal(await videoProgress(orderId), "rendering");
+  assert.ok((await calls.submissions[0].json()).prompt.includes(video.customMotion));
+  assert.deepEqual(receipts.get("video_setup:" + orderId)?.properties, {});
+  tick();
+  calls.status = "COMPLETED";
+  await sweepFilms();
+  assert.equal(await videoProgress(orderId), "ready");
+  await startPaidFilms();
+  assert.equal(calls.submissions.length, 6);
+});
+
+test("an unavailable automatic photo leaves the buyer a clear manual retry without a second payment", async t => {
+  const { orderId, calls, sessions, post, check } = await setup(t);
+  const owner = tokenHash(sessions.get("pawstory_session")!);
+  await bindBundleVideo(orderId, owner, "network", false, selected());
+  calls.deleted = true;
+  await startPaidFilms();
+  assert.equal(calls.submissions.length, 0);
+  assert.equal((await check()).status, 403);
+  calls.deleted = false;
+  assert.equal(await videoProgress(orderId), "retry");
+  assert.deepEqual(await (await check()).json(), { tier: "premium", started: false });
+  assert.equal((await post()).status, 202);
+  assert.equal((await post()).status, 409);
+});
+
+test("deferred orders retain one manual video and never start automatically", async t => {
+  const { orderId, calls, sessions, post } = await setup(t);
+  const owner = tokenHash(sessions.get("pawstory_session")!);
+  await bindBundleVideo(orderId, owner, "network", false);
+  await assert.rejects(bindBundleVideo(orderId, owner, "network", true, selected()), /checkoutActive/);
+  await startPaidFilms();
+  assert.equal(await videoProgress(orderId), "included");
+  assert.equal(calls.submissions.length, 0);
+  assert.equal((await post()).status, 202);
+  assert.equal((await post()).status, 409);
+  assert.equal(calls.submissions.length, 3);
+});
+
+test("refunded, paused and over-budget orders cannot trigger automatic production", async t => {
+  const { orderId, calls, sessions, receipts } = await setup(t);
+  const owner = tokenHash(sessions.get("pawstory_session")!);
+  await bindBundleVideo(orderId, owner, "network", false, selected());
+  calls.orderStatus = "refunded";
+  await startPaidFilms();
+  calls.orderStatus = "paid";
+  calls.paused = true;
+  await startPaidFilms();
+  assert.equal(calls.submissions.length, 0);
+  calls.paused = false;
+  calls.books = 14900;
+  const job = receipts.get("video_setup:" + orderId)!;
+  job.properties!.next = 0;
+  await startPaidFilms();
+  assert.ok(job.properties!.next > Date.now());
+  assert.equal(calls.submissions.length, 0);
+  assert.equal(await videoProgress(orderId), "scheduled");
+  calls.books = 0;
+  job.properties!.next = 0;
+  await startPaidFilms();
+  assert.equal(calls.submissions.length, 6);
+});
 
 test("founder tests require a current admin session at selection, submission and retrieval", async t => {
   const { calls, sessions, post, poll, tick, receipts, orderId } = await setup(t);

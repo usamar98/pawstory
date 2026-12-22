@@ -5,7 +5,7 @@ import { readVideo, submitVideo } from "@/lib/generation/video";
 import { requireAdminVideo } from "@/lib/server/admin-video";
 import { beginFilm } from "@/lib/server/film";
 import { videoEnabled } from "@/lib/server/config";
-import { claimScene, deliverScene, releaseScene, requireVideoOrder } from "@/lib/server/paid-video";
+import { claimScene, deliverScene, releaseScene, requireVideoOrder, videoScheduled } from "@/lib/server/paid-video";
 import { maxPhotoBytes, normalizePhoto, parseUpload } from "@/lib/server/input";
 import { assertOrigin, errorResponse, ipHash, noStore, rateLimit, RequestError, session } from "@/lib/server/security";
 import { nextScene, verifyContinuation, videoForTicket, videoTicket } from "@/lib/server/video";
@@ -57,6 +57,7 @@ export async function POST(request: Request) {
     const owner = (await session(true))!;
     verifyContinuation(owner, plan, continuation);
     const jpeg = await normalizePhoto(photo, !index && tier !== "basic" ? 1920 : 1200);
+    if (!index && source.orderId && await videoScheduled(source.orderId)) throw new RequestError("videoUsed", 409);
     if (!index) return noStore(await beginFilm(owner, ip, plan, tier, jpeg, input.data.music), 202);
     const end = anchor ? await normalizePhoto(anchor) : undefined;
     // Only a purchase consumes a fulfillment receipt or customer quota.
