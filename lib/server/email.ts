@@ -6,7 +6,7 @@ import { requireSetting, setting } from "./config";
 import { db } from "./db";
 import { issueOrderToken } from "./security";
 
-type MailKind = "confirmation" | "completion" | "recovery";
+type MailKind = "confirmation" | "completion" | "recovery" | "video";
 type QueueOrder = {
   id: string; email: string; locale: Locale; consent_at: string;
   total_cents: number | null; subtotal_cents: number; currency: string;
@@ -28,9 +28,9 @@ export async function sendOrderEmail(kind: MailKind, order: QueueOrder, locale: 
   const t = (key: Parameters<typeof phrase>[1]) => phrase(locale, key);
   const token = await issueOrderToken(order.id, `mail-${kind}-${queueId}`);
   const url = publicUrl(`/${locale}/recover#${token}`);
-  const subject = `${brandName} · ${t(kind === "completion" ? "delivered" : "orderTitle")}`;
-  const heading = t(kind === "completion" ? "delivered" : kind === "recovery" ? "openOrder" : "orderTitle");
-  const intro = t(kind === "completion" ? "deliveredEmail" : kind === "recovery" ? "openOrder" : "confirmEmail");
+  const subject = `${brandName} · ${t(kind === "video" ? "videoReady" : kind === "completion" ? "delivered" : "orderTitle")}`;
+  const heading = t(kind === "video" ? "videoReady" : kind === "completion" ? "delivered" : kind === "recovery" ? "openOrder" : "orderTitle");
+  const intro = t(kind === "video" ? "videoReadyEmail" : kind === "completion" ? "deliveredEmail" : kind === "recovery" ? "openOrder" : "confirmEmail");
   const support = setting("SUPPORT_EMAIL");
   const terms = publicUrl(`/${locale}/legal/terms`);
   const refunds = publicUrl(`/${locale}/legal/refunds`);
@@ -85,6 +85,14 @@ async function deliverEmail(to: string, subject: string, text: string, html: str
 
 const selection = "id,email,locale,consent_at,total_cents,subtotal_cents,currency";
 const nextAttempt = () => new Date(Date.now() + 5 * 60_000).toISOString();
+
+export async function sendFilmEmail(orderId: string, receipt: number) {
+  const { data, error } = await db().from("orders").select(selection)
+    .eq("id", orderId).eq("is_admin_test", false).not("paid_at", "is", null)
+    .in("status", ["paid", "generating", "completed", "generation_failed"]).maybeSingle();
+  if (error) throw error;
+  if (data) await sendOrderEmail("video", data as QueueOrder, data.locale as Locale, String(receipt));
+}
 
 async function runOrderMail(kind: "confirmation" | "completion") {
   const status = kind === "confirmation" ? "paid" : "completed";

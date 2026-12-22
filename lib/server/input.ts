@@ -65,7 +65,7 @@ export async function parseUpload(request: Request, limit = maxSubmitBytes) {
   }
 }
 
-export async function normalizePhoto(file: File): Promise<Buffer> {
+export async function normalizePhoto(file: File, edge = 1200): Promise<Buffer> {
   if (!acceptedMimes.has(file.type) || file.size < 16 || file.size > maxPhotoBytes) {
     throw new RequestError("photoInvalid", 422);
   }
@@ -74,7 +74,7 @@ export async function normalizePhoto(file: File): Promise<Buffer> {
     const meta = await pipeline.metadata();
     if (!meta.format || !acceptedFormats.has(meta.format) || (meta.pages ?? 1) > 1
       || (meta.width ?? 0) < 128 || (meta.height ?? 0) < 128) throw new Error("Invalid reference image");
-    return await pipeline.rotate().resize(1200, 1200, { fit: "inside", withoutEnlargement: true })
+    return await pipeline.rotate().resize(edge, edge, { fit: "inside", withoutEnlargement: true })
       .flatten({ background: "#fff9ef" }).jpeg({ quality: 84, mozjpeg: true }).toBuffer();
   } catch {
     throw new RequestError("photoInvalid", 422);

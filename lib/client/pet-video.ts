@@ -1,4 +1,4 @@
-import type { MovieSource, VideoCapacity, VideoPlan } from "../video";
+import type { FilmStatus, VideoMusic, MovieSource, VideoCapacity, VideoPlan } from "../video";
 
 export type VideoProgress = "queued" | "generating" | "receiving";
 export type VideoProblem = "orderRequired" | "adminRequired" | "videoUsed" | "badPhoto" | "badMotion" | "badMusic"
@@ -30,16 +30,17 @@ export async function readCapacity(source: MovieSource, draft: string | undefine
 
 export function capacityProblem(capacity: VideoCapacity, needed: number): VideoProblem | undefined {
   if (capacity.blocked) return capacity.blocked === "paused" ? "generationPaused" : capacity.blocked;
-  if (!capacity.sceneCents) return capacity.remaining < 1 ? "capacity" : undefined;
+  if (!capacity.sceneCents) return capacity.remaining < needed ? "capacity" : undefined;
   if (capacity.falCents != null && capacity.falCents < needed * capacity.sceneCents) return "falCredits";
   if (Math.max(capacity.remaining, capacity.reserved) < needed) return "adminBudget";
 }
 
-export async function startVideo(photo: File, plan: VideoPlan, signal: AbortSignal, proof?: string, anchor?: File) {
+export async function startVideo(photo: File, plan: VideoPlan, signal: AbortSignal, proof?: string, anchor?: File, music?: VideoMusic) {
   const headers = sourceHeaders(plan);
   if (proof) headers.set("x-pawstory-next", proof);
   const form = new FormData();
   form.set("photo", photo);
+  if (music) form.set("music", music);
   if (anchor) form.set("anchor", anchor);
   form.set("id", plan.id);
   form.set("motion", plan.motion);
@@ -67,7 +68,7 @@ export async function startVideo(photo: File, plan: VideoPlan, signal: AbortSign
   }
 }
 
-function wait(ms: number, signal: AbortSignal) {
+export function wait(ms: number, signal: AbortSignal) {
   signal.throwIfAborted();
   return new Promise<void>((resolve, reject) => {
     const timeout = setTimeout(() => {
@@ -80,6 +81,38 @@ function wait(ms: number, signal: AbortSignal) {
     }
     signal.addEventListener("abort", cancel, { once: true });
   });
+}
+
+async function filmResponse(source: MovieSource, signal: AbortSignal, id?: string, scene?: number) {
+  const headers = sourceHeaders(source);
+  if (id) headers.set("x-pawstory-draft", id);
+  if (scene !== undefined) headers.set("x-pawstory-scene", String(scene));
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const response = await fetch("/api/video/film", {
+        headers, cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(65_000)]),
+      });
+      if (response.status === 403) throw new VideoError(source.adminTest ? "adminRequired" : "orderRequired");
+      if (response.status === 404 || response.status === 410) throw new VideoError("expired");
+      if (response.status === 422) throw new VideoError("failed");
+      if (response.ok) return response;
+      throw new Error("retry");
+    } catch (error) {
+      if (signal.aborted || error instanceof VideoError) throw error;
+      if (attempt >= 3) throw new VideoError("interrupted");
+      await wait(2000 * (attempt + 1), signal);
+    }
+  }
+}
+
+export async function filmStatus(source: MovieSource, signal: AbortSignal, id?: string): Promise<FilmStatus> {
+  return (await filmResponse(source, signal, id)).json();
+}
+
+export async function filmClip(source: MovieSource, signal: AbortSignal, id: string, scene: number) {
+  const clip = await (await filmResponse(source, signal, id, scene)).blob();
+  if (await clip.slice(4, 8).text() !== "ftyp") throw new VideoError("failed");
+  return clip;
 }
 
 export async function receiveVideo(ticket: string, signal: AbortSignal, progress: (step: VideoProgress) => void) {

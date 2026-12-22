@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { BlobSource, EncodedPacketSink, Input, MP4 } from "mediabunny";
 import { assembleVideo } from "../lib/client/assemble-video";
-import { sceneCount, videoDurations, videoScores } from "../lib/video";
+import { sceneCount, legacyDurations, videoScores } from "../lib/video";
 
 async function asset(name: string) {
   return new Blob([await readFile("public/" + name)]);
@@ -25,10 +25,10 @@ test("each built-in soundtrack has playable short and full stereo editions", asy
   }
 });
 
-test("every duration exports a seekable MP4 with one continuous stereo score", async () => {
+test("legacy clips still export a seekable MP4 with one continuous stereo score", async () => {
   // Only the offline test substitutes one saved fal render for multiple distinct requests.
   const clip = await asset("video/milo.mp4");
-  for (const duration of videoDurations) {
+  for (const duration of legacyDurations) {
     const count = sceneCount(duration);
     const style = duration === "60" || duration === "180" ? "gentle" : "playful";
     const score = await asset("music/" + style + (count === 1 ? "-short" : "") + ".m4a");
@@ -70,5 +70,6 @@ test("music is optional and partial exports cannot silently omit missing music",
   assert.equal(await movie.computeDuration(), 5);
   movie.dispose();
   await assert.rejects(assembleVideo(6, async () => clip, await asset("music/gentle-short.m4a")), /Incomplete music/);
+  await assert.rejects(assembleVideo(3, async () => clip, null, undefined, 20), /Full HD/);
   await assert.rejects(assembleVideo(0, async () => clip, null), /Invalid scene/);
 });

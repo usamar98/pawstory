@@ -18,7 +18,7 @@ export async function requireVideoOrder(orderId: string | null) {
 }
 
 // Use the existing service-only fulfillment ledger, independent of optional
-// analytics consent. No image, prompt, provider URL or customer data is stored.
+// analytics consent. New films use index zero for the entire order.
 // The unique key survives UTC rollovers. It also serializes competing tabs.
 const key = (orderId: string, index: number) => `video_scene:${orderId}:${index}`;
 // Allow a lost submission to recover once its 30-minute ticket has expired.
@@ -28,7 +28,7 @@ export async function videoStarted(orderId: string) {
   const { data, error } = await db().from("analytics_events").select("event_name,created_at")
     .eq("dedupe_key", key(orderId, 0)).maybeSingle();
   if (error) throw error;
-  return !!data && (data.event_name === "video_delivered" || Date.parse(data.created_at) >= Date.parse(staleBefore()));
+  return !!data && (data.event_name !== "video_pending" || Date.parse(data.created_at) >= Date.parse(staleBefore()));
 }
 
 export async function claimScene(orderId: string, index: number) {

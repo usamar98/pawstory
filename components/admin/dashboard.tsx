@@ -235,7 +235,7 @@ export function AdminControls({ configuration, themes, spend, support, locale }:
 }
 
 function LimitsForm({ configuration, locale }: { configuration: Settings; locale: Locale }) {
-  const { settings, limits, usage, dailyVideos, videoCents } = configuration;
+  const { settings, limits, usage, videoCents } = configuration;
   const t = editorText(locale);
   const usd = new Intl.NumberFormat(languageTags[locale], { style: "currency", currency: "USD" });
   return (
@@ -243,8 +243,8 @@ function LimitsForm({ configuration, locale }: { configuration: Settings; locale
       <h3>{t.budgetTitle} · {t.resetTime}</h3>
       <p className="admin-note">
         {usage ? <>
-          {t.customerScenes} · {usage.customers} / {dailyVideos} · {usd.format(usage.customers * videoCents / 100)}<br />
-          {t.adminScenes} · {usage.admin} · {usd.format(usage.admin * videoCents / 100)}<br />
+          {t.customerScenes} · {usd.format(usage.customers * videoCents / 100)}<br />
+          {t.adminScenes} · {usd.format(usage.admin * videoCents / 100)}<br />
           {t.bookSpend} · {usd.format(usage.books / 100)}<br />
           <strong>{t.availableBudget} · {usd.format(usage.remaining / 100)}</strong>
         </> : t.usageUnavailable}

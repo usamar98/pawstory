@@ -9,6 +9,7 @@ import { checkPixel } from "./check-pixel.mjs";
 import { checkPhotoSelection } from "./check-photo-selection.mjs";
 import { checkPayments } from "./check-payments.mjs";
 import { checkBookDownloads } from "./check-book-downloads.mjs";
+import { hdFixture } from "./hd-fixture.mjs";
 import { checkAdminVideo } from "./check-admin-video.mjs";
 
 const origin = "https://pawstory.test";
@@ -311,8 +312,8 @@ try {
     assert.equal(await prices.locator(".ps-perk-clip").getAttribute("href"), "#video");
     assert.equal(await prices.locator(".ps-plan-video").count(), 0);
     assert.equal(await prices.locator(".ps-included-video").count(), await prices.locator(".ps-plan").count());
-    assert.match(await prices.locator(".ps-plan-basic .ps-included-video").innerText(), /720p[\s\S]*5.*30.*1/);
-    assert.match(await prices.locator(".ps-plan-premium .ps-included-video").innerText(), /720p[\s\S]*5.*30.*1.*2.*3/);
+    assert.match(await prices.locator(".ps-plan-basic .ps-included-video").innerText(), /30.*720p/);
+    assert.match(await prices.locator(".ps-plan-premium .ps-included-video").innerText(), /1.*2.*1080p/);
     assert.equal(await page.locator(`.ps-hero a[href="/${locale}/pet-video-maker"]`).count(), 1);
     assert.equal(await page.locator(".site-header .site-video-cta").innerText(),
       await page.locator(`.ps-hero a[href="/${locale}/pet-video-maker"]`).innerText());
@@ -350,12 +351,11 @@ try {
     await page.locator(".movie-options select").first().waitFor();
     assert.equal(await page.locator(".movie-bundles").count(), 0);
     assert.equal(await page.locator(".movie-entitlement a").getAttribute("href"), `/${locale}/orders/${selectedOrder}`);
-    assert.match(await page.locator("main").innerText(), /720p/);
+    assert.match(await page.locator(".movie-entitlement").innerText(), selectedOrder === basicOrder ? /30.*720p/ : /1.*2.*1080p/);
     assert.equal(await page.locator('input[type="file"][multiple]').count(), 0);
     assert.equal(await page.getByRole("radio").count(), 12);
     assert.equal(await page.getByRole("radio").last().getAttribute("value"), "custom");
-    const lengths = ["5", "10", "15", "20", "25", "30", "60"];
-    if (selectedOrder !== basicOrder) lengths.push("120", "180");
+    const lengths = selectedOrder === basicOrder ? ["30"] : ["60", "120"];
     assert.deepEqual(await page.locator(".movie-options select").last().locator("option").evaluateAll(options => options.map(option => option.value)), lengths);
     assert.deepEqual(await page.locator(".movie-music option").evaluateAll(options => options.map(option => option.value)),
       ["playful", "gentle", "disco", "lofi", "adventure", "lullaby", "silent", "upload"]);
@@ -609,13 +609,14 @@ try {
   await page.getByRole("checkbox", { name: /permission/ }).check();
   await page.route("**/api/video", (route) => route.fulfill({ status: 429, json: { error: "capacity" } }));
   await page.getByRole("button", { name: /Generate AI video/ }).click();
-  await page.getByRole("alert").getByText(/midnight UTC/).waitFor();
+  await page.getByRole("alert").getByText(/00:00 UTC/).waitFor();
   await page.getByRole("button", { name: "Remove photo" }).click();
   assert.equal(await page.getByRole("checkbox", { name: /permission/ }).isChecked(), false);
 
   // Upload and remix locally using a recorded fal clip. The soundtrack never goes into FormData.
   await page.unroute("**/api/video");
-  let customPosts = 0;
+  const hd = await hdFixture(browser);
+  let customId, customPosts = 0;
   const movement = "My dog bows and then reaches with one paw.";
   await page.route("**/api/video", async route => {
     const request = route.request();
@@ -626,13 +627,21 @@ try {
     assert.equal(data.get("motion"), "custom");
     assert.equal(data.get("customMotion"), movement);
     assert.deepEqual([...data.values()].filter(v => v instanceof File).map(f => f.type), ["image/jpeg"]);
-    assert.equal(data.has("music"), false);
-    return route.fulfill({ status: 202, json: { ticket: "custom-ticket" } });
+    assert.equal(data.get("music"), "upload");
+    customId = data.get("id");
+    return route.fulfill({ status: 202, json: { ticket: customId } });
+  });
+  await page.route("**/api/video/film", route => {
+    const headers = route.request().headers();
+    assert.equal(headers["x-pawstory-order"], premiumOrder);
+    assert.equal(headers["x-pawstory-draft"], customId);
+    if (headers["x-pawstory-scene"]) return route.fulfill({ body: hd, contentType: "video/mp4" });
+    return route.fulfill({ json: { id: customId, duration: "60", ready: [0, 1, 2], startedAt: Date.now() } });
   });
   await page.locator('.movie-upload input[type="file"]').setInputFiles(pic);
   await page.getByRole("img", { name: "Starting photo" }).waitFor();
   await page.getByRole("radio", { name: "Custom", exact: true }).check();
-  await page.getByRole("combobox", { name: "Duration" }).selectOption("5");
+  await page.getByRole("combobox", { name: "Duration" }).selectOption("60");
   await page.getByRole("checkbox", { name: /permission/ }).check();
   const submit = page.getByRole("button", { name: /Generate AI video/ });
   assert.equal(await submit.isDisabled(), true);
@@ -660,15 +669,15 @@ try {
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await page.locator(".movie-maker").screenshot({ path: path.join(output, "pawstory-video-custom.png") });
   await submit.click();
-  await checkMovie(await downloadMovie(page), 720, 1280, 5, true);
+  await checkMovie(await downloadMovie(page), 1920, 1080, 60, true);
   await page.reload();
-  await checkMovie(await downloadMovie(page), 720, 1280, 5, true);
+  await checkMovie(await downloadMovie(page), 1920, 1080, 60, true);
   for (const track of ["silent", "adventure"]) {
     await page.getByRole("button", { name: "Change music" }).click();
     await soundtrack.selectOption(track);
     await page.getByRole("button", { name: "Apply music" }).click();
     await page.getByRole("button", { name: "Change music" }).waitFor();
-    await checkMovie(await downloadMovie(page), 720, 1280, 5, track !== "silent");
+    await checkMovie(await downloadMovie(page), 1920, 1080, 60, track !== "silent");
   }
   assert.equal(customPosts, 1);
   await page.evaluate(id => sessionStorage.setItem("pawstory_video_order", id), basicOrder);
@@ -684,10 +693,10 @@ try {
   // Exercise the real component against a recorded clip. No network or paid request.
   let posts = 0;
   let reads = 0;
-  const ticket = "offline-ticket";
   let movieId;
   let scene = 0;
-  let hitLimit = false;
+  const fetched = new Set();
+  let rendered = false;
   await phone.route("**/api/orders/*/video", route => route.fulfill({ json: { tier: "basic", started: posts > 0 } }));
   await phone.route("**/api/video", async (route) => {
     const req = route.request();
@@ -703,21 +712,27 @@ try {
       assert.equal(body.get("duration"), "30");
       movieId ??= body.get("id");
       assert.equal(movieId, body.get("id"));
-      assert.equal(body.get("index"), String(scene));
-      assert.equal(req.headers()["x-pawstory-next"], scene ? "proof-" + scene : undefined);
-      if (scene === 2 && !hitLimit) {
-        hitLimit = true;
-        return route.fulfill({ status: 429, json: { error: "capacity" } });
-      }
-      return route.fulfill({ status: 202, json: { ticket, status: "queued" } });
+      assert.equal(body.get("index"), "0");
+      assert.equal(req.headers()["x-pawstory-next"], undefined);
+      return route.fulfill({ status: 202, json: { ticket: movieId, status: "queued" } });
     }
-    assert.equal(req.headers()["x-pawstory-video"], ticket);
-    if (++reads <= 2) return route.fulfill({ status: 202, json: { status: reads === 1 ? "queued" : "generating" } });
-    scene++;
-    return route.fulfill({
-      body: await readFile(sampleClip), contentType: "video/mp4",
-      headers: scene < 6 ? { "x-pawstory-next": "proof-" + scene } : {},
-    });
+    throw new Error("Unexpected legacy request");
+  });
+  await phone.route("**/api/video/film", async route => {
+    const headers = route.request().headers();
+    assert.equal(headers["x-pawstory-order"], basicOrder);
+    const shot = headers["x-pawstory-scene"];
+    if (shot) {
+      if (scene % 6 === 0) fetched.clear();
+      assert.ok(!fetched.has(shot) && /^[0-5]$/.test(shot));
+      fetched.add(shot);
+      scene++;
+      return route.fulfill({ body: await readFile(sampleClip), contentType: "video/mp4" });
+    }
+    reads++;
+    const ready = rendered ? [0, 1, 2, 3, 4, 5] : [0, 1, 5];
+    return route.fulfill({ json: { id: movieId, duration: "30", motion: "run", music: "gentle", ratio: "9:16",
+      startedAt: Date.now() - 40000, ready } });
   });
   await phone.goto(`${origin}/en/pet-video-maker#order=${basicOrder}`);
   const picker = phone.locator('input[type="file"]');
@@ -727,7 +742,7 @@ try {
   await phone.getByRole("img", { name: "Starting photo" }).waitFor();
   await phone.getByRole("radio", { name: "Playful run" }).check();
   await phone.getByRole("combobox", { name: "Video format" }).selectOption("9:16");
-  await phone.getByRole("combobox", { name: "Duration" }).selectOption("30");
+  assert.equal(await phone.getByRole("combobox", { name: "Duration" }).inputValue(), "30");
   await phone.getByRole("combobox", { name: "Background music" }).selectOption("gentle");
   await phone.getByRole("button", { name: "Listen" }).click();
   await phone.waitForFunction(() => document.querySelector(".movie-music audio")?.currentTime > .1);
@@ -739,37 +754,34 @@ try {
   await checkFit(phone);
   await phone.locator(".movie-maker").screenshot({ path: path.join(output, "pawstory-video-mobile.png") });
   await createVideo.click();
-  await phone.getByText("Your video is in line").waitFor();
   await phone.getByText("AI is animating your pet").waitFor();
-  await phone.reload();
-  const resume = phone.getByRole("button", { name: "Resume video" });
-  await resume.waitFor();
+  await phone.getByText(/Time left/).waitFor();
+  await phone.getByRole("button", { name: "Continue in background" }).click();
+  await phone.getByRole("button", { name: "Resume video" }).waitFor();
   assert.equal(posts, 1);
-  assert.equal(reads, 3);
-  await resume.click();
-  await phone.getByRole("alert").getByText(/midnight UTC/).waitFor();
   assert.equal(scene, 2);
   await phone.getByRole("button", { name: /View completed scenes/ }).click();
   await checkMovie(await downloadMovie(phone), 720, 1280, 10, true);
+  rendered = true;
   await phone.reload();
-  await resume.waitFor();
-  assert.equal(posts, 3);
-  await resume.click();
   await phone.getByText("Your video is ready").waitFor();
   await phone.waitForFunction(() => document.querySelector(".movie-screen")?.videoWidth === 720);
   await checkFit(phone);
   await phone.locator(".movie-maker").screenshot({ path: path.join(output, "pawstory-video-result.png") });
   await checkMovie(await downloadMovie(phone), 720, 1280, 30, true);
   assert.equal(scene, 6);
-  assert.equal(posts, 7);
-  assert.equal(reads, 8);
+  assert.equal(posts, 1);
+  assert.ok(reads >= 2);
   phone.once("dialog", dialog => dialog.accept());
   await phone.getByRole("button", { name: "Delete saved video" }).click();
   await phone.getByText(/saved scenes were deleted/).waitFor();
+  const readsBeforeRestore = reads;
   await phone.reload();
-  await phone.getByText(/order’s video has already been started/).waitFor();
+  await phone.getByText("Your video is ready").waitFor();
+  assert.equal(scene, 12);
+  assert.equal(posts, 1);
   assert.equal(await phone.locator('input[type="file"]').count(), 0);
-  assert.equal(reads, 8);
+  assert.equal(reads - readsBeforeRestore, 1);
   assert.deepEqual(browserErrors, []);
   console.log("Passed offline storefront, books, locales, SEO, wizard, admin, checkout, AI video submission, resume, playback and download.");
 } finally {

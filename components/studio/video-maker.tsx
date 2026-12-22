@@ -13,7 +13,7 @@ import { runMovie, type MovieStage } from "@/lib/client/run-movie";
 import type { VideoDraft } from "@/lib/client/video-draft";
 import type { EditorText } from "@/lib/marketing/video-editor";
 import {
-  includedDurations, motionLimit, motionText, sceneCount, sceneSeconds, videoMotions, videoRatios,
+  availableRatios, filmSpec, includedDurations, motionLimit, motionText, sceneCount, videoMotions,
   type MovieSource, type VideoDuration, type VideoMotion, type VideoRatio,
 } from "@/lib/video";
 
@@ -36,7 +36,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
   const [photo, setPhoto] = useState<Photo>();
   const [motion, setMotion] = useState<VideoMotion>("tilt");
   const [ratio, setRatio] = useState<VideoRatio>("auto");
-  const [duration, setDuration] = useState<VideoDuration>(adminTest ? "5" : "30");
+  const [duration, setDuration] = useState<VideoDuration>(includedDurations(tier)[0]);
   const [customMotion, setCustomMotion] = useState("");
   const [sound, setSound] = useState<Soundtrack>({ music: "playful" });
   const [editing, setEditing] = useState(false);
@@ -54,12 +54,26 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
   const pause = useRef(false);
   const locked = restoring || used || !!stage || !!result || !!draft || problem === "busy";
   const done = draft?.plan.index ?? 0;
-  const total = sceneCount(draft?.plan.duration ?? duration);
+  const spec = draft && !draft.batch ? { count: sceneCount(draft.plan.duration), seconds: 5, resolution: "720p" }
+    : filmSpec(draft?.plan.duration ?? duration);
+  const total = spec.count;
+  const displayDuration = draft?.plan.duration ?? duration;
+  const lengthLabel = displayDuration === "30" || displayDuration === "60" || displayDuration === "120"
+    ? t[displayDuration] : displayDuration + " s";
+  const rendered = Math.max(done, draft?.rendered ?? 0);
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    if (!stage || !draft?.startedAt) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [stage, draft?.startedAt]);
+  const elapsed = draft?.startedAt && now > draft.startedAt ? (now - draft.startedAt) / 1000 : 0;
+  const estimate = rendered && rendered < total && elapsed ? Math.ceil(elapsed / rendered * (total - rendered)) : 0;
   const partial = done < total;
   const generating = stage === "preparing" ? undefined : stage;
   const { blocked, panel } = useVideoCapacity({
     locale, text: t, ...(adminTest === undefined ? { orderId } : { adminTest }),
-    active: !generating && !restoring && !editing && partial && !draft?.ticket && (!used || !!draft),
+    active: !generating && !restoring && !editing && partial && !draft?.batch && !draft?.ticket && (!used || !!draft),
     draft: draft?.plan.id, needed: total - done,
   });
 
@@ -118,13 +132,13 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
 
   useEffect(() => {
     let mounted = true;
-    queueMicrotask(() => { if (mounted) void run({ kind: "restore" }); });
+    queueMicrotask(() => { if (mounted) void run({ kind: "restore", started }); });
     return () => {
       mounted = false;
       task.current?.abort();
       task.current = null;
     };
-  }, [run]);
+  }, [run, started]);
 
   function clearPhoto() {
     setPhoto(undefined);
@@ -140,7 +154,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
     task.current = controller;
     setStage("preparing");
     try {
-      const file = await compressPhoto(inputs[0]);
+      const file = await compressPhoto(inputs[0], tier !== "basic");
       if (!controller.signal.aborted) setPhoto({ file, url: URL.createObjectURL(file) });
     } catch {
       if (!controller.signal.aborted) setProblem("badPhoto");
@@ -178,7 +192,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
         <h2 className="ps-display">{partial ? t.partial : t.ready}</h2>
         <p>{t.save}</p>
         <a className="site-button" ref={download} href={result} download={`${brandName}.mp4`}>
-          <Download size={18} aria-hidden="true" />{t.download} · {done * sceneSeconds} s · MP4
+          <Download size={18} aria-hidden="true" />{t.download} · {done * spec.seconds} s · MP4
         </a>
         {draft && (editing ? <fieldset className="movie-remix" disabled={!!stage}>
           <legend>{t.changeMusic}</legend>
@@ -242,12 +256,12 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
           <div className="movie-options">
             <label className="movie-format">{t.format}
               <select value={ratio} onChange={(event) => setRatio(event.target.value as VideoRatio)}>
-                {videoRatios.map((format) => <option key={format} value={format}>{t[format]}{format !== "auto" && " · " + format}</option>)}
+                {availableRatios(tier).map((format) => <option key={format} value={format}>{t[format]}{format !== "auto" && " · " + format}</option>)}
               </select>
             </label>
             <label className="movie-format">{t.duration}
-              <select value={duration} onChange={(event) => setDuration(event.target.value as VideoDuration)}>
-                {includedDurations(tier).map((length) => <option key={length} value={length}>{t[length]}</option>)}
+              <select disabled={tier === "basic"} value={duration} onChange={(event) => setDuration(event.target.value as VideoDuration)}>
+                {includedDurations(tier).map((length) => <option key={length} value={length}>{t[length]} · {spec.resolution}</option>)}
               </select>
             </label>
           </div>
@@ -264,19 +278,20 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
           <div role="status">
             {generating && <LoaderCircle size={30} aria-hidden="true" />}
             <strong>{generating ? t[generating] : partial ? t.paused : t.ready}</strong>
-            <progress value={done} max={total} aria-label={t.scenes} />
-            <span>{done} / {total} {t.scenes} · {t[draft?.plan.duration ?? duration]}</span>
+            <progress value={rendered} max={total} aria-label={t.scenes} />
+            <span>{rendered} / {total} {t.scenes} · {lengthLabel} · {spec.resolution}</span>
+            {!!estimate && generating && <small>{t.eta} ≈ {Math.floor(estimate / 60)}:{String(estimate % 60).padStart(2, "0")}</small>}
             <p>{generating ? t.wait : t.saved}</p>
           </div>
-          {generating ? stage !== "mixing" && total > 1 && done + 1 < total && <button className="movie-link" type="button" disabled={pausing}
+          {generating ? stage !== "mixing" && !!draft && total > 1 && done + 1 < total && <button className="movie-link" type="button" disabled={pausing}
             onClick={() => { pause.current = true; setPausing(true); }}>{pausing ? t.pausing : t.pause}</button> : <>
             {resume}
             {draft && partial && done > 0 && <button className="movie-link" type="button"
-              onClick={() => void run({ kind: "partial", id: draft.plan.id })}>{t.partial} · {done * sceneSeconds} s</button>}
+              onClick={() => void run({ kind: "partial", id: draft.plan.id })}>{t.partial} · {done * spec.seconds} s</button>}
             {reset}
           </>}
         </div> : <button className="site-button movie-submit" type="submit" disabled={locked || !photo || !permission || !ready || !!blocked}>
-          <Film size={18} aria-hidden="true" />{t.create} · 720p
+          <Film size={18} aria-hidden="true" />{t.create} · {spec.resolution}
         </button>}
         <p className="movie-private"><LockKeyhole size={15} aria-hidden="true" />{adminTest ? t.adminPrivacy : t.privacy}</p>
       </>}

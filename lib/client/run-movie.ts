@@ -1,6 +1,6 @@
-import { needsAnchor, sceneCount, videoScores, type MovieSource, type VideoMusic, type VideoPlan } from "../video";
+import { type FilmStatus, filmSpec, needsAnchor, sceneCount, videoScores, type MovieSource, type VideoMusic, type VideoPlan } from "../video";
 import { prepareMusic, type CustomTrack } from "./custom-music";
-import { receiveVideo, startVideo, VideoError, type VideoProgress } from "./pet-video";
+import { filmClip, filmStatus, wait, receiveVideo, startVideo, VideoError, type VideoProgress } from "./pet-video";
 import { sceneFrame } from "./scene-frame";
 import { discardDraft, draftKey, loadDraft, readMusic, readScene, saveDraft, withDraftLock, type VideoDraft } from "./video-draft";
 
@@ -9,7 +9,7 @@ type MusicChoice = { music: VideoMusic; upload?: CustomTrack };
 type MovieAction =
   | ({ kind: "new"; plan: Omit<VideoPlan, keyof MovieSource>; photo: File } & MusicChoice)
   | ({ kind: "remix"; id: string } & MusicChoice)
-  | { kind: "restore" }
+  | { kind: "restore"; started?: boolean }
   | { kind: "resume" | "partial" | "discard"; id: string };
 type Controls = {
   source: MovieSource;
@@ -41,16 +41,49 @@ async function exportMovie(draft: VideoDraft, { progress, signal }: Controls, pr
       music = prepared ?? await readMusic(key);
     } else if (draft.music !== "silent") {
       if (!videoScores.some(key => key === draft.music)) throw new VideoError("exportFailed");
-      const url = "/music/" + draft.music + (count === 1 ? "-short" : "") + ".m4a";
+      const url = "/music/" + draft.music + (count === 1 && !draft.batch ? "-short" : "") + ".m4a";
       const response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]) });
       if (!response.ok) throw new Error("Music unavailable");
       music = await response.blob();
     }
-    return await assembleVideo(count, index => readScene(key, index), music, signal);
+    return await assembleVideo(count, index => readScene(key, index), music, signal, draft.batch ? filmSpec(draft.plan.duration).seconds : 5);
   } catch (error) {
     if (error instanceof VideoError) throw error;
     throw new VideoError("exportFailed");
   }
+}
+
+async function finishFilm(initial: VideoDraft, controls: Controls, recovered?: FilmStatus) {
+  const { progress, update, source, signal } = controls;
+  let draft = initial;
+  const { count } = filmSpec(draft.plan.duration);
+  const id = draft.plan.id;
+  while (draft.plan.index < count) {
+    signal.throwIfAborted();
+    if (controls.paused()) return;
+    progress(draft.rendered ? "generating" : "queued");
+    const state = recovered ?? await filmStatus(source, signal, id);
+    recovered = undefined;
+    if (state.id !== id || state.duration !== draft.plan.duration) throw new VideoError("expired");
+    draft = { ...draft, rendered: state.ready.length, startedAt: state.startedAt };
+    update(draft);
+    // Only commit a contiguous prefix. A partial download, refresh or a
+    // provider finishing out of order cannot scramble the final timeline.
+    while (state.ready.includes(draft.plan.index) && !controls.paused()) {
+      progress("receiving");
+      const index = draft.plan.index;
+      const indices = state.ready.includes(index + 1) ? [index, index + 1] : [index];
+      const pair = await Promise.all(indices.map(i => filmClip(source, signal, id, i)));
+      for (const clip of pair) {
+        signal.throwIfAborted();
+        draft = { ...draft, updated: Date.now(), plan: { ...draft.plan, index: draft.plan.index + 1 } };
+        await saveDraft(draft, clip);
+        update(draft);
+      }
+    }
+    if (draft.plan.index < count && !controls.paused()) await wait(3500, signal);
+  }
+  return exportMovie(draft, controls);
 }
 
 export function runMovie(action: MovieAction, controls: Controls) {
@@ -59,18 +92,39 @@ export function runMovie(action: MovieAction, controls: Controls) {
     const { update, signal, progress } = controls;
     let draft = await loadDraft(key);
     if (draft && draftKey(draft.plan) !== key) throw new VideoError("storage");
+    let recovered: FilmStatus | undefined;
     let prepared: Blob | undefined;
     signal.throwIfAborted();
     if (action.kind === "new") {
       if (draft) throw new VideoError("busy");
       prepared = await soundtrack(action, action.plan, controls);
-      draft = { plan: { ...action.plan, ...controls.source }, music: action.music, updated: Date.now() };
+      draft = { plan: { ...action.plan, ...controls.source }, music: action.music, updated: Date.now(), batch: true };
+      progress("submitting");
+      // Verify that the browser can save the draft before spending any credits.
+      await saveDraft(draft, undefined, prepared);
+      try {
+        await startVideo(action.photo, draft.plan, signal, undefined, undefined, action.music);
+      } catch (error) {
+        if (error instanceof VideoError && error.reason !== "unconfirmed") await discardDraft(key);
+        else update(draft);
+        throw error;
+      }
+      update(draft);
     } else {
       if (action.kind !== "restore" && draft?.plan.id !== action.id) throw new VideoError("busy");
       if (action.kind === "discard") {
         await discardDraft(key);
         update();
         return;
+      }
+      if (!draft && action.kind === "restore" && action.started && controls.source.orderId) {
+        recovered = await filmStatus(controls.source, signal);
+        const { id, motion, ratio, duration, music, startedAt } = recovered;
+        // An uploaded soundtrack stays in its original browser. On a second
+        // device export silent footage first and allow a local remix.
+        draft = { plan: { ...controls.source, id, motion, ratio, duration, index: 0 },
+          music: music === "upload" ? "silent" : music, updated: Date.now(), batch: true, startedAt };
+        await saveDraft(draft);
       }
       if (!draft) return;
       if (action.kind === "remix") {
@@ -86,6 +140,20 @@ export function runMovie(action: MovieAction, controls: Controls) {
       update(draft);
       if (action.kind === "partial") return exportMovie(draft, controls);
     }
+    if (draft.batch) {
+      try { return await finishFilm(draft, controls, recovered); }
+      catch (error) {
+        if (error instanceof VideoError && ["expired", "failed"].includes(error.reason) && !draft.plan.index) {
+          const current = await loadDraft(key);
+          if (!current?.plan.index) {
+            await discardDraft(key);
+            update();
+          }
+        }
+        throw error;
+      }
+    }
+    // Existing signed, sequential drafts from before the plan change.
     const count = sceneCount(draft.plan.duration);
     while (draft.plan.index < count) {
       signal.throwIfAborted();

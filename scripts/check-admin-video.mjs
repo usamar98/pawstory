@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { hdFixture } from "./hd-fixture.mjs";
 import { tsImport } from "tsx/esm/api";
 
 // Use the compiled public page with a private session response. Only a recorded
-// 5-second fixture is used, so this never submits a paid render.
+// Wan clip and locally encoded H.264 fixture are used.
 export async function checkAdminVideo(browser, dispatch, origin) {
   const { locales } = await tsImport("../lib/core.ts", import.meta.url);
   const { editorText } = await tsImport("../lib/marketing/video-editor.ts", import.meta.url);
@@ -18,13 +19,15 @@ export async function checkAdminVideo(browser, dispatch, origin) {
   const tests = [{ tier: "basic", id: "b".repeat(43) }, { tier: "premium", id: "p".repeat(43) }];
   const orderId = crypto.randomUUID();
   let signedIn = true;
-  let balance = 1000, remaining = 36, longScene = 0;
+  const hd = await hdFixture(browser);
+  let balance = 1000, remaining = 6;
+  let active;
   const posts = [], reads = [], ordered = [];
   await page.route("**/api/video/capacity", route => {
     const headers = route.request().headers();
     if (headers["x-pawstory-order"]) return route.fulfill({ json: { remaining: 10, reserved: 0 } });
     assert.ok(signedIn && tests.some(test => test.id === headers["x-pawstory-admin-video"]));
-    return route.fulfill({ json: { remaining, reserved: 0, sceneCents: 10, falCents: balance } });
+    return route.fulfill({ json: { remaining, reserved: 0, sceneCents: headers["x-pawstory-admin-video"] === tests[1].id ? 120 : 10, falCents: balance } });
   });
   await page.route("**/api/admin/video", route => route.fulfill({ json: { tests: signedIn ? tests : [] } }));
   await page.route("**/api/orders/*/video", route => {
@@ -33,22 +36,26 @@ export async function checkAdminVideo(browser, dispatch, origin) {
   });
   await page.route("**/api/video", async route => {
     const request = route.request();
-    if (request.method() === "POST") {
-      posts.push(request);
-      if (request.headers()["x-pawstory-admin-video"] === tests[1].id) {
-        assert.equal(request.headers()["x-pawstory-order"], undefined);
-        assert.equal(request.headers()["x-pawstory-next"], longScene ? "proof-" + longScene : undefined);
-        const data = await new Response(request.postDataBuffer(), { headers: { "content-type": request.headers()["content-type"] } }).formData();
-        assert.equal(data.get("index"), String(longScene));
-        assert.equal(data.get("duration"), "180");
-        assert.equal(data.has("anchor"), longScene % 6 === 5 && longScene < 35);
-        longScene++;
-      }
-      return route.fulfill({ status: 202, json: { ticket: "admin-fixture" } });
-    }
-    reads.push(request.headers()["x-pawstory-video"]);
-    return route.fulfill({ contentType: "video/mp4", body: await readFile("public/video/milo.mp4"),
-      headers: longScene && longScene < 36 ? { "x-pawstory-next": "proof-" + longScene } : {} });
+    assert.equal(request.method(), "POST");
+    posts.push(request);
+    const premium = request.headers()["x-pawstory-admin-video"] === tests[1].id;
+    assert.equal(request.headers()["x-pawstory-order"], undefined);
+    assert.equal(request.headers()["x-pawstory-next"], undefined);
+    const data = await new Response(request.postDataBuffer(), { headers: { "content-type": request.headers()["content-type"] } }).formData();
+    assert.equal(data.get("index"), "0");
+    assert.equal(data.get("duration"), premium ? "120" : "30");
+    assert.equal(data.has("anchor"), false);
+    active = { id: data.get("id"), duration: data.get("duration"), ready: [0, 1, 2, 3, 4, 5], startedAt: Date.now() };
+    return route.fulfill({ status: 202, json: { ticket: active.id } });
+  });
+  await page.route("**/api/video/film", async route => {
+    const headers = route.request().headers();
+    assert.equal(headers["x-pawstory-draft"], active.id);
+    assert.equal(headers["x-pawstory-order"], undefined);
+    const shot = headers["x-pawstory-scene"];
+    if (!shot) return route.fulfill({ json: active });
+    reads.push(Number(shot));
+    return route.fulfill({ contentType: "video/mp4", body: active.duration === "120" ? hd : await readFile("public/video/milo.mp4") });
   });
   page.on("request", request => {
     const url = new URL(request.url());
@@ -74,9 +81,10 @@ export async function checkAdminVideo(browser, dispatch, origin) {
         await page.locator(`.movie-bundles a[href="#admin=${plan.tier}"]`).click();
         await lengths.waitFor();
         assert.equal(page.url(), url + "#admin=" + plan.tier);
-        assert.equal(await lengths.inputValue(), "5");
-        const values = ["5", "10", "15", "20", "25", "30", "60"];
-        if (plan.tier === "premium") values.push("120", "180");
+        const values = plan.tier === "premium" ? ["60", "120"] : ["30"];
+        assert.equal(await lengths.inputValue(), values[0]);
+        assert.match(await page.locator(".movie-submit").innerText(), plan.tier === "premium" ? /1080p/ : /720p/);
+        assert.equal(await page.locator('.movie-options option[value="1:1"]').count(), plan.tier === "basic" ? 1 : 0);
         assert.deepEqual(await lengths.locator("option").evaluateAll(options => options.map(o => o.value)), values);
         assert.equal(await page.getByRole("radio").count(), 12);
         assert.equal(await page.locator(".movie-music option").count(), 8);
@@ -85,25 +93,25 @@ export async function checkAdminVideo(browser, dispatch, origin) {
         await panel.getByText(t.falBalance, { exact: true }).waitFor();
         await panel.getByText(t.remainingScenes).waitFor();
         if (plan.tier === "premium") {
-          await lengths.selectOption("180");
+          await lengths.selectOption("120");
           const refresh = panel.getByRole("button", { name: t.refresh });
-          assert.equal(await panel.locator("b").first().innerText(), "36");
-          assert.match(await panel.innerText(), /3[.,]60/);
+          assert.equal(await panel.locator("b").first().innerText(), "6");
+          assert.match(await panel.innerText(), /7[.,]20/);
           await page.locator('.movie-upload input[type="file"]').setInputFiles(path.resolve("public/art/milo-run.webp"));
           await page.locator(".movie-permission input").check();
           assert.ok(await page.locator(".movie-submit").isEnabled());
-          balance = 359;
+          balance = 719;
           await refresh.click();
           await panel.getByText(t.falCredits).waitFor();
           assert.ok(await page.locator(".movie-submit").isDisabled());
           balance = null;
-          remaining = 35;
+          remaining = 5;
           await refresh.click();
           await panel.getByText(t.unknownBalance).waitFor();
           await panel.getByText(t.adminBudget).waitFor();
           assert.ok(await page.locator(".movie-submit").isDisabled());
           balance = 1000;
-          remaining = 36;
+          remaining = 6;
           await refresh.click();
           await panel.getByText(t.falBalance, { exact: true }).waitFor();
           assert.ok(await page.locator(".movie-submit").isEnabled());
@@ -129,7 +137,7 @@ export async function checkAdminVideo(browser, dispatch, origin) {
     assert.equal(posts.length, 1);
     assert.equal(posts[0].headers()["x-pawstory-admin-video"], tests[0].id);
     assert.equal(posts[0].headers()["x-pawstory-order"], undefined);
-    assert.deepEqual(reads, ["admin-fixture"]);
+    assert.deepEqual(reads, [0, 1, 2, 3, 4, 5]);
     const saving = page.waitForEvent("download");
     await download.click();
     const saved = await saving;
@@ -151,15 +159,17 @@ export async function checkAdminVideo(browser, dispatch, origin) {
     assert.equal(ordered.length, 0);
     assert.equal(await page.evaluate(() => sessionStorage.getItem("pawstory_video_order")), orderId);
     await page.goto(url + "#admin=premium");
-    await lengths.selectOption("180");
+    await lengths.selectOption("120");
     await page.locator('.movie-upload input[type="file"]').setInputFiles(path.resolve("public/art/milo-run.webp"));
     await page.locator(".movie-permission input").check();
     await page.locator(".movie-submit").click();
     await download.waitFor({ timeout: 90_000 });
-    assert.equal(longScene, 36);
-    assert.equal(posts.length, 37);
-    assert.equal(reads.length, 37);
-    await page.waitForFunction(() => Math.abs(document.querySelector(".movie-view video")?.duration - 180) < 0.2);
+    assert.equal(posts.length, 2);
+    assert.equal(reads.length, 12);
+    await page.waitForFunction(() => {
+      const movie = document.querySelector(".movie-view video");
+      return movie?.videoWidth === 1920 && movie.videoHeight === 1080 && Math.abs(movie.duration - 120) < 0.2;
+    });
     const savingLong = page.waitForEvent("download");
     await download.click();
     const longMovie = await savingLong;
@@ -174,10 +184,10 @@ export async function checkAdminVideo(browser, dispatch, origin) {
     await lengths.waitFor();
     await page.getByText(editorText("fr").remainingScenes).waitFor();
     assert.equal(await page.getByText(editorText("fr").falBalance).count(), 0);
-    assert.equal(await lengths.inputValue(), "30");
+    assert.equal(await lengths.inputValue(), "60");
     assert.deepEqual(ordered, [origin + "/api/orders/" + orderId + "/video"]);
     assert.deepEqual(errors, []);
-    console.log("Passed five-language admin budget checks, isolated drafts, 5s and 180s MP4 exports, sign-out and paid access.");
+    console.log("Passed five-language admin budget checks, isolated drafts, 30s and 120s MP4 exports, sign-out and paid access.");
   } finally {
     await context.close();
   }

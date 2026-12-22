@@ -43,7 +43,7 @@ export function previewEnabled() {
     && ["FAL_KEY", "FAL_PREVIEW_MODEL", "OPENAI_API_KEY", "CRON_SECRET"].every((name) => Boolean(setting(name)));
 }
 
-// Wan 2.2 Turbo bills a fixed price per 720p clip. Keep the model, resolution and estimate in sync.
+// Common accounting unit, equal to one legacy Wan shot. HD shots reserve multiple units.
 export const videoCents = 10;
 export const videoDailyKey = "video:daily";
 
@@ -53,8 +53,7 @@ export function videoEnabled() {
 }
 
 export function splitAiBudget(total: number) {
-  // Video and comic admissions use different atomic counters. Give each its own
-  // slice of the same ceiling so concurrent claims cannot spend it twice.
+  // Protect a customer allocation. Paid films can also use the uncommitted AI pool under the spend lock.
   const cap = videoEnabled() ? Math.min(integerSetting("DAILY_VIDEO_CENTS", 100, 0, 100_000), total / 10) : 0;
   const dailyVideos = Math.floor(cap / videoCents);
   return { dailyAi: total - dailyVideos * videoCents, dailyVideos };

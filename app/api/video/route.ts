@@ -3,20 +3,21 @@ import { z } from "zod";
 import { GenerationError } from "@/lib/generation/config";
 import { readVideo, submitVideo } from "@/lib/generation/video";
 import { requireAdminVideo } from "@/lib/server/admin-video";
+import { beginFilm } from "@/lib/server/film";
 import { videoEnabled } from "@/lib/server/config";
 import { claimScene, deliverScene, releaseScene, requireVideoOrder } from "@/lib/server/paid-video";
 import { maxPhotoBytes, normalizePhoto, parseUpload } from "@/lib/server/input";
 import { assertOrigin, errorResponse, ipHash, noStore, rateLimit, RequestError, session } from "@/lib/server/security";
 import { nextScene, verifyContinuation, videoForTicket, videoTicket } from "@/lib/server/video";
 import { movieSource, reserveVideo } from "@/lib/server/video-budget";
-import { includedDurations, motionLimit, motionText, needsAnchor, sceneCount, videoDurations, videoMotions, videoRatios } from "@/lib/video";
+import { availableRatios, includedDurations, legacyDurations, motionLimit, motionText, needsAnchor, sceneCount, videoMusic, videoMotions, videoRatios } from "@/lib/video";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const submission = z.strictObject({
   id: z.uuid().toLowerCase(), permission: z.literal("yes"), photo: z.instanceof(File),
-  anchor: z.instanceof(File).optional(), duration: z.enum(videoDurations).default("5"),
+  anchor: z.instanceof(File).optional(), duration: z.enum(legacyDurations), music: z.enum(videoMusic).default("playful"),
   index: z.string().regex(/^(0|[1-9]\d?)$/).default("0").transform(Number),
   motion: z.enum(videoMotions), ratio: z.enum(videoRatios),
   customMotion: z.string().optional(),
@@ -40,7 +41,10 @@ export async function POST(request: Request) {
       throw new RequestError("invalid", 422);
     }
     const { id, photo, motion, ratio, duration, index, anchor } = input.data;
-    if (!includedDurations(tier).includes(duration)) throw new RequestError("orderRequired", 403);
+    // An existing signed continuation can finish a legacy movie. All starts
+    // must use the current paid plan, even if the browser sends old fields.
+    if (!index && (!includedDurations(tier).some(value => value === duration)
+      || !availableRatios(tier).includes(ratio))) throw new RequestError("orderRequired", 403);
     const customMotion = motionText(input.data.customMotion ?? "");
     if ((input.data.customMotion?.length ?? 0) > motionLimit ||
       form.getAll("customMotion").length !== (motion === "custom" ? 1 : 0) || (motion === "custom" && !customMotion)) {
@@ -52,7 +56,8 @@ export async function POST(request: Request) {
     }
     const owner = (await session(true))!;
     verifyContinuation(owner, plan, continuation);
-    const jpeg = await normalizePhoto(photo);
+    const jpeg = await normalizePhoto(photo, !index && tier !== "basic" ? 1920 : 1200);
+    if (!index) return noStore(await beginFilm(owner, ip, plan, tier, jpeg, input.data.music), 202);
     const end = anchor ? await normalizePhoto(anchor) : undefined;
     // Only a purchase consumes a fulfillment receipt or customer quota.
     const receipt = source.orderId ? await claimScene(source.orderId, index) : undefined;

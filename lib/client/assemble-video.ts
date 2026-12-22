@@ -47,7 +47,7 @@ async function addMusic(source: EncodedAudioPacketSource, music: Blob, seconds: 
 // Keep the original H.264 packets in decode order (including B-frames).
 // fal can return slightly different frame counts and rates for each shot.
 async function addScenes(source: EncodedVideoPacketSource, count: number,
-  read: (index: number) => Promise<Blob>, signal?: AbortSignal) {
+  read: (index: number) => Promise<Blob>, sceneSeconds: number, signal?: AbortSignal) {
   let format: string | undefined;
   for (let index = 0; index < count; index++) {
     signal?.throwIfAborted();
@@ -62,7 +62,10 @@ async function addScenes(source: EncodedVideoPacketSource, count: number,
       format = size;
       const firstTime = await track.getFirstTimestamp();
       const length = await track.computeDuration() - firstTime;
-      if (length < 4 || length > 6) throw new Error("Unexpected scene length");
+      if (sceneSeconds === 20 && Math.min(decoderConfig.codedWidth ?? 0, decoderConfig.codedHeight ?? 0) < 1080) {
+        throw new Error("Expected Full HD video");
+      }
+      if (Math.abs(length - sceneSeconds) > 1) throw new Error("Unexpected scene length");
       const scale = sceneSeconds / length;
       let first = true;
       for await (const packet of new EncodedPacketSink(track).packets()) {
@@ -82,19 +85,19 @@ async function addScenes(source: EncodedVideoPacketSource, count: number,
   source.close();
 }
 
-export async function assembleVideo(count: number, read: (index: number) => Promise<Blob>, music: Blob | null, signal?: AbortSignal) {
-  if (!Number.isInteger(count) || count < 1 || count > 36) throw new Error("Invalid scene count");
+export async function assembleVideo(count: number, read: (index: number) => Promise<Blob>, music: Blob | null, signal?: AbortSignal, seconds: number = sceneSeconds) {
+  if ((seconds !== 5 && seconds !== 20) || (seconds === 20 && count > 6) || !Number.isInteger(count) || count < 1 || count > 36) throw new Error("Invalid scene count");
   const file = movieFile();
   const output = new Output({ target: file.target, format: new Mp4OutputFormat({ fastStart: "reserve" }) });
   const video = new EncodedVideoPacketSource("avc");
   const audio = music && new EncodedAudioPacketSource("aac");
-  output.addVideoTrack(video, { maximumPacketCount: count * 360 });
-  if (audio) output.addAudioTrack(audio, { maximumPacketCount: count * 250 });
+  output.addVideoTrack(video, { maximumPacketCount: count * seconds * 72 });
+  if (audio) output.addAudioTrack(audio, { maximumPacketCount: count * seconds * 50 });
   await output.start();
   try {
     await Promise.all([
-      addScenes(video, count, read, signal),
-      audio && addMusic(audio, music, count * sceneSeconds, signal),
+      addScenes(video, count, read, seconds, signal),
+      audio && addMusic(audio, music, count * seconds, signal),
     ]);
     await output.finalize();
     return file.result();

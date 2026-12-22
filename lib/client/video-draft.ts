@@ -7,6 +7,9 @@ export type VideoDraft = {
   plan: VideoPlan & MovieSource;
   music: VideoMusic;
   updated: number;
+  batch?: boolean;
+  rendered?: number;
+  startedAt?: number;
   next?: string;
   ticket?: string;
 };

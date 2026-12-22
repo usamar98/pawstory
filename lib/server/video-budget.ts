@@ -1,7 +1,7 @@
 import "server-only";
 import type { Tier } from "@/lib/core";
-import { sceneCount, type MovieSource, type VideoCapacity, type VideoPlan } from "@/lib/video";
-import { adminVideoPrefix, budgetSnapshot, utcDay, windowHits, withSpendLock } from "./ai-budget";
+import { filmSpec, includedDurations, sceneCount, type MovieSource, type VideoCapacity, type VideoPlan } from "@/lib/video";
+import { adminVideoPrefix, budgetSnapshot, paidVideoPrefix, utcDay, windowHits, withSpendLock } from "./ai-budget";
 import { integerSetting, oneDay, videoCents, videoDailyKey } from "./config";
 import { db, runtimeSettings } from "./db";
 import { checkFalCredits, falBalanceCents } from "./fal-balance";
@@ -49,6 +49,8 @@ export async function videoCapacity(owner: string | undefined, ip: string, sourc
   const limits = await runtimeSettings();
   const day = utcDay();
   if (limits.paused) return { remaining: 0, reserved: 0, blocked: "paused" };
+  const cents = draft ? videoCents : filmSpec(includedDurations(tier)[0]).cents;
+  const units = cents / videoCents;
   if (source.adminTest) {
     if (limits.disabledTiers.includes(tier)) return { remaining: 0, reserved: 0, blocked: "planDisabled" };
     const [remaining, reserved, falCents] = await Promise.all([
@@ -56,9 +58,47 @@ export async function videoCapacity(owner: string | undefined, ip: string, sourc
       owner && draft ? windowHits(filmKey(owner, source.adminTest, draft), day) : 0,
       falBalanceCents(),
     ]);
-    return { remaining, reserved, sceneCents: videoCents, falCents };
+    return { remaining: Math.floor(remaining / units), reserved: Math.floor(reserved / units), sceneCents: cents, falCents };
   }
-  return customerCapacity(owner, ip, limits, !!draft, day);
+  const quota = await customerCapacity(owner, ip, limits, !!draft, day);
+  if (draft || quota.blocked) return quota;
+  return { ...quota, remaining: Math.floor(await paidFilmUnits(limits, day) / units) };
+}
+
+// Counters are 10-cent units so the old five-second reservations, books and
+// both models share the same hard daily ceiling. A zero allocation pauses customer renders.
+async function paidFilmUnits(limits: Limits, day: string) {
+  if (!limits.dailyVideos) return 0;
+  const { books, admin, customers } = await budgetSnapshot(limits, day);
+  // Subtract usage before clamping. A mid-day cap reduction may have
+  // already consumed some or all of the protected customer allocation.
+  return Math.max(0, Math.floor((limits.dailyAi - books) / videoCents) + limits.dailyVideos - admin - customers);
+}
+
+export async function reserveFilm(owner: string, ip: string, plan: VideoPlan, tier: Tier) {
+  const limits = await runtimeSettings();
+  if (limits.paused) throw new RequestError("paused", 503);
+  const { count, cents } = filmSpec(plan.duration);
+  const needed = count * cents / videoCents;
+  const day = utcDay();
+  const admin = plan.adminTest;
+  if (admin && limits.disabledTiers.includes(tier)) throw new RequestError("planDisabled", 503);
+  if (admin) await checkFalCredits(needed * videoCents);
+  const key = admin ? filmKey(owner, admin, plan.id)
+    : paidVideoPrefix + keyedHash("paid-film", JSON.stringify([plan.orderId, plan.id]));
+  await withSpendLock(async () => {
+    const free = admin ? await availableScenes(limits, day) : await paidFilmUnits(limits, day);
+    if (free < needed) throw new RequestError(admin ? "adminBudget" : "capacity", 429);
+    if (!admin) {
+      for (const w of customerWindows(owner, ip, limits)) await rateLimit(w.key, w.max, oneDay, w.error);
+    }
+    if (day !== utcDay()) throw new RequestError("budgetBusy", 503);
+    const { error } = await db().from("rate_limit_windows").insert({
+      rate_key: key, window_seconds: oneDay, window_started_at: day + "T00:00:00Z", hits: needed,
+    });
+    if (error?.code === "23505") throw new RequestError("sceneReplay", 429);
+    if (error) throw error;
+  });
 }
 
 // A verified test uses the shared AI budget outside the customer video slice.
@@ -110,5 +150,8 @@ export async function reserveVideo(owner: string, ip: string, plan: VideoPlan, t
   if (!plan.index) {
     for (const w of customerWindows(owner, ip, limits)) await rateLimit(w.key, w.max, oneDay, w.error);
   }
-  await rateLimit(videoDailyKey, limits.dailyVideos, oneDay, "capacity");
+  await withSpendLock(async () => {
+    if (!await paidFilmUnits(limits, utcDay())) throw new RequestError("capacity", 429);
+    await rateLimit(videoDailyKey, limits.dailyVideos, oneDay, "capacity");
+  });
 }

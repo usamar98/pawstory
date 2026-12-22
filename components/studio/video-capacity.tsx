@@ -27,7 +27,8 @@ export function useVideoCapacity({ locale, text: t, orderId, adminTest, draft, a
 
   if (!active || snapshot?.draft !== draft || !snapshot) return {};
   const { value } = snapshot;
-  const blocked = snapshot.error ?? (value && capacityProblem(value, needed));
+  // Previously signed customer drafts still reserve one scene per step.
+  const blocked = snapshot.error ?? (value && capacityProblem(value, draft && !adminTest ? 1 : needed));
   const usd = new Intl.NumberFormat(languageTags[locale], { style: "currency", currency: "USD" });
   const reserved = Math.min(needed, value?.reserved ?? 0);
   const panel = <div className="movie-capacity" aria-live="polite">

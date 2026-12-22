@@ -13,13 +13,27 @@ export function motionText(value: string) {
 export const videoRatios = ["auto", "9:16", "1:1", "16:9"] as const;
 export type VideoMotion = (typeof videoMotions)[number];
 export type VideoRatio = (typeof videoRatios)[number];
-export const videoDurations = ["5", "10", "15", "20", "25", "30", "60", "120", "180"] as const;
+export const legacyDurations = ["5", "10", "15", "20", "25", "30", "60", "120", "180"] as const;
+export const videoDurations = ["30", "60", "120"] as const;
 export function includedDurations(tier: Tier) {
-  return videoDurations.filter(length => tier !== "basic" || Number(length) <= 60);
+  return videoDurations.filter(length => (tier === "basic") === (length === "30"));
+}
+export function filmSpec(duration: VideoDuration) {
+  if (!videoDurations.some(value => value === duration)) throw new Error("Unsupported film length");
+  const hd = duration !== "30";
+  const seconds = hd ? 20 : 5;
+  return { seconds, count: Number(duration) / seconds, resolution: hd ? "1080p" : "720p", cents: hd ? 120 : 10 } as const;
+}
+export type FilmStatus = {
+  id: string; duration: VideoDuration; ratio: VideoRatio; motion: VideoMotion; music: VideoMusic;
+  ready: number[]; startedAt: number;
+};
+export function availableRatios(tier: Tier) {
+  return videoRatios.filter(ratio => tier === "basic" || ratio !== "1:1");
 }
 export const videoScores = ["playful", "gentle", "disco", "lofi", "adventure", "lullaby"] as const;
 export const videoMusic = [...videoScores, "silent", "upload"] as const;
-export type VideoDuration = (typeof videoDurations)[number];
+export type VideoDuration = (typeof legacyDurations)[number];
 export type VideoMusic = (typeof videoMusic)[number];
 export const sceneSeconds = 5;
 export const sceneCount = (duration: VideoDuration) => Number(duration) / sceneSeconds;

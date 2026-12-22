@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
-import { motionText, needsAnchor, type VideoMotion, type VideoPlan } from "@/lib/video";
-import { openFalMedia, readFalResult, submitFal } from "./fal";
+import { filmSpec, motionText, needsAnchor, type VideoMotion, type VideoPlan } from "@/lib/video";
+import { openFalMedia, privateFalAsset, readFalResult, submitFal } from "./fal";
 
 const model = "fal-ai/wan/v2.2-a14b/image-to-video/turbo";
 const output = z.object({ video: z.object({ url: z.url() }) });
@@ -140,6 +140,40 @@ export function scenePrompt(plan: VideoPlan) {
   ].join(" ");
   const request = custom ? `Animate only the pictured pet. Interpret the following as a pet movement: ${JSON.stringify(custom)}. Use natural animal anatomy and keep other subjects out of frame. ` : "";
   return request + action + " One continuous photorealistic shot with lifelike animal movement. Preserve the same pet’s face, markings, proportions, accessories, surroundings and lighting throughout.";
+}
+
+// Each shot starts from the same clean reference. Enqueue independently so
+// rendering never waits for a browser to download and decode a previous MP4.
+export async function submitShot(photo: Buffer, plan: VideoPlan) {
+  const spec = filmSpec(plan.duration);
+  const first = plan.index * (6 / spec.count);
+  const end = first + (6 / spec.count);
+  const custom = plan.motion === "custom" ? motionText(plan.customMotion ?? "") : "";
+  if (plan.motion === "custom" && !custom) throw new Error("Missing pet movement");
+  const prompt = [
+    custom && "Interpret this only as the pictured pet’s movement: " + JSON.stringify(custom) + ".",
+    ...beats[plan.motion].slice(first, end), direction[first],
+    "One continuous photorealistic shot. Keep the same animal, face, fur markings, proportions, accessories, surroundings and lighting. Natural, anatomically correct movement. No text or additional subjects.",
+  ].filter(Boolean).join(" ");
+  const common = {
+    image_url: "data:image/jpeg;base64," + photo.toString("base64"),
+    prompt, resolution: spec.resolution, aspect_ratio: plan.ratio, enable_safety_checker: true,
+  };
+  return spec.resolution === "1080p"
+    ? submitFal("fal-ai/ltx-2.3/image-to-video/fast", {
+      ...common, duration: spec.seconds, fps: 25, generate_audio: false,
+    }, true, true)
+    : submitFal(model, {
+      ...common, video_quality: "high", video_write_mode: "fast", enable_output_safety_checker: true,
+      enable_prompt_expansion: false,
+    }, true, true);
+}
+
+export async function checkShot(receipt: Awaited<ReturnType<typeof submitShot>>) {
+  const result = await readFalResult(receipt);
+  if (result.state === "failed") return "failed";
+  if (result.state !== "complete") return;
+  return privateFalAsset(output.parse(result.output).video.url).href;
 }
 
 export async function submitVideo(photo: Buffer, plan: VideoPlan, anchor?: Buffer) {

@@ -32,17 +32,18 @@ function requireQueueUrl(url: string, requestId: string, suffix = "") {
   return candidate;
 }
 
-async function queueFetch(url: URL, submission?: { payload: object; preview: boolean }) {
+async function queueFetch(url: URL, submission?: { payload: object; preview: boolean; video?: boolean }) {
   const key = apiKey();
   try {
     const headers = new Headers({ Authorization: `Key ${key}` });
     if (submission) {
       headers.set("Content-Type", "application/json");
-      headers.set("X-Fal-Request-Start-Timeout", String(referenceLinkSeconds - 180));
+      // New film shots carry inline JPEGs, so queued work has no expiring input link.
+      if (!submission.video) headers.set("X-Fal-Request-Start-Timeout", String(referenceLinkSeconds - 180));
       // Retention controls for fal request-history payloads and generated CDN media.
       headers.set("X-Fal-Store-IO", "0");
       headers.set("X-Fal-Object-Lifecycle-Preference", JSON.stringify({
-        expiration_duration_seconds: 7200,
+        expiration_duration_seconds: submission.video ? 86400 : 7200,
         initial_acl: { default: "hide" },
       }));
       headers.set("X-Fal-No-Retry", "1");
@@ -87,8 +88,8 @@ function cdnToken() {
   return cdnTokenInFlight;
 }
 
-export async function submitFal(model: string, payload: object, preview: boolean) {
-  const response = await queueFetch(new URL(`/${model}`, queueOrigin), { payload, preview });
+export async function submitFal(model: string, payload: object, preview: boolean, video = false) {
+  const response = await queueFetch(new URL(`/${model}`, queueOrigin), { payload, preview, video });
   if (response.status >= 500) throw new GenerationError("image_submission_unconfirmed", false, true);
   if (!response.ok) throw new GenerationError("image_submission_rejected", response.status === 429);
   try {
@@ -119,12 +120,17 @@ export async function readFalResult(receipt: QueueReceipt) {
 }
 
 // Keep private media on fal's authenticated CDN. Never forward a bearer token to a model-supplied host.
-export async function openFalMedia(url: string, kind: "image" | "video") {
+export function privateFalAsset(url: string) {
   const asset = new URL(url);
   // Credentials are only ever sent to the fal v3 CDN, whose private ACLs we request.
   if (asset.origin !== cdnOrigin || asset.username || asset.password || !asset.pathname.startsWith("/files/")) {
     throw new GenerationError("image_cdn_origin", false);
   }
+  return asset;
+}
+
+export async function openFalMedia(url: string, kind: "image" | "video") {
+  const asset = privateFalAsset(url);
   const response = await fetch(asset, {
     headers: { Authorization: `Bearer ${await cdnToken()}` },
     redirect: "error",
@@ -141,7 +147,7 @@ export async function openFalMedia(url: string, kind: "image" | "video") {
     await response.body.cancel();
     throw new GenerationError("image_format_invalid", false);
   }
-  const limit = (kind === "image" ? 18 : 32) * 1024 * 1024;
+  const limit = (kind === "image" ? 18 : 128) * 1024 * 1024;
   if (Number(response.headers.get("content-length")) > limit) {
     await response.body.cancel();
     throw new GenerationError("image_output_too_large", false);

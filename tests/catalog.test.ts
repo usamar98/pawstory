@@ -57,7 +57,8 @@ test("all locales describe the AI clip and label every supported movement and sh
     const text = editorText(locale);
     for (const option of [...videoMotions, ...videoMusic, ...videoRatios]) assert.ok(text[option].trim());
     assert.match(text.permission, /fal/);
-    assert.match(videoCopy[locale].description, /720p/);
+    assert.match(videoCopy[locale].description, /30.*720p.*1.*2.*1080p/);
+    assert.ok(videoCopy[locale].answers.some(([, body]) => body.includes("LTX-2.3 Fast")));
     assert.equal(videoMotions.at(-1), "custom");
     assert.equal(videoMusic.at(-1), "upload");
     assert.ok(text.motionExample.length <= 180 && text.motionTip.includes("fal"));

@@ -31,7 +31,7 @@ function measure(canvas: HTMLCanvasElement): PhotoQuality {
   return analyzePhoto(context.getImageData(0, 0, sampleSize, sampleSize).data, canvas.width, canvas.height);
 }
 
-async function preparePhoto<T>(file: File, limit: number, inspect: (canvas: HTMLCanvasElement) => T) {
+async function preparePhoto<T>(file: File, limit: number, inspect: (canvas: HTMLCanvasElement) => T, edge = 1440) {
   if (file.size > 25_000_000) throw new Error("photoLarge");
   const heic = /^image\/hei[cf]$/i.test(file.type) || /\.hei[cf]$/i.test(file.name);
   if (!heic && !photoTypes.includes(file.type)) throw new Error("photoInvalid");
@@ -52,7 +52,7 @@ async function preparePhoto<T>(file: File, limit: number, inspect: (canvas: HTML
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(source.image, 0, 0, canvas.width, canvas.height);
     }
-    draw(1440, context);
+    draw(edge, context);
     const quality = inspect(canvas);
     const encode = (quality: number) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
     let blob = await encode(.86);
@@ -73,6 +73,6 @@ export function prepareComicPhoto(file: File) {
   return preparePhoto(file, comicJpegBytes, measure);
 }
 
-export async function compressPhoto(file: File) {
-  return (await preparePhoto(file, 1_150_000, () => undefined)).file;
+export async function compressPhoto(file: File, hd = false) {
+  return (await preparePhoto(file, 1_150_000, () => undefined, hd ? 1920 : 1440)).file;
 }

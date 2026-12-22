@@ -37,6 +37,7 @@ export async function withSpendLock<T>(work: () => Promise<T>): Promise<T> {
   throw new RequestError("budgetBusy", 503);
 }
 
+export const paidVideoPrefix = "video:paid-film:";
 export const adminVideoPrefix = "video:admin-film:";
 export async function windowHits(key: string, day: string) {
   const { data, error } = await db().from("rate_limit_windows").select("hits")
@@ -47,12 +48,12 @@ export async function windowHits(key: string, day: string) {
 
 // Page through reservations, including on high volume days. Counting only
 // the first PostgREST result page would overstate available credit.
-async function sumReservations(day: string, admin: boolean) {
+async function sumReservations(day: string, prefix?: string) {
   let total = 0;
   for (let offset = 0; ; offset += 500) {
-    const { data, error } = admin
+    const { data, error } = prefix
       ? await db().from("rate_limit_windows").select("hits").eq("window_seconds", oneDay)
-        .eq("window_started_at", day + "T00:00:00Z").like("rate_key", adminVideoPrefix + "%")
+        .eq("window_started_at", day + "T00:00:00Z").like("rate_key", prefix + "%")
         .order("rate_key").range(offset, offset + 499)
       : await db().from("ai_spend_reservations").select("reserved_cents").eq("usage_date", day)
         .order("job_id").range(offset, offset + 499);
@@ -62,13 +63,16 @@ async function sumReservations(day: string, admin: boolean) {
   }
 }
 
-export const reservedAdminScenes = (day: string) => sumReservations(day, true);
-export const reservedBookCents = (day: string) => sumReservations(day, false);
+export const reservedAdminScenes = (day: string) => sumReservations(day, adminVideoPrefix);
+export const reservedBookCents = (day: string) => sumReservations(day);
 
 // The customer video allocation was already subtracted in splitAiBudget.
 // Protect money already spent if the owner lowers a cap during the day.
 export async function budgetUsage(limits: { dailyAi: number; dailyVideos: number }, day: string) {
-  const [admin, customers] = await Promise.all([reservedAdminScenes(day), windowHits(videoDailyKey, day)]);
+  const [admin, films, legacy] = await Promise.all([
+    reservedAdminScenes(day), sumReservations(day, paidVideoPrefix), windowHits(videoDailyKey, day),
+  ]);
+  const customers = films + legacy;
   const pool = Math.max(0, limits.dailyAi - (admin + Math.max(0, customers - limits.dailyVideos)) * videoCents);
   return { admin, customers, pool };
 }
