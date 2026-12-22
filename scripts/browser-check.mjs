@@ -11,6 +11,7 @@ import { checkPayments } from "./check-payments.mjs";
 import { checkBookDownloads } from "./check-book-downloads.mjs";
 import { hdFixture } from "./hd-fixture.mjs";
 import { checkAdminVideo } from "./check-admin-video.mjs";
+import { checkAdminBundle } from "./check-admin-bundle.mjs";
 import { checkBundle } from "./check-bundle.mjs";
 
 const origin = "https://pawstory.test";
@@ -245,6 +246,7 @@ try {
   await checkPayments(browser, dispatch, origin);
   await checkBookDownloads(browser, dispatch, origin);
   await checkAdminVideo(browser, dispatch, origin);
+  await checkAdminBundle(browser, dispatch, origin);
   await checkBundle(browser, dispatch, origin);
   await checkFunnel(browser, dispatch, origin);
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 980 } });

@@ -83,11 +83,13 @@ export async function budgetSnapshot(limits: { dailyAi: number; dailyVideos: num
 }
 
 export function bookBudgetRpc<T>(name: "reserve_preview" | "create_admin_test_comic" | "claim_generation_jobs",
-  args: Record<string, unknown>, limits: { dailyAi: number; dailyVideos: number }) {
+  args: Record<string, unknown>, limits: { dailyAi: number; dailyVideos: number }, testVideoCents = 0) {
   return withSpendLock(async () => {
     const day = utcDay();
     const { pool } = await budgetUsage(limits, day);
     if (day !== utcDay()) throw new RequestError("budgetBusy", 503);
-    return rpc<T>(name, { ...args, p_daily_ai_cents: pool });
+    // Leave room at book admission for a confirmed admin film. Its actual
+    // reservation still happens under this lock when the video worker runs.
+    return rpc<T>(name, { ...args, p_daily_ai_cents: Math.max(0, pool - testVideoCents) });
   });
 }

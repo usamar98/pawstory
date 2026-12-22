@@ -8,7 +8,7 @@ import { editorText } from "@/lib/marketing/video-editor";
 import { VideoStarter } from "./bundle-video";
 import { VideoMaker } from "./video-maker";
 
-type Access = { orderId: string; tier: Tier; started: boolean; scheduled?: boolean };
+type Access = { orderId: string; tier: Tier; started: boolean; scheduled?: boolean; adminOrder?: boolean };
 type AdminPlan = { id: string; tier: Tier };
 
 function selectedTest() {
@@ -25,9 +25,14 @@ function AdminVideo({ locale, plans, sample }: { locale: Locale; plans: AdminPla
   const text = editorText(locale);
   const selected = plans.find(plan => plan.tier === choice);
   const dashboard = <a href={`/${locale}/admin`}>{phrase(locale, "adminDashboard")}</a>;
+  if (choice === "bundle") return <>
+    <div className="movie-entitlement"><strong>{text.adminNote}</strong>{dashboard}</div>
+    <VideoStarter locale={locale} sample={sample} admin />
+  </>;
   if (!selected) return <div className="movie-maker movie-plans">
     <section className="movie-controls movie-bundles">
       <h2>{text.adminTitle}</h2>
+      <a className="site-button" href="#admin=bundle">{phrase(locale, "adminBundle")} <ArrowRight size={16} /></a>
       <p>{text.adminIntro}</p>
       <ul>{plans.map(({ tier }) => <li key={tier}>
         <a href={`#admin=${tier}`}>
@@ -100,12 +105,14 @@ export function VideoAccess({ locale, sample }: { locale: Locale; sample: ReactN
           return;
         }
         if (!result.ok) throw new Error();
-        const { tier, started, scheduled } = await result.json();
+        const { tier, started, scheduled, adminOrder } = await result.json();
         if (!tiers.includes(tier) || typeof started !== "boolean") throw new Error();
         if (controller.signal.aborted) return;
-        setAccess({ orderId: id, tier, started, scheduled });
+        setAccess({ orderId: id, tier, started, scheduled, adminOrder });
         if (scheduled) timer = window.setTimeout(check, 9000);
-        try { sessionStorage.setItem("pawstory_video_order", id); } catch { /* The direct link still works. */ }
+        if (!adminOrder) {
+          try { sessionStorage.setItem("pawstory_video_order", id); } catch { /* The direct link still works. */ }
+        }
       } catch {
         if (!controller.signal.aborted) setProblem(phrase(locale, "network"));
       }
@@ -132,13 +139,16 @@ export function VideoAccess({ locale, sample }: { locale: Locale; sample: ReactN
     <div className="movie-entitlement">
       <strong>{phrase(locale, access.tier)} · {features.video} · {features.lengths}</strong>
       <a href={`/${locale}/orders/${access.orderId}`}>{phrase(locale, "orderTitle")}</a>
-      <button type="button" className="movie-link" onClick={() => {
+      {access.adminOrder ? <>
+        <a href={`/${locale}/create?test=bundle`}>{phrase(locale, "adminNewTest")}</a>
+        <span>{editorText(locale).adminNote}</span>
+      </> : <button type="button" className="movie-link" onClick={() => {
         try { sessionStorage.removeItem("pawstory_video_order"); } catch { /* Storage is optional. */ }
         history.replaceState(history.state, "", location.pathname);
         setNewOrder(true);
         setAccess(undefined);
         setProblem(undefined);
-      }}>{phrase(locale, "bundleStartOver")}</button>
+      }}>{phrase(locale, "bundleStartOver")}</button>}
     </div>
     {access.scheduled ? <p className="movie-entitlement" role="status">{phrase(locale, "bundleScheduled")}</p> :
       <VideoMaker locale={locale} key={access.orderId} {...access} text={editorText(locale)} sample={sample} />}

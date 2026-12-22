@@ -90,6 +90,12 @@ test("only the signed-in admin who owns a preview can start and open a test with
   assert.equal(guest.adminTest, undefined);
   assert.equal(guest.available.premium, false);
   assert.equal((await start({ adminTest: true })).status, 403);
+  const expiredPreview = await submitPreview(new Request(siteUrl + "/api/preview", {
+    method: "POST", headers: { origin: siteUrl, "x-pawstory-admin-preview": "1" },
+  }));
+  assert.equal(expiredPreview.status, 403);
+  assert.deepEqual(await expiredPreview.json(), { error: "adminRequired" });
+  assert.equal(ingress, 0);
   jar.set("pawstory_admin_session", createAdminCookie(credential, Date.now() - 9 * 3600_000));
   assert.equal((await start()).status, 403);
   jar.set("pawstory_admin_session", createAdminCookie(credential));

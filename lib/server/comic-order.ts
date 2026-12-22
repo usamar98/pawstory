@@ -12,6 +12,7 @@ import { RequestError } from "./security";
 export async function prepareComicOrder(
   mode: "purchase" | "admin-test",
   { projectId, tier, dedication }: { projectId: string; tier: Tier; dedication?: string },
+  testVideoCents = 0,
 ) {
   const preview = await getOwnedPreview(projectId);
   if (preview?.status !== "completed" || !preview.canOrder) {
@@ -33,7 +34,7 @@ export async function prepareComicOrder(
   const { data, error } = await db().from("story_templates").select("id").in("id", selectedThemes).eq("enabled", true);
   if (error) throw error;
   if (data.length !== selectedThemes.length) throw new RequestError("unavailable", 503);
-  if (mode === "admin-test") await checkFalCredits(plan.stories * (plan.pages + 1) * imageEstimateCents(plan.quality));
+  if (mode === "admin-test") await checkFalCredits(plan.stories * (plan.pages + 1) * imageEstimateCents(plan.quality) + testVideoCents);
 
   return {
     locale: input.locale, petCount: input.pets.length,

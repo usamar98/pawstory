@@ -4,6 +4,7 @@ import { AdminForm } from "@/components/admin/admin-form";
 import { AdminControls, AdminReports } from "@/components/admin/dashboard";
 import { isLocale, type Locale } from "@/lib/core";
 import { editorText } from "@/lib/marketing/video-editor";
+import { phrase } from "@/lib/messages";
 import { adminPasswordState, adminReady, adminSession, loadOwnerAdSpend, loadOwnerMetrics, loadOwnerSettings, loadOwnerThemes } from "@/lib/server/admin";
 import { maxAdminPasswordInputLength, minAdminPasswordLength } from "@/lib/server/admin-password";
 import { setting } from "@/lib/server/config";
@@ -97,7 +98,8 @@ export default async function AdminPage({ params, searchParams }: PageProps) {
         <nav aria-label="Reporting period">
           {periods.map((period) => <Link key={period} className="admin-period" aria-current={period === days ? "page" : undefined} href={`/${locale}/admin?days=${period}`}>{period} days</Link>)}
         </nav>
-        <a href={`/${locale}/pet-video-maker#admin`} className="admin-operations-link">{editorText(locale).adminTitle}</a>
+        <a href={`/${locale}/create?test=bundle`} className="site-button" lang={locale}>{phrase(locale, "adminBundle")}</a>
+        <a href={`/${locale}/pet-video-maker#admin`} className="admin-operations-link" lang={locale}>{editorText(locale).adminTitle}</a>
         <a href="#operations" className="admin-operations-link">Generation and spending controls</a>
       </div>
       {metrics.status === "fulfilled" ? <AdminReports metrics={metrics.value} /> : (

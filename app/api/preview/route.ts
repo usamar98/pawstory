@@ -24,6 +24,8 @@ export async function POST(request: Request) {
     if (!previewEnabled()) throw new RequestError("unavailable", 503);
     const ip = ipHash(request);
     const admin = await adminSession();
+    // An expired founder session must never silently become a customer preview.
+    if (!admin && request.headers.get("x-pawstory-admin-preview") === "1") throw new RequestError("adminRequired", 403);
     if (!admin) await rateLimit(`preview-ingress:${ip}`, 15, 300);
     const limits = await runtimeSettings();
     if (limits.paused) throw new RequestError("unavailable", 503);

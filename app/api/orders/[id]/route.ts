@@ -1,7 +1,7 @@
 import { privateServicesReady } from "@/lib/server/config";
 import { db } from "@/lib/server/db";
 import { getOwnedOrder, orderItems } from "@/lib/server/orders";
-import { paidVideoTier, videoProgress } from "@/lib/server/paid-video";
+import { paidVideoTier, testVideoTier, videoProgress } from "@/lib/server/paid-video";
 import { assertOrigin, errorResponse, noStore, rateLimit, RequestError } from "@/lib/server/security";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -11,7 +11,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const order = await getOwnedOrder(id);
     if (!order) throw new RequestError("notFound", 404);
     const snapshot: Record<string, unknown> = {
-      status: order.status, removalRequested: order.removalRequested, projectId: order.project_id, videoTier: paidVideoTier(order),
+      status: order.status, removalRequested: order.removalRequested, projectId: order.project_id,
+      videoTier: paidVideoTier(order) ?? testVideoTier(order),
     };
     if (snapshot.videoTier) {
       // Film availability must never block a paid reader or book download.

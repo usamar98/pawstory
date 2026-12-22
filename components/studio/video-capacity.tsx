@@ -35,7 +35,7 @@ export function useVideoCapacity({ locale, text: t, orderId, adminTest, draft, a
     {value && !value.blocked ? <>
       <div><span>{t.neededScenes}</span><b>{needed}</b></div>
       <div><span>{reserved ? t.heldScenes : t.remainingScenes}</span><b>{reserved || value.remaining}</b></div>
-      {adminTest && value.sceneCents && <>
+      {value.sceneCents && <>
         <div><span>{t.estimate}</span><b>{usd.format(needed * value.sceneCents / 100)}</b></div>
         {value.falCents == null ? <small>{t.unknownBalance}</small> :
           <div><span>{t.falBalance}</span><b>{usd.format(value.falCents / 100)}</b></div>}

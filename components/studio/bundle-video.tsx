@@ -41,7 +41,7 @@ function Controls({ locale, value, change, tier }: SetupProps & { tier?: Tier })
     setRatio={ratio => change({ ...value, ratio })} />;
 }
 
-export function VideoStarter({ locale, sample }: { locale: Locale; sample: ReactNode }) {
+export function VideoStarter({ locale, sample, admin = false }: { locale: Locale; sample: ReactNode; admin?: boolean }) {
   const router = useRouter();
   const t = editorText(locale);
   const word = (key: PhraseKey) => phrase(locale, key);
@@ -84,7 +84,7 @@ export function VideoStarter({ locale, sample }: { locale: Locale; sample: React
     try {
       const key = crypto.randomUUID();
       await saveSetup(key, { photo: photo.file, setup, enabled: true });
-      router.push(`/${locale}/create?tier=${tier}#video=${key}`);
+      router.push(`/${locale}/create?tier=${tier}${admin ? "&test=bundle" : ""}#video=${key}`);
     } catch {
       setBusy(false);
       setProblem(t.storage);
@@ -97,11 +97,11 @@ export function VideoStarter({ locale, sample }: { locale: Locale; sample: React
         {labels.map((label, i) => <li key={label} aria-current={step === i ? "step" : undefined} data-past={step > i}>{i + 1} · {label}</li>)}
       </ol>
       <h2 className="ps-display" ref={heading} tabIndex={-1}>
-        {step === 0 ? word("bundleTitle") : step === 1 ? t.motion : word("bundleMusicTitle")}
+        {step === 0 ? word(admin ? "adminBundle" : "bundleTitle") : step === 1 ? t.motion : word("bundleMusicTitle")}
       </h2>
       <fieldset disabled={busy}>
         {step === 0 && <>
-          <p>{word("videoUnlock")}</p>
+          <p>{word(admin ? "adminBundleIntro" : "videoUnlock")}</p>
           <label className="movie-upload bundle-picker">
             <input type="file" className="sr-only" accept={photoTypes.join(",")} aria-label={t.add} onChange={event => {
               const file = event.target.files?.[0];
@@ -134,7 +134,8 @@ export function VideoStarter({ locale, sample }: { locale: Locale; sample: React
           {word(step === 2 ? "bundleContinue" : "next")}<ArrowRight size={16} />
         </button>
       </div>
-      <Link className="bundle-recover" href={`/${locale}/recover`}>{word("videoRecover")}</Link>
+      {admin ? <a className="bundle-recover" href="#admin">{t.adminChange}</a> :
+        <Link className="bundle-recover" href={`/${locale}/recover`}>{word("videoRecover")}</Link>}
     </div>
     <div className="movie-view">
       {photo ? <><div className="movie-screen movie-frame" data-ratio={setup.ratio}>
@@ -144,7 +145,8 @@ export function VideoStarter({ locale, sample }: { locale: Locale; sample: React
   </form>;
 }
 
-export function BundleVideo({ locale, value, change, tier, enabled, toggle, project, pets, confirmed, confirm }: SetupProps & {
+export function BundleVideo({ locale, value, change, tier, enabled, toggle, project, pets, confirmed, confirm, admin }: SetupProps & {
+  admin: boolean;
   tier: Tier; enabled: boolean; toggle: (value: boolean) => void; project: string;
   pets: string[]; confirmed: boolean; confirm: (value: boolean) => void;
 }) {
@@ -155,10 +157,10 @@ export function BundleVideo({ locale, value, change, tier, enabled, toggle, proj
     <div className="bundle-mode">
       {[true, false].map(mode => <label key={String(mode)}>
         <input type="radio" name="video-when" checked={mode === enabled} onChange={() => toggle(mode)} />
-        {word(mode ? "bundleNow" : "bundleLater")}
+        {word(mode ? admin ? "adminNow" : "bundleNow" : "bundleLater")}
       </label>)}
     </div>
-    {!enabled ? <p className="studio-note">{word("bundleDeferred")}</p> :
+    {!enabled ? <p className="studio-note">{word(admin ? "adminDeferred" : "bundleDeferred")}</p> :
       <div className="bundle-grid">
         <div>
           <div className="bundle-pets">
@@ -176,7 +178,7 @@ export function BundleVideo({ locale, value, change, tier, enabled, toggle, proj
           <MusicPicker t={t} value={value.sound} duration={Number(value.duration)} change={sound => change({ ...value, sound })} />
           <label className="studio-checkbox">
             <input type="checkbox" required checked={confirmed} onChange={event => confirm(event.target.checked)} />
-            <span>{t.permission} {word("bundleConfirm")}</span>
+            <span>{t.permission} {word(admin ? "adminConfirm" : "bundleConfirm")}</span>
           </label>
         </div>
       </div>}

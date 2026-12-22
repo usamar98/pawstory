@@ -45,17 +45,18 @@ async function availableScenes(limits: Limits, day: string) {
 // Only call after verifying the paid order or the current founder session.
 // Capacity is advisory. Every submission checks eligibility again.
 export async function videoCapacity(owner: string | undefined, ip: string, source: MovieSource,
-  tier: Tier, draft?: string): Promise<VideoCapacity> {
+  tier: Tier, draft?: string, adminOrder = false): Promise<VideoCapacity> {
   const limits = await runtimeSettings();
   const day = utcDay();
   if (limits.paused) return { remaining: 0, reserved: 0, blocked: "paused" };
   const cents = draft ? videoCents : filmSpec(includedDurations(tier)[0]).cents;
   const units = cents / videoCents;
-  if (source.adminTest) {
+  const test = adminOrder ? source.orderId : source.adminTest;
+  if (test) {
     if (limits.disabledTiers.includes(tier)) return { remaining: 0, reserved: 0, blocked: "planDisabled" };
     const [remaining, reserved, falCents] = await Promise.all([
       availableScenes(limits, day),
-      owner && draft ? windowHits(filmKey(owner, source.adminTest, draft), day) : 0,
+      owner && draft ? windowHits(filmKey(owner, test, draft), day) : 0,
       falBalanceCents(),
     ]);
     return { remaining: Math.floor(remaining / units), reserved: Math.floor(reserved / units), sceneCents: cents, falCents };
@@ -75,13 +76,13 @@ async function paidFilmUnits(limits: Limits, day: string) {
   return Math.max(0, Math.floor((limits.dailyAi - books) / videoCents) + limits.dailyVideos - admin - customers);
 }
 
-export async function reserveFilm(owner: string, ip: string, plan: VideoPlan, tier: Tier) {
+export async function reserveFilm(owner: string, ip: string, plan: VideoPlan, tier: Tier, adminOrder = false) {
   const limits = await runtimeSettings();
   if (limits.paused) throw new RequestError("paused", 503);
   const { count, cents } = filmSpec(plan.duration);
   const needed = count * cents / videoCents;
   const day = utcDay();
-  const admin = plan.adminTest;
+  const admin = adminOrder ? plan.orderId : plan.adminTest;
   if (admin && limits.disabledTiers.includes(tier)) throw new RequestError("planDisabled", 503);
   if (admin) await checkFalCredits(needed * videoCents);
   const key = admin ? filmKey(owner, admin, plan.id)

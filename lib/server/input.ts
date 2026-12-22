@@ -33,7 +33,7 @@ export const checkoutSchema = z.strictObject({
   projectId: z.uuid(), tier: z.enum(tiers), email: z.email().max(254).transform((email) => email.toLowerCase()),
   consent: z.literal(true), dedication: text(200),
 });
-export const adminComicSchema = checkoutSchema.pick({ projectId: true, tier: true, dedication: true }).strict();
+export const adminComicSchema = checkoutSchema.pick({ projectId: true, tier: true, dedication: true, video: true }).strict();
 export const recoverySchema = z.object({ locale: z.enum(locales), email: z.email().max(254).transform((email) => email.toLowerCase()) });
 export const attributionSchema = z.object({
   landing: z.string().regex(/^\/[a-z0-9/-]{0,190}$/i).optional(),

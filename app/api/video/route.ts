@@ -30,17 +30,19 @@ export async function POST(request: Request) {
     if (!videoEnabled()) throw new RequestError("unavailable", 503);
     const ip = ipHash(request);
     const continuation = request.headers.get("x-pawstory-next");
-    if (source.orderId) {
+    const { tier, adminOrder } = source.adminTest === undefined ? await requireVideoOrder(source.orderId)
+      : { tier: await requireAdminVideo(source.adminTest), adminOrder: false };
+    if (source.orderId && !adminOrder) {
       if (continuation) await rateLimit("video:continuation:" + ip, 45, 300, "burstLimit");
       else await rateLimit("video:ingress:" + ip, 12, 300, "burstLimit");
     }
-    const tier = source.adminTest === undefined ? await requireVideoOrder(source.orderId) : await requireAdminVideo(source.adminTest);
     const form = await parseUpload(request, maxPhotoBytes * 2 + 16_384);
     const input = submission.safeParse(Object.fromEntries(form));
     if (!input.success || form.getAll("photo").length !== 1 || form.getAll("motion").length !== 1) {
       throw new RequestError("invalid", 422);
     }
     const { id, photo, motion, ratio, duration, index, anchor } = input.data;
+    if (adminOrder && (index || continuation)) throw new RequestError("invalid", 422);
     // An existing signed continuation can finish a legacy movie. All starts
     // must use the current paid plan, even if the browser sends old fields.
     if (!index && (!includedDurations(tier).some(value => value === duration)
@@ -58,7 +60,7 @@ export async function POST(request: Request) {
     verifyContinuation(owner, plan, continuation);
     const jpeg = await normalizePhoto(photo, !index && tier !== "basic" ? 1920 : 1200);
     if (!index && source.orderId && await videoScheduled(source.orderId)) throw new RequestError("videoUsed", 409);
-    if (!index) return noStore(await beginFilm(owner, ip, plan, tier, jpeg, input.data.music), 202);
+    if (!index) return noStore(await beginFilm(owner, ip, plan, tier, jpeg, input.data.music, adminOrder), 202);
     const end = anchor ? await normalizePhoto(anchor) : undefined;
     // Only a purchase consumes a fulfillment receipt or customer quota.
     const receipt = source.orderId ? await claimScene(source.orderId, index) : undefined;

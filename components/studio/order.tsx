@@ -38,7 +38,7 @@ export function Order({ locale, id, initialStatus, adminTest }: { locale: Locale
         if (response.status === 404) { setError("notFound"); return; }
         if (!response.ok) throw new Error();
         setSnapshot(data);
-        if (data.videoTier) {
+        if (data.videoTier && !adminTest) {
           try { sessionStorage.setItem("pawstory_video_order", id); } catch { /* The order link still works. */ }
         }
         setError("");
@@ -52,7 +52,7 @@ export function Order({ locale, id, initialStatus, adminTest }: { locale: Locale
     }
     void load();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [id]);
+  }, [id, adminTest]);
 
   const stage = stages.find((value) => value === snapshot?.stage) ?? "pending";
   const status = snapshot?.status ?? initialStatus;
@@ -63,13 +63,20 @@ export function Order({ locale, id, initialStatus, adminTest }: { locale: Locale
   const film = snapshot?.videoProgress ?? "included";
   const heading = error === "notFound" ? "notFound" : video ? "orderTitle" : finished ? "delivered" : adminTest ? "adminComic" : "orderTitle";
   return <main className="studio-page"><div className={`studio-shell${finished ? "" : " narrow"}`}>
-    <div className="studio-heading"><h1>{t(heading)}</h1>{!error && (producing || waiting) && <p>{t(adminTest ? "adminProgress" : waiting ? "paymentPendingNote" : "checkpointNote")}</p>}</div>
+    <div className="studio-heading"><h1>{t(heading)}</h1>
+      {!error && adminTest && <><p>{t("adminOrderNote")}</p>
+        <div className="studio-actions">
+          <a className="underline" href={`/${locale}/create?test=bundle`}>{t("adminNewTest")}</a>
+          <a className="underline" href={`/${locale}/admin`}>{t("adminDashboard")}</a>
+        </div></>}
+      {!error && !adminTest && (producing || waiting) && <p>{t(waiting ? "paymentPendingNote" : "checkpointNote")}</p>}
+    </div>
     {error && <p className="studio-error" role="alert">{errorText(locale, error)}</p>}
     {error === "notFound" ? <Link className="site-button" href={`/${locale}/${adminTest ? "admin" : "recover"}`}>{t(adminTest ? "adminDashboard" : "recovery")}</Link> : <>
-      {video && !adminTest && <div className="bundle-status">
+      {video && <div className="bundle-status">
         <section className="studio-card">
           <h2><BookOpen size={21} />{t("bundleBook")}</h2>
-          <p>{finished ? t("delivered") : status === "generation_failed" ? t("orderFailed") : t(stage)}</p>
+          <p>{finished ? t("delivered") : status === "generation_failed" ? t(adminTest ? "adminFailed" : "orderFailed") : t(stage)}</p>
           {finished && <a href="#my-book" className="site-button secondary">{t("reader")} <BookOpen size={16} /></a>}
           {producing && <progress className="studio-progress" value={snapshot?.progress} max={100} aria-label={t(stage)} />}
         </section>
@@ -77,8 +84,8 @@ export function Order({ locale, id, initialStatus, adminTest }: { locale: Locale
           <h2><Film size={21} />{t("bundleVideo")}</h2>
           <strong>{video.lengths}</strong>
           <p role="status">{t(film === "ready" ? "videoReady" : film === "scheduled" ? "bundleScheduled" :
-            film === "rendering" ? "bundleRendering" : film === "expired" ? "bundleExpired" :
-              film === "retry" ? "bundleRetry" : "bundleDeferred")}</p>
+            film === "rendering" ? adminTest ? "adminRendering" : "bundleRendering" : film === "expired" ? "bundleExpired" :
+              film === "retry" ? adminTest ? "adminRetry" : "bundleRetry" : adminTest ? "adminDeferred" : "bundleDeferred")}</p>
           {film !== "scheduled" && <Link className="site-button" href={`/${locale}/pet-video-maker#order=${id}`}>
             <Film size={17} aria-hidden="true" />{t(film === "ready" || film === "expired" ? "bundleDownload" :
               film === "rendering" ? "bundleProgress" : "videoFromOrder")}

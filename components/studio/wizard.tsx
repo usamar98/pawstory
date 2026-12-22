@@ -46,6 +46,10 @@ const stepDescriptions = ["uploadSubtitle", "detailsSubtitle", "themeSubtitle", 
 export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; enabled: boolean; seller: string[]; methods: PaymentMethod[] }) {
   const t = (key: PhraseKey) => phrase(locale, key);
   const [setup, setSetup] = useState(initialSetup);
+  // This preference only selects the UI. The private preview response and
+  // the authenticated submit route independently decide whether it is a test.
+  const [testMode, setTestMode] = useState<"checking" | "ready" | "signin" | "network">();
+  const testRequested = !!testMode;
   const [withVideo, setWithVideo] = useState(false);
   const [videoConfirmed, setVideoConfirmed] = useState(false);
   const [handoff, setHandoff] = useState<string>();
@@ -93,10 +97,30 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
   }, []);
 
   useEffect(() => {
-    rememberAttribution(`/${locale}/create`);
-    track("creation_started", locale);
-    const frame = requestAnimationFrame(() => {
-      const initial = new URLSearchParams(location.search);
+    const initial = new URLSearchParams(location.search);
+    const testing = initial.get("test") === "bundle";
+    if (!testing) {
+      rememberAttribution(`/${locale}/create`);
+      track("creation_started", locale);
+    }
+    const controller = new AbortController();
+    const frame = requestAnimationFrame(async () => {
+      if (testing) {
+        setTestMode("checking");
+        try {
+          const response = await fetch("/api/admin/video", { cache: "no-store",
+            signal: AbortSignal.any?.([controller.signal, AbortSignal.timeout(10_000)]) ?? controller.signal });
+          if (!response.ok) throw new Error();
+          const { tests } = await response.json();
+          if (controller.signal.aborted) return;
+          if (!tests?.length) { setTestMode("signin"); return; }
+        } catch {
+          if (!controller.signal.aborted) setTestMode("network");
+          return;
+        }
+        setTestMode("ready");
+        setWithVideo(true);
+      }
       const initialTheme = themes.find((choice) => choice === initial.get("theme"));
       const initialStyle = styles.find((choice) => choice === initial.get("style"));
       const initialTier = tiers.find((choice) => choice === initial.get("tier"));
@@ -123,14 +147,14 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
           setPermission(true);
           setHandoff(key);
           setStep(1);
-          track("photo_uploaded", locale);
+          if (!testing) track("photo_uploaded", locale);
         }
         setSetup(data.setup);
         setWithVideo(data.enabled);
       }).catch(() => { if (!saved && mounted.current) setError("photoInvalid"); })
         .finally(() => { if (mounted.current) setRestoringVideo(false); });
     });
-    return () => cancelAnimationFrame(frame);
+    return () => { cancelAnimationFrame(frame); controller.abort(); };
   }, [locale]);
 
   useEffect(() => {
@@ -237,7 +261,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
         draftUrls.current.add(photo.url);
       }
       updatePet(index, { photos: [...pets[index].photos, ...newPhotos] });
-      track("photo_uploaded", locale);
+      if (!testRequested) track("photo_uploaded", locale);
     } catch { setError("photoInvalid"); }
     finally { uploadLock.current = false; setProcessing(undefined); }
   }
@@ -257,13 +281,13 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
     setConsent(false);
     setSetup(initialSetup());
     setHandoff(undefined);
-    selectVideo(false);
+    selectVideo(testRequested);
     setEmail("");
     setDedication("");
     requestId.current = undefined;
     trackedPricing.current = false;
     setCoverState("loading");
-    history.replaceState(null, "", `/${locale}/create`);
+    history.replaceState(null, "", `/${locale}/create${testRequested ? "?test=bundle" : ""}`);
     move(0);
   }
 
@@ -287,7 +311,8 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
       form.append("permission", permission ? "yes" : "no");
       form.append("attribution", JSON.stringify(browserAttribution()));
       selectedPets.forEach((pet, index) => pet.photos.forEach((photo, position) => form.append(`photo-${index}-${position}`, photo.file)));
-      const response = await fetch("/api/preview", { method: "POST", body: form, signal: AbortSignal.timeout?.(90_000) });
+      const response = await fetch("/api/preview", { method: "POST", body: form, signal: AbortSignal.timeout?.(90_000),
+        headers: testRequested ? { "x-pawstory-admin-preview": "1" } : undefined });
       const output = await response.json() as { projectId?: string; error?: string };
       if (!response.ok || !output.projectId) {
         if (response.status === 409) requestId.current = undefined;
@@ -299,7 +324,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
         if (handoff) void clearSetup(handoff).catch(() => undefined);
       }
       setProject(output.projectId);
-      history.replaceState(null, "", `/${locale}/create?preview=${output.projectId}&tier=${tier}`);
+      history.replaceState(null, "", `/${locale}/create?preview=${output.projectId}&tier=${tier}${testRequested ? "&test=bundle" : ""}`);
       requestAnimationFrame(() => heading.current?.focus());
     } catch { setError("network"); }
     finally { setSubmitting(false); }
@@ -308,13 +333,14 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
   async function submitOrder(event: FormEvent) {
     event.preventDefault();
     if (!project || submitting || !canSelect(selectedTier) || (!adminTest && (!consent || coverState !== "ready"))) return;
-    if (!adminTest && withVideo && (!videoConfirmed || !validSetup(settings))) return;
+    if (testRequested && !adminTest) return;
+    if (withVideo && (!videoConfirmed || !validSetup(settings))) return;
     setError("");
     setSubmitting(true);
     try {
       let video: FilmChoice | undefined;
       let prepared: Blob | undefined;
-      if (!adminTest && withVideo) {
+      if (withVideo) {
         const { sound, customMotion, ...options } = settings;
         video = { ...options, id: project, music: sound.music, permission: true,
           ...(options.motion === "custom" && { customMotion: motionText(customMotion) }) };
@@ -325,10 +351,10 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
           } catch { setError("badMusic"); return; }
         }
       }
-      const order = { projectId: project, tier: selectedTier, dedication: selectedTier === "basic" ? "" : dedication };
+      const order = { projectId: project, tier: selectedTier, dedication: selectedTier === "basic" ? "" : dedication, video };
       const response = await fetch(adminTest ? "/api/admin/comics" : "/api/checkout", {
         method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout?.(55_000),
-        body: JSON.stringify(adminTest ? order : { ...order, email, consent, video }),
+        body: JSON.stringify(adminTest ? order : { ...order, email, consent }),
       });
       const result = await response.json() as { url?: string; error?: string };
       if (!response.ok || !result.url) { setError(result.error || "unavailable"); return; }
@@ -337,7 +363,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
       if (video) {
         try { await saveSetup(project, { setup: settings, enabled: true, prepared }); }
         catch { if (prepared) { setError("storage"); return; } }
-      } else if (!adminTest) {
+      } else {
         await clearSetup(project).catch(() => undefined);
       }
       if (!adminTest && result.url.startsWith("https://")) track("checkout_started", locale, { tier: selectedTier });
@@ -347,7 +373,14 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
   }
 
   const feedback = error && <p role="alert" className="studio-error">{error === "badMusic" || error === "storage" ? choices[error] : errorText(locale, error)}</p>;
-  if (restoringVideo) return <main className="studio-page"><div className="studio-shell" role="status">{t("busy")}</div></main>;
+  if (restoringVideo || testMode === "checking") return <main className="studio-page"><div className="studio-shell" role="status">{t("busy")}</div></main>;
+  if (testRequested && (testMode === "signin" || testMode === "network" || error === "adminRequired" ||
+    error === "notFound" || (preview?.status === "completed" && !adminTest))) {
+    return <main className="studio-page"><div className="studio-shell narrow">
+      <p className="studio-error" role="alert">{testMode === "network" ? t("network") : choices.adminRequired}</p>
+      <a className="site-button" href={`/${locale}/admin`}>{t("adminDashboard")}</a>
+    </div></main>;
+  }
   if (project && preview?.status !== "completed") {
     const failed = preview?.status === "failed" || error === "notFound";
     return <main className="studio-page"><div className="studio-shell narrow">
@@ -407,15 +440,16 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
             </span>
             {!adminTest && <span className="studio-price">{formatPrice(locale, option)} <small>{t("payOnce")}</small></span>}
             <span className="studio-plan-spec">{features.pages} · {features.pets}</span>
-            {selectable ? !adminTest && [`${features.video} · ${features.lengths}`, features.reader, features.resolution, features.covers, ...features.extras].map(feature => (
+            {selectable ? (adminTest ? [features.lengths] :
+              [`${features.video} · ${features.lengths}`, features.reader, features.resolution, features.covers, ...features.extras]).map(feature => (
               <span className="studio-plan-feature" key={feature}><Check size={15} aria-hidden="true" />{feature}</span>
             )) : <span className="studio-option-note">{t(preview.available[option] ? "planPets" : "offerUnavailable")}</span>}
           </label>;
         })}
       </fieldset>
-      {canSelect(selectedTier) && !adminTest && <>
-        <p className="studio-note">{t("deliverySteps")}</p>
-        <BundleVideo locale={locale} tier={selectedTier} project={project!} value={settings} enabled={withVideo}
+      {canSelect(selectedTier) && <>
+        <p className="studio-note">{adminTest ? choices.adminNote : t("deliverySteps")}</p>
+        <BundleVideo locale={locale} admin={adminTest} tier={selectedTier} project={project!} value={settings} enabled={withVideo}
           pets={preview.pets?.map(pet => pet.name) ?? [t("details")]} toggle={selectVideo}
           change={value => { setSetup(value); setVideoConfirmed(false); }} confirmed={videoConfirmed} confirm={setVideoConfirmed} />
       </>}
@@ -430,26 +464,28 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
             {dedication.trim() && <blockquote className="studio-dedication">{dedication.trim()}</blockquote>}
           </div>}
         </div>
-        {!adminTest && <>
-          <div className="studio-seller">
-            <h2>{t("bundleReview")}</h2>
-            <strong>{t(selectedTier)} · {formatPrice(locale, selectedTier)} · {t("payOnce")}</strong>
-            <p>{t("bundleBook")} · {comicFeatures(locale, selectedTier).pages}</p>
-            <p>{t("bundleVideo")} · {withVideo
-              ? [t("bundleSummary"), choices[settings.duration], choices[settings.motion], choices[settings.sound.music]].join(" · ")
-              : t("bundleLater")}</p>
+        <div className="studio-seller">
+          <h2>{t("bundleReview")}</h2>
+          <strong>{t(selectedTier)}{!adminTest && <> · {formatPrice(locale, selectedTier)} · {t("payOnce")}</>}</strong>
+          <p>{t("bundleBook")} · {comicFeatures(locale, selectedTier).pages}</p>
+          <p>{t("bundleVideo")} · {withVideo
+            ? [t(adminTest ? "adminNow" : "bundleSummary"), choices[settings.duration], choices[settings.motion], choices[settings.sound.music]].join(" · ")
+            : t("bundleLater")}</p>
+          {!adminTest && <>
             <p>{t("digitalFormat")}</p>
             <Link className="underline" href={`/${locale}/legal/contact#impressum`}>{t("sellerInfo")}</Link>
             {seller.map((line, index) => <span key={index}>{line}</span>)}
-          </div>
+          </>}
+        </div>
+        {!adminTest && <>
           <label className="studio-checkbox"><input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} /><span>{t("payConsent")}</span></label>
           <p className="studio-note">{t("taxNote")} <Link className="underline" href={`/${locale}/legal/terms`}>{t("terms")}</Link> · <Link className="underline" href={`/${locale}/legal/refunds`}>{t("refunds")}</Link></p>
           <PaymentOptions locale={locale} methods={methods} />
         </>}
         {feedback}
-        <button type="submit" className="site-button" disabled={submitting || (!adminTest && (coverState !== "ready" || (withVideo && !validSetup(settings))))}>
+        <button type="submit" className="site-button" disabled={submitting || (!adminTest && coverState !== "ready") || (withVideo && !validSetup(settings))}>
           {!adminTest && <LockKeyhole size={16} aria-hidden="true"/>}
-          {t(submitting ? "busy" : adminTest ? "generateTestComic" : "goCheckout")}
+          {t(submitting ? "busy" : adminTest ? withVideo ? "adminBoth" : "generateTestComic" : "goCheckout")}
           {adminTest && <ArrowRight size={16} aria-hidden="true"/>}
         </button>
       </section> : <p className="studio-error">{t(adminTest ? "adminUnavailable" : "offerUnavailable")}</p>}
@@ -460,7 +496,8 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
   </div></main>;
 
   return <main className="studio-page"><div className="studio-shell">
-    {handoff && <p className="bundle-summary">{t("bundleSaved")}</p>}
+    {(handoff || testRequested) && <p className="bundle-summary">{handoff
+      ? t(testRequested ? "adminBundleSaved" : "bundleSaved") : t("adminBundle") + " · " + t("adminTestNote")}</p>}
     <ol className="studio-steps">
       {stepLabels.map((label, index) => <li key={label}>
         {index < step ? <button type="button" onClick={() => move(index)}>{t(label)} <CircleCheck size={14} aria-hidden="true"/></button>
@@ -552,7 +589,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
       {(step === 2 || step === 3) && <fieldset className="studio-options">
         <legend className="sr-only">{t(stepLabels[step])}</legend>
         {step === 2 ? themes.map((choice) => <ArtOption key={choice} choice={choice} label={themeName(locale, choice)} note={t("example")} name="adventure" selected={theme === choice} onSelect={() => {
-          setTheme(choice); requestId.current = undefined; track("theme_selected", locale, { theme: choice });
+          setTheme(choice); requestId.current = undefined; if (!testRequested) track("theme_selected", locale, { theme: choice });
         }}><AdventureCover theme={choice} locale={locale} compact /></ArtOption>) : styles.map((choice) => <ArtOption key={choice} choice={choice} label={styleName(locale, choice)} note={t("example")} name="art-style" selected={style === choice} onSelect={() => {
           setStyle(choice); requestId.current = undefined;
         }} />)}

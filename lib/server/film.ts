@@ -13,7 +13,7 @@ import { reserveFilm } from "./video-budget";
 
 // Only service-role code can read this ledger. Keep temporary private references,
 // never the input photo, movement text, audio upload or a CDN access token.
-type Film = Omit<FilmStatus, "ready"> & { checked: number; shots: (QueueReceipt | string)[] };
+type Film = Omit<FilmStatus, "ready"> & { checked: number; shots: (QueueReceipt | string)[]; adminOrder?: true };
 type Row = { id: number; order_id: string | null; event_name: string; properties: Film };
 const fields = "id,order_id,event_name,properties";
 const ledger = () => db().from("analytics_events");
@@ -31,12 +31,12 @@ async function claimTest(owner: string, test: string, id: string) {
 }
 
 export async function beginFilm(owner: string, ip: string, plan: VideoPlan & MovieSource,
-  tier: Tier, photo: Buffer, music: VideoMusic) {
+  tier: Tier, photo: Buffer, music: VideoMusic, adminOrder = false) {
   const { duration, id, motion, ratio } = plan;
   const { count } = filmSpec(duration);
   const receipt = plan.orderId ? await claimScene(plan.orderId, 0) : await claimTest(owner, plan.adminTest!, id);
   try {
-    await reserveFilm(owner, ip, plan, tier);
+    await reserveFilm(owner, ip, plan, tier, adminOrder);
   } catch (error) {
     await releaseScene(receipt);
     throw error;
@@ -56,7 +56,8 @@ export async function beginFilm(owner: string, ip: string, plan: VideoPlan & Mov
     }
     shots.push(job.value);
   }
-  const properties: Film = { id, duration, motion, ratio, music, startedAt, checked: startedAt, shots };
+  const properties: Film = { id, duration, motion, ratio, music, startedAt, checked: startedAt, shots,
+    ...(adminOrder && { adminOrder: true }) };
   const { data, error } = await ledger().update({ event_name: "video_rendering", properties })
     .eq("id", receipt).eq("event_name", "video_pending").select("id").maybeSingle();
   if (error || !data) throw new GenerationError("image_submission_unconfirmed", false, true);
@@ -85,7 +86,7 @@ async function advance(row: Row) {
   const next = { ...film, checked: Date.now(), shots };
   const update = () => ledger().update({
     properties: next, event_name: shots.every(shot => typeof shot === "string")
-      ? (row.order_id ? "video_ready" : "video_complete") : "video_rendering",
+      ? (row.order_id && !film.adminOrder ? "video_ready" : "video_complete") : "video_rendering",
   });
   const failed = shots.includes("failed");
   // A confirmed failure releases only this receipt. It cannot unlock any

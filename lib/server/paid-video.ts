@@ -5,17 +5,27 @@ import { db } from "./db";
 import { getOwnedOrder, type OrderSummary } from "./orders";
 import { RequestError } from "./security";
 
-// Only Stripe-confirmed orders unlock a movie. A private link to an unpaid
-// order, an admin test or a public share never grants a video allowance.
-export function paidVideoTier(order: Pick<OrderSummary, "paid_at" | "status" | "is_admin_test" | "tier"> | null): Tier | undefined {
+type VideoOrder = Pick<OrderSummary, "paid_at" | "status" | "is_admin_test" | "tier">;
+
+// A customer order always requires Stripe confirmation, even for an admin.
+export function paidVideoTier(order: VideoOrder | null): Tier | undefined {
   if (!order?.paid_at || order.is_admin_test || !["paid", "generating", "completed", "generation_failed"].includes(order.status)) return;
   return tiers.find(tier => tier === order.tier);
 }
 
-export async function requireVideoOrder(orderId: string | null) {
-  const tier = orderId && paidVideoTier(await getOwnedOrder(orderId));
+// Only call after getOwnedOrder verifies the founder cookie, email and
+// project ownership, or after the worker verifies a sealed admin request.
+export function testVideoTier(order: VideoOrder | null): Tier | undefined {
+  if (order?.is_admin_test !== true || order.paid_at !== null ||
+    !["generating", "completed", "generation_failed"].includes(order.status)) return;
+  return tiers.find(tier => tier === order.tier);
+}
+
+export async function requireVideoOrder(orderId: string) {
+  const order = await getOwnedOrder(orderId);
+  const tier = paidVideoTier(order) ?? testVideoTier(order);
   if (!tier) throw new RequestError("orderRequired", 403);
-  return tier;
+  return { tier, adminOrder: order?.is_admin_test === true };
 }
 
 // Use the existing service-only fulfillment ledger, independent of optional

@@ -1,26 +1,48 @@
 import { adminSession } from "@/lib/server/admin";
+import { filmSpec } from "@/lib/video";
+import { bindBundleVideo, validateBundleVideo } from "@/lib/server/bundle-video";
 import { prepareComicOrder } from "@/lib/server/comic-order";
 import { bookBudgetRpc } from "@/lib/server/ai-budget";
 import { adminComicSchema } from "@/lib/server/input";
-import { assertOrigin, errorResponse, noStore, readJson, RequestError } from "@/lib/server/security";
+import { getOwnedOrder } from "@/lib/server/orders";
+import { testVideoTier, videoProgress } from "@/lib/server/paid-video";
+import { assertOrigin, errorResponse, ipHash, noStore, readJson, RequestError } from "@/lib/server/security";
 
 export async function POST(request: Request) {
   try {
     assertOrigin(request);
     const admin = await adminSession();
     if (!admin) throw new RequestError("adminRequired", 403);
-    const parsed = adminComicSchema.safeParse(await readJson(request, 2500));
+    const parsed = adminComicSchema.safeParse(await readJson(request, 4096));
     if (!parsed.success) throw new RequestError("invalid", 422);
 
-    const { projectId, tier } = parsed.data;
-    const { locale, market, items, controls, ownerHash } = await prepareComicOrder("admin-test", parsed.data);
+    const { projectId, tier, video } = parsed.data;
+    if (video && video.id !== projectId) throw new RequestError("invalid", 422);
+    const spec = video && filmSpec(video.duration);
+    const videoCents = spec ? spec.count * spec.cents : 0;
+    const { locale, market, items, controls, ownerHash, petCount } = await prepareComicOrder("admin-test", parsed.data, videoCents);
+    if (video) validateBundleVideo(video, tier, petCount);
     const order = await bookBudgetRpc<{ result: string; order_id?: string }>("create_admin_test_comic", {
       p_project_id: projectId, p_session_hash: ownerHash, p_admin_email: admin.email, p_tier: tier,
       p_catalog_cents: market[tier], p_currency: market.currency, p_items: items,
-    }, controls);
+    }, controls, videoCents);
     if (order.result === "conflict") throw new RequestError("checkoutActive", 409);
     if (order.result === "budget") throw new RequestError("adminBudget", 429);
     if (!order.order_id) throw new RequestError("unavailable", 503);
+    if (video) {
+      // The order RPC can commit before the setup write returns. A retry
+      // can complete that handoff, but must never restart a claimed film.
+      if (order.result === "existing") {
+        const existing = await getOwnedOrder(order.order_id);
+        if (!existing || existing.project_id !== projectId || testVideoTier(existing) !== tier) {
+          throw new RequestError("conflict", 409);
+        }
+      }
+      const progress = order.result === "created" ? "included" : await videoProgress(order.order_id);
+      if (progress === "included" || progress === "scheduled") {
+        await bindBundleVideo(order.order_id, ownerHash, ipHash(request), progress === "scheduled", video, admin.email);
+      }
+    }
     return noStore({ url: `/${locale}/orders/${order.order_id}` });
   } catch (error) { return errorResponse(error); }
 }

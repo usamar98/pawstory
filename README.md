@@ -77,9 +77,11 @@ Apply the [founder recovery migration](supabase/migrations/20261221114712_pawsto
 
 Use **Forgot password?** on `/en/admin` or open `/en/admin/reset`. Only previously registered addresses still in the founder allowlist receive mail. The newest link works once for 30 minutes. Opening it alone makes no changes. Saving a new password expires previous founder sessions and requires signing in again. Customer order links use a separate flow.
 
-## Generate an admin test comic
+## Test a book and video together
 
-Apply the [admin test migration](supabase/migrations/20261212202950_pawstory_admin_test_comics.sql) after the founder password migration and before deploying the updated app. Sign in at `/en/admin`, then open or refresh a completed preview in the same browser. Choose a format and select **Generate test comic**. Reopening the preview lets you return to the same test.
+Sign in at `/en/admin` and choose **Test book + video**. To begin with the video, open `/en/pet-video-maker#admin=bundle` while signed in. Both paths let you review a cover, choose the plan, customize the video and confirm **Generate test book and video**. Select **Make my video later** for a book-only start. You can start the video from the private test order in the same browser.
+
+Keep the private order link. It shows both statuses, and the video can be opened independently of the book. Download the MP4 within 24 hours of starting. Reopen a completed preview to return to its existing test. The combined flow uses the existing [admin test migration](supabase/migrations/20261212202950_pawstory_admin_test_comics.sql), the private fulfillment ledger and the minute cron.
 
 Tests use the normal generation worker, `FAL_IMAGE_MODEL`, OpenAI and the configured AI budgets. They skip Stripe and customer emails, and appear as admin tests in the dashboard. Each preview supports one active order. Use another preview to test a different format or customer checkout.
 

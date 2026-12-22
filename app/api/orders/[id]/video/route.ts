@@ -6,8 +6,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   try {
     if (!privateServicesReady()) throw new RequestError("unavailable", 503);
     const id = (await params).id.toLowerCase();
-    const tier = await requireVideoOrder(id);
+    const { tier, adminOrder } = await requireVideoOrder(id);
     const progress = await videoProgress(id);
-    return noStore({ tier, started: progress !== "included" && progress !== "retry", ...(progress === "scheduled" && { scheduled: true }) });
+    return noStore({ tier, started: progress !== "included" && progress !== "retry",
+      ...(adminOrder && { adminOrder: true }), ...(progress === "scheduled" && { scheduled: true }) });
   } catch (error) { return errorResponse(error); }
 }
