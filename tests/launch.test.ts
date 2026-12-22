@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test, type TestContext } from "node:test";
 import headers from "next/headers";
-import { siteUrl, locales, marketPricing } from "../lib/core";
-import { comicIntent, comicPath, landingPath, languagePath } from "../lib/marketing/landing-paths";
+import { compareSales } from "../lib/server/offer-report";
+import { siteUrl, locales, marketPricing, offers, bundleSavings, addOnPrice } from "../lib/core";
+import { comicIntent, comicPath, landingPath, languagePath, offerPath } from "../lib/marketing/landing-paths";
 import { POST, DELETE } from "../app/api/analytics/route";
 import { GET as noScriptView } from "../app/api/meta/pageview/route";
 import { pixelPath, privateSurface } from "../lib/client/meta-pixel";
@@ -31,9 +32,39 @@ function request(consent: string, body: Record<string, unknown> = {}) {
   });
 }
 
+test("all four offers preserve only the selected product across languages and use the same USD prices", () => {
+  assert.equal(bundleSavings, 999);
+  assert.equal(addOnPrice, 1000);
+  for (const locale of locales) {
+    assert.deepEqual(offers.map(offer => marketPricing[locale][offer]), [1999, 1999, 2999, 3999]);
+    for (const offer of offers) {
+      const url = new URL(offerPath(locale, offer) + "&email=private#resume=private", siteUrl);
+      for (const target of locales) assert.equal(languagePath(locale, target, url), offerPath(target, offer));
+    }
+  }
+});
+
+test("sales comparisons keep older offers, individual products and currencies separate", () => {
+  const since = "2026-12-01T00:00:00Z";
+  const prior = "2026-11-30T23:59:59Z";
+  const sale = (paid_at: string, currency: string, subtotal_cents: number, offer?: string, refund_cents = 0) =>
+    ({ paid_at, currency, subtotal_cents, refund_cents, analytics_events: offer ? [{ properties: { offer } }] : [] });
+  const report = compareSales([sale(prior, "eur", 1999), sale(prior, "usd", 3999), sale(since, "usd", 1999, "video"),
+    sale(since, "usd", 1999, "comic", 500), sale(since, "usd", 2999, "bundle"), sale(since, "usd", 3999, "premium")], since);
+  const rows = (currency: string, name: string) => report.find(row => row.currency === currency && row.name === name)!;
+  assert.deepEqual(rows("USD", "total").recent, { orders: 4, subtotal: 10996, refunded: 500 });
+  assert.equal(rows("USD", "total").prior.subtotal, 3999);
+  assert.equal(rows("EUR", "legacy").prior.orders, 1);
+  assert.equal(rows("EUR", "total").recent.orders, 0);
+  assert.equal(rows("USD", "video").recent.refunded, 0);
+  assert.equal(rows("USD", "comic").recent.refunded, 500);
+  assert.equal(rows("USD", "bundle").recent.subtotal, 2999);
+  assert.equal(rows("USD", "premium").recent.orders, 1);
+});
+
 test("comic links keep only validated ad presets, prices and market when switching language", () => {
   assert.deepEqual(locales.map(lang => [marketPricing[lang].currency, marketPricing[lang].basic, marketPricing[lang].premium]),
-    [["usd",1999,3999],["eur",1999,3999],["eur",1999,3999],["brl",5900,11900],["mxn",24900,49900]]);
+    locales.map(() => ["usd",1999,3999]));
   for (const locale of locales) for (const intent of ["cat", "dog", "superhero"] as const) {
     const path = landingPath(locale, intent);
     assert.equal(comicIntent(locale, path), intent);

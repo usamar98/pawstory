@@ -1,4 +1,6 @@
 import { adminSession } from "@/lib/server/admin";
+import { fulfillmentTier } from "@/lib/core";
+import { recordOffer } from "@/lib/server/order-offer";
 import { filmSpec } from "@/lib/video";
 import { bindBundleVideo, validateBundleVideo } from "@/lib/server/bundle-video";
 import { prepareComicOrder } from "@/lib/server/comic-order";
@@ -17,18 +19,28 @@ export async function POST(request: Request) {
     if (!parsed.success) throw new RequestError("invalid", 422);
 
     const { projectId, tier, video } = parsed.data;
-    if (video && video.id !== projectId) throw new RequestError("invalid", 422);
+    const offer = parsed.data.offer ?? (tier === "premium" ? "premium" : "bundle");
+    if (fulfillmentTier(offer) !== tier || (offer === "comic" && video) || (video && video.id !== projectId)) throw new RequestError("invalid", 422);
     const spec = video && filmSpec(video.duration);
     const videoCents = spec ? spec.count * spec.cents : 0;
     const { locale, market, items, controls, ownerHash, petCount } = await prepareComicOrder("admin-test", parsed.data, videoCents);
     if (video) validateBundleVideo(video, tier, petCount);
     const order = await bookBudgetRpc<{ result: string; order_id?: string }>("create_admin_test_comic", {
       p_project_id: projectId, p_session_hash: ownerHash, p_admin_email: admin.email, p_tier: tier,
-      p_catalog_cents: market[tier], p_currency: market.currency, p_items: items,
+      p_catalog_cents: market[offer], p_currency: market.currency, p_items: items,
     }, controls, videoCents);
     if (order.result === "conflict") throw new RequestError("checkoutActive", 409);
     if (order.result === "budget") throw new RequestError("adminBudget", 429);
     if (!order.order_id) throw new RequestError("unavailable", 503);
+    if (order.result === "created") await recordOffer(order.order_id, locale, offer);
+    else if (parsed.data.offer) {
+      // Never change an earlier test's products on a repeated request.
+      const previous = await getOwnedOrder(order.order_id);
+      if (!previous || previous.project_id !== projectId || previous.tier !== tier ||
+        (previous.offer ?? (previous.tier === "basic" ? "bundle" : "premium")) !== offer) {
+        throw new RequestError("checkoutActive", 409);
+      }
+    }
     if (video) {
       // The order RPC can commit before the setup write returns. A retry
       // can complete that handoff, but must never restart a claimed film.

@@ -5,12 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, BookOpen, Film, ImagePlus, LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import type { Locale, Tier } from "@/lib/core";
+import { addOnPrice, bundleSavings, formatPrice, formatUSD, isId, type Locale, type Tier } from "@/lib/core";
+import { browserAttribution, track } from "@/lib/client/analytics";
+import { errorText, offerName } from "@/lib/messages";
+import type { PaymentMethod } from "@/lib/payment-methods";
+import { PaymentOptions } from "@/components/payment-options";
 import { phrase, type PhraseKey } from "@/lib/messages";
 import { editorText } from "@/lib/marketing/video-editor";
 import { availableRatios, filmSpec, includedDurations, motionText } from "@/lib/video";
 import { compressPhoto, photoTypes } from "@/lib/client/photos";
-import { saveSetup, type VideoSetup } from "@/lib/client/video-draft";
+import { readSetup, saveSetup, type VideoSetup } from "@/lib/client/video-draft";
 import { MusicPicker, musicReady } from "./music-picker";
 import { VideoControls } from "./video-controls";
 
@@ -41,23 +45,48 @@ function Controls({ locale, value, change, tier }: SetupProps & { tier?: Tier })
     setRatio={ratio => change({ ...value, ratio })} />;
 }
 
-export function VideoStarter({ locale, sample, admin = false }: { locale: Locale; sample: ReactNode; admin?: boolean }) {
+export type VideoStore = { seller: string[]; methods: PaymentMethod[]; available: boolean };
+export function VideoStarter({ locale, sample, admin = false, store }: { locale: Locale; sample: ReactNode; admin?: boolean; store?: VideoStore }) {
   const router = useRouter();
   const t = editorText(locale);
   const word = (key: PhraseKey) => phrase(locale, key);
   const [step, setStep] = useState(0);
   const [photo, setPhoto] = useState<{ file: File; url: string }>();
   const [setup, change] = useState(initialSetup);
+  const [book, setBook] = useState(false);
+  const [species, setSpecies] = useState<"cat" | "dog">("dog");
+  const [email, setEmail] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const requestId = useRef<string | null>(null);
+  const solo = !admin && !book && setup.duration === "30";
   const [agreed, agree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const labels = [word("bundlePhotoStep"), word("bundleMotionStep"), word("bundleMusicStep")];
   const tier = setup.duration === "30" ? "basic" : "premium";
+  useEffect(() => {
+    if (admin) return;
+    const key = new URLSearchParams(location.hash.slice(1)).get("resume");
+    if (!isId(key)) return;
+    let active = true;
+    void readSetup(key).then(draft => {
+      if (!active || !draft?.photo || draft.setup.duration !== "30") return;
+      requestId.current = key;
+      setPhoto({ file: draft.photo, url: URL.createObjectURL(draft.photo) });
+      setSpecies(draft.species ?? "dog");
+      change(draft.setup);
+      agree(true);
+      setStep(3);
+    }).catch(() => { if (active) setProblem(t.storage); });
+    return () => { active = false; };
+  }, [admin, t.storage]);
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
 
   async function choose(file: File) {
     setBusy(true);
+    requestId.current = null;
     setPhoto(undefined);
     agree(false);
     setProblem("");
@@ -74,34 +103,79 @@ export function VideoStarter({ locale, sample, admin = false }: { locale: Locale
     requestAnimationFrame(() => heading.current?.focus());
   }
 
+  async function checkout(file: File) {
+    const id = requestId.current ??= crypto.randomUUID();
+    const { sound, customMotion, ...options } = setup;
+    const video = { ...options, id, permission: true, music: sound.music,
+      ...(options.motion === "custom" && { customMotion: motionText(customMotion) }) };
+    let prepared: Blob | undefined;
+    if (sound.music === "upload" && sound.upload) {
+      try {
+        const { prepareMusic } = await import("@/lib/client/custom-music");
+        prepared = await prepareMusic(sound.upload, 30, new AbortController().signal);
+      } catch { setProblem(t.badMusic); return; }
+    }
+    const form = new FormData();
+    form.append("order", JSON.stringify({ offer: "video", email, consent, video, locale, species }));
+    form.append("photo", file);
+    form.append("attribution", JSON.stringify(browserAttribution()));
+    try { await saveSetup(id, { setup, photo: file, species, enabled: true, prepared }); }
+    catch { setProblem(t.storage); return; }
+    try {
+      const response = await fetch("/api/checkout", { method: "POST", body: form, signal: AbortSignal.timeout(55000) });
+      const result = await response.json();
+      if (!response.ok || !result.url) {
+        if (response.status === 409) requestId.current = null;
+        setProblem(errorText(locale, result.error || "unavailable"));
+        return;
+      }
+      track("checkout_started", locale, { offer: "video", tier: "basic" });
+      window.location.assign(result.url);
+    } catch { setProblem(word("network")); }
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || !photo || !agreed) return;
     if (step === 1 && setup.motion === "custom" && !motionText(setup.customMotion)) return setProblem(t.badMotion);
     if (step < 2) return move(step + 1);
     if (!validSetup(setup)) return setProblem(t.badMusic);
+    if (solo) {
+      if (step === 2) return move(3);
+      if (!consent || !confirmed || !store?.available) return;
+      setBusy(true);
+      setProblem("");
+      try { await checkout(photo.file); } finally { setBusy(false); }
+      return;
+    }
     setBusy(true);
     try {
       const key = crypto.randomUUID();
-      await saveSetup(key, { photo: photo.file, setup, enabled: true });
-      router.push(`/${locale}/create?tier=${tier}${admin ? "&test=bundle" : ""}#video=${key}`);
+      await saveSetup(key, { photo: photo.file, setup, species, enabled: true });
+      router.push(`/${locale}/create?offer=${tier === "premium" ? "premium" : "bundle"}${admin ? "&test=bundle" : ""}#video=${key}`);
     } catch {
       setBusy(false);
       setProblem(t.storage);
     }
   }
 
+  if (!admin) labels.push(word("bundleReview"));
   return <form className="movie-maker movie-starter" onSubmit={submit}>
     <div className="movie-controls">
       <ol className="bundle-steps">
         {labels.map((label, i) => <li key={label} aria-current={step === i ? "step" : undefined} data-past={step > i}>{i + 1} · {label}</li>)}
       </ol>
       <h2 className="ps-display" ref={heading} tabIndex={-1}>
-        {step === 0 ? word(admin ? "adminBundle" : "bundleTitle") : step === 1 ? t.motion : word("bundleMusicTitle")}
+        {step === 0 ? word(admin ? "adminBundle" : "videoOrder") : step === 1 ? t.motion : word(step === 2 ? "bundleMusicTitle" : "bundleReview")}
       </h2>
       <fieldset disabled={busy}>
         {step === 0 && <>
-          <p>{word(admin ? "adminBundleIntro" : "videoUnlock")}</p>
+          <p>{word(admin ? "adminBundleIntro" : "standaloneInfo")}</p>
+          {!admin && <label className="studio-field">{word("species")}
+            <select value={species} onChange={e => setSpecies(e.target.value === "cat" ? "cat" : "dog")}>
+              <option value="dog">{word("dog")}</option><option value="cat">{word("cat")}</option>
+            </select>
+          </label>}
           <label className="movie-upload bundle-picker">
             <input type="file" className="sr-only" accept={photoTypes.join(",")} aria-label={t.add} onChange={event => {
               const file = event.target.files?.[0];
@@ -118,20 +192,50 @@ export function VideoStarter({ locale, sample, admin = false }: { locale: Locale
             <span>{word("permissions")} <Link className="underline" href={`/${locale}/legal/privacy`}>{word("privacy")}</Link></span>
           </label>
         </>}
-        {step === 1 && <Controls locale={locale} value={setup} change={change} />}
+        {step === 1 && <>
+          <Controls locale={locale} value={setup} change={change} />
+          {!admin && <p className="bundle-summary">{offerName(locale, tier === "premium" ? "premium" : "video")} · {formatPrice(locale, tier === "premium" ? "premium" : "video")}</p>}
+        </>}
         {step === 2 && <>
           <p className="bundle-summary">{t[setup.motion]} · {t[setup.duration]} · {filmSpec(setup.duration).resolution} · {t[setup.ratio]}</p>
           <MusicPicker t={t} value={setup.sound} duration={Number(setup.duration)} change={sound => change({ ...setup, sound })} />
-          <p>{word("bundlePhoto")}</p>
+          {admin ? <p>{word("bundlePhoto")}</p> : tier === "premium" ?
+            <p className="bundle-summary">{offerName(locale, "premium")} · {formatPrice(locale, "premium")} · {word("bundlePhoto")}</p> :
+            <fieldset className="video-choices">
+              <legend>{word("offerChoice")}</legend>
+              <label><input type="radio" name="product" value="video" checked={!book} onChange={() => setBook(false)} />
+                <span>{offerName(locale, "video")} · {formatPrice(locale, "video")}</span></label>
+              <label><input type="radio" name="product" value="bundle" checked={book} onChange={() => setBook(true)} />
+                <span>{word("addBook").replace("{price}", formatUSD(locale, addOnPrice))}
+                  <small>{formatPrice(locale, "bundle")} · {word("saveBoth").replace("{price}", formatUSD(locale, bundleSavings))}</small></span></label>
+            </fieldset>}
+        </>}
+        {step === 3 && solo && <>
+          <div className="bundle-summary">
+            <strong>{offerName(locale, "video")} · {formatPrice(locale, "video")} · {word("payOnce")}</strong>
+            <p>{word("videoShort")} · {t[setup.motion]} · {t[setup.sound.music]}</p>
+          </div>
+          <label className="studio-field">{word("email")}
+            <input type="email" required autoComplete="email" maxLength={254} value={email}
+              onChange={e => setEmail(e.target.value.trimStart())} />
+            <small>{word("checkoutLink")}</small>
+          </label>
+          <label className="movie-permission"><input type="checkbox" required checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
+            <span>{word("bundleConfirm")}</span></label>
+          <label className="movie-permission"><input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} />
+            <span>{word("videoConsent")}</span></label>
+          <p className="studio-note">{word("taxNote")} <Link href={`/${locale}/legal/terms`}>{word("terms")}</Link> · <Link href={`/${locale}/legal/refunds`}>{word("refunds")}</Link></p>
+          <p className="studio-note"><Link href={`/${locale}/legal/contact#impressum`}>{word("sellerInfo")}</Link> · {store?.seller.join(" · ")}</p>
+          {store?.available ? <PaymentOptions locale={locale} methods={store.methods} /> : <p className="studio-error">{word("offerUnavailable")}</p>}
         </>}
       </fieldset>
       {problem && <p className="studio-error" role="alert">{problem}</p>}
       <div className="bundle-actions">
-        {step > 0 && <button type="button" className="site-button quiet" disabled={busy} onClick={() => move(step - 1)}>
+        {step > 0 && <button type="button" className="site-button quiet" disabled={busy} onClick={() => { requestId.current = null; setConfirmed(false); setConsent(false); move(step - 1); }}>
           <ArrowLeft size={16} />{word("back")}</button>}
-        <button type="submit" className="site-button" disabled={busy || !photo || !agreed || (step === 2 && !validSetup(setup))}>
-          {busy ? <LoaderCircle className="animate-spin" size={17}/> : step === 2 ? <BookOpen size={17}/> : null}
-          {word(step === 2 ? "bundleContinue" : "next")}<ArrowRight size={16} />
+        <button type="submit" className="site-button" disabled={busy || !photo || !agreed || (step === 2 && !validSetup(setup)) || (step === 3 && !store?.available)}>
+          {busy ? <LoaderCircle className="animate-spin" size={17}/> : step === 2 && !solo ? <BookOpen size={17}/> : null}
+          {word(step === 3 ? "goCheckout" : step === 2 ? solo ? "continueVideo" : "bundleContinue" : "next")}<ArrowRight size={16} />
         </button>
       </div>
       {admin ? <a className="bundle-recover" href="#admin">{t.adminChange}</a> :

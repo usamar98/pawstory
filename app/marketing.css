@@ -302,7 +302,7 @@ body:has(#page-content > .ps-front) {
 .ps-pricing .ps-shell > header p { color: #504b4b; font-size: 1.025rem; line-height: 1.5; margin-top: .95rem; text-wrap: pretty; }
 .ps-price-grid {
   display: flex;
-  gap: clamp(1.5rem, 3.1vw, 2.6rem);
+  gap: clamp(1rem, 2vw, 2rem);
   margin-top: clamp(3rem, 5vw, 4.2rem);
 }
 .ps-plan {
@@ -349,7 +349,11 @@ body:has(#page-content > .ps-front) {
 .ps-filmstrip span { position: relative; overflow: hidden; border-radius: 2px; }
 /* Show just the illustration at the top of each 900 × 1200 Super Milo page. */
 .ps-filmstrip img { position: absolute; max-width: none; width: 152%; height: auto; left: -26%; top: -8%; }
-.ps-plan h3 { font-size: clamp(1.45rem, 2.35vw, 1.95rem); font-weight: 900; letter-spacing: -.04em; line-height: 1.14; margin-top: .7rem; }
+.ps-offer-saving { font-weight: 750; color: var(--reel-red); }
+@container pricing (min-width: 550px) and (max-width: 970px) {
+  .ps-price-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 4rem; }
+}
+.ps-plan h3 { font-size: clamp(1.34rem, 2vw, 1.8rem); font-weight: 900; letter-spacing: -.04em; line-height: 1.14; margin-top: .7rem; }
 .ps-price { font-size: clamp(1.22rem, 1.85vw, 1.5rem); font-weight: 500; letter-spacing: -.025em; margin-top: .31rem; }
 .ps-plan ul { display: grid; gap: .45rem; padding-block: .88rem 1.32rem; }
 .ps-plan li { display: flex; align-items: start; gap: .6rem; font-size: clamp(.94rem, 1.32vw, 1rem); line-height: 1.42; text-wrap: pretty; }
@@ -412,7 +416,6 @@ body:has(#page-content > .ps-front) {
 .ps-perk-covers img:last-child { width: 60%; height: auto; aspect-ratio: 1; left: 5%; bottom: 3%; transform: rotate(-5deg); }
 
 @media (max-width: 959px) {
-  .ps-pricing .ps-shell:has(.ps-plan-ultimate) { max-width: 29rem; }
   .ps-contents ul { gap: 1.75rem; }
   .ps-contents h4 { font-size: 1.12rem; }
 }

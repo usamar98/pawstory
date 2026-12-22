@@ -1,5 +1,6 @@
 import "server-only";
-import { isLocale, type Locale, type Theme } from "@/lib/core";
+import { orderOffer } from "./order-offer";
+import { isLocale, type Locale, type Offer, type Theme } from "@/lib/core";
 import { adminSession } from "./admin";
 import { db } from "./db";
 import { isId, isToken, mayViewOrder } from "./security";
@@ -10,6 +11,7 @@ export type OrderSummary = {
   status: string;
   locale: Locale;
   tier: string;
+  offer?: Offer;
   is_admin_test: boolean;
   paid_at: string | null;
   confirmation_sent_at: string | null;
@@ -36,7 +38,7 @@ export async function getOwnedOrder(id: string) {
   if (projectError) throw projectError;
   if (!project || project.deleted_at || !await mayViewOrder(order.id, project.session_hash,
     order.is_admin_test ? email : undefined, order.project_id)) return null;
-  return { ...order, removalRequested: Boolean(project.photos_deletion_requested_at || project.photos_deleted_at) };
+  return { ...order, offer: await orderOffer(id), removalRequested: Boolean(project.photos_deletion_requested_at || project.photos_deleted_at) };
 }
 
 type ItemRow = {

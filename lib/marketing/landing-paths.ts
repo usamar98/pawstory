@@ -1,4 +1,4 @@
-import { locales, styles, themes, tiers, type Tier, type Locale } from "../core";
+import { bookOffers, type Offer, locales, styles, themes, tiers, type Tier, type Locale } from "../core";
 
 // Only slugs travel with the language picker and the redirect handler.
 export const landingIntents = ["cat", "dog", "memorial", "superhero"] as const;
@@ -62,6 +62,12 @@ export function comicPath(locale: Locale, intent?: LandingIntent, tier?: Tier) {
   return `/${locale}/create` + (params.size ? "?" + params : "");
 }
 
+export function offerPath(locale: Locale, offer: Offer, intent?: LandingIntent) {
+  if (offer === "video") return `/${locale}/pet-video-maker?offer=video`;
+  const base = comicPath(locale, intent);
+  return base + (base.includes("?") ? "&" : "?") + "offer=" + offer;
+}
+
 export function landingParams(locale?: Locale) {
   const variants = locale ? [locale] : locales;
   return variants.flatMap((variant) => landingIntents.map((intent) => ({ locale: variant, slug: slugs[variant][intent] })));
@@ -84,11 +90,12 @@ export function languagePath(locale: Locale, target: Locale, location: Pick<URL,
   }
   const intent = findIntent(locale, slug);
   if (intent) return landingPath(target, intent);
+  if (slug === "pet-video-maker" && new URLSearchParams(location.search).get("offer") === "video") return offerPath(target, "video");
   if (slug === "pet-video-maker" || slug === "recover") return home + "/" + slug;
   if (slug !== "create") return home;
   const original = new URLSearchParams(location.search);
   const presets = new URLSearchParams();
-  for (const [key, choices] of Object.entries({ theme: themes, style: styles, tier: tiers, species: ["dog", "cat"] })) {
+  for (const [key, choices] of Object.entries({ theme: themes, style: styles, tier: tiers, offer: bookOffers, species: ["dog", "cat"] })) {
     const selected = choices.find(value => value === original.get(key));
     if (selected) presets.set(key, selected);
   }

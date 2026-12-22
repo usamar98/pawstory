@@ -5,18 +5,18 @@ import { db } from "./db";
 import { getOwnedOrder, type OrderSummary } from "./orders";
 import { RequestError } from "./security";
 
-type VideoOrder = Pick<OrderSummary, "paid_at" | "status" | "is_admin_test" | "tier">;
+type VideoOrder = Pick<OrderSummary, "paid_at" | "status" | "is_admin_test" | "tier" | "offer">;
 
 // A customer order always requires Stripe confirmation, even for an admin.
 export function paidVideoTier(order: VideoOrder | null): Tier | undefined {
-  if (!order?.paid_at || order.is_admin_test || !["paid", "generating", "completed", "generation_failed"].includes(order.status)) return;
+  if (!order?.paid_at || order.offer === "comic" || order.is_admin_test || !["paid", "generating", "completed", "generation_failed"].includes(order.status)) return;
   return tiers.find(tier => tier === order.tier);
 }
 
 // Only call after getOwnedOrder verifies the founder cookie, email and
 // project ownership, or after the worker verifies a sealed admin request.
 export function testVideoTier(order: VideoOrder | null): Tier | undefined {
-  if (order?.is_admin_test !== true || order.paid_at !== null ||
+  if (order?.is_admin_test !== true || order.offer === "comic" || order.paid_at !== null ||
     !["generating", "completed", "generation_failed"].includes(order.status)) return;
   return tiers.find(tier => tier === order.tier);
 }

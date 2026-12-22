@@ -40,9 +40,9 @@ The handler streams the finished files in chunks to support books larger than [V
 
 The optional [browser AAC encoder and FFmpeg notices](public/licenses/video-audio.txt) include source and rebuild links. The editor loads the encoder only if the browser cannot encode AAC natively.
 
-Each paid comic order includes one downloadable AI video with optional music. Basic includes 30 seconds at 720p. Premium and the optional Ultimate tier include either 60 or 120 seconds at 1080p. New videos cannot be three minutes long. Already issued signed continuations can finish their original sequences.
+Videos are sold separately or with a comic. A 30-second MP4 uses 720p. The Premium bundle includes a choice of 60 or 120 seconds at 1080p. Existing orders keep their original video access and issued continuations.
 
-- Buyers can start with the book or the video. The video editor carries a local photo and settings into the comic wizard. Both paths end in one order review and a single Stripe line item. A buyer can confirm the video now or keep it for later. The private order link shows independent progress and access to both products.
+- Buyers can start with either product and add the other for $10 before checkout. A video-only order goes directly from photo, movement and music to review. It creates no comic preview or book job. A comic-only order has no video access. For a bundle, customers can confirm both products for automatic generation or defer video creation using their private order link.
 - The existing minute cron submits confirmed videos after payment reconciliation even when the customer has closed the tab. It rechecks the paid order, ownership, photo availability, plan and budget before submission. Deferred videos remain available in the order editor.
 - Set `NEXT_PUBLIC_APP_URL`, `FAL_KEY`, `SESSION_SECRET`, the hosted Supabase URL and the service role as described below. A blank `ENABLE_VIDEOS` follows `ENABLE_PREVIEWS`. Use `true` or `false` for independent control. Video requests reuse the existing Supabase rate limiter and settings. Each customer scene requires a verified paid order and the buyer’s session or private order access. Free previews, admin comic tests, deleted projects and refunded orders cannot start videos.
 - Signed-in founders can choose **Test an AI video** on the dashboard or visit `/en/pet-video-maker#admin` in the same browser. Choose Basic for 30 seconds or Premium for one or two minutes. Opening the editor costs nothing. Each plan has a separate local draft. Admin tests have no per-browser, IP or daily count limit and use no customer video slots. An explicit private order link still opens that purchase with the usual customer limits.
@@ -95,26 +95,24 @@ Sign in before creating the preview. Admin previews use a private project-specif
 
 ## Configure Stripe Checkout
 
-Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` for the same Stripe environment. Keep `STRIPE_AUTOMATIC_TAX=false` unless Stripe Tax is configured. Checkout creates a single [inline price](https://docs.stripe.com/products-prices/manage-prices#inline-pricing) using the saved preview’s locale and selected package. No catalog setup is required. The amounts in `marketPricing` in [lib/core.ts](lib/core.ts) drive the storefront, order and Checkout Session. Germany and France share the EUR prices.
+Set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` for the same Stripe environment. Keep `STRIPE_AUTOMATIC_TAX=false` unless Stripe Tax is configured. Checkout creates a single [inline price](https://docs.stripe.com/products-prices/manage-prices#inline-pricing) for the selected offer in US dollars. All languages use the same amounts from [lib/core.ts](lib/core.ts). The server chooses the amount and disables Stripe Adaptive Pricing. The amounts below exclude any applicable tax.
 
-| Plan | USD | EUR | BRL | MXN |
-| --- | ---: | ---: | ---: | ---: |
-| Basic | 19.99 | 19.99 | 59.00 | 249.00 |
-| Premium | 39.99 | 39.99 | 119.00 | 499.00 |
-| Ultimate Gift Bundle | 59.99 | 59.99 | 179.00 | 749.00 |
+| Offer | USD | Included | English entry point |
+| --- | ---: | --- | --- |
+| Comic only | 19.99 | 6 pages for 1 pet | `/en/create?offer=comic` |
+| Video only | 19.99 | 30 seconds in 720p | `/en/pet-video-maker?offer=video` |
+| Comic + video | 29.99 | Both standard products, saving $9.99 | `/en/create?offer=bundle` |
+| Premium | 39.99 | 12 pages for up to 2 pets plus a 1 or 2 minute video in 1080p | `/en/create?offer=premium` |
+
+Replace `en` with `de`, `fr`, `pt-br` or `es` for a localized entry point. The founder dashboard compares paid orders and sales by offer against the previous period, excluding admin tests and separating currencies. Earlier orders retain their original fulfillment.
+
+The unique service-only `order_offer:<order_id>` record in `analytics_events` is required for fulfillment. Retain it for the lifetime of the order, independently of optional visitor analytics and temporary video setup records. Older purchases without a marker retain the original tier benefits.
 
 ### Payment options
 
 The production Vercel prebuild checks for a [Stripe payment method configuration](https://docs.stripe.com/payments/payment-method-configurations) named **MyPawStory comics**. If the account default already requests all supported methods, Checkout can use that default. Otherwise the script requests an app-specific configuration once using the existing Stripe key. It never edits the account default or an existing configuration. If the key cannot manage configurations, the app can still use the existing Stripe settings.
 
-| Customer currency | Options in addition to cards, Apple Pay, Google Pay and Link |
-| --- | --- |
-| USD | Amazon Pay, Klarna and Cash App Pay |
-| EUR | Klarna and Amazon Pay for eligible European businesses |
-| BRL | Pix |
-| MXN | Eligible card wallets |
-
-Stripe decides which methods can appear for each purchase. Check **MyPawStory comics** or the default under [Payment methods](https://dashboard.stripe.com/settings/payment_methods) if a method needs merchant review. Redeploy after Dashboard changes to refresh the informational lists on the static pages. Only method names are passed to the browser. A missing method list does not block checkout. OXXO is excluded because Stripe [cannot return those cash payments to the original payment method](https://docs.stripe.com/payments/oxxo). PayPal requires a separate account.
+Stripe can offer cards, Apple Pay, Google Pay, Link, Amazon Pay, Klarna and Cash App Pay for eligible USD payments. Stripe decides which methods can appear for each purchase. Check **MyPawStory comics** or the default under [Payment methods](https://dashboard.stripe.com/settings/payment_methods) if a method needs merchant review. Redeploy after Dashboard changes to refresh the informational lists on the static pages. Only method names are passed to the browser. A missing method list does not block checkout. OXXO is excluded because Stripe [cannot return those cash payments to the original payment method](https://docs.stripe.com/payments/oxxo). PayPal requires a separate account.
 
 Pricing and the order form display locally hosted SVGs from [Stripe’s payment method directory](https://stripe.com/payments/payment-methods) for eligible methods. Each logo in `public/art/payments` uses its brand name as alternative text. Stripe controls the final list and payment buttons on hosted Checkout.
 
@@ -130,7 +128,7 @@ Register the HTTPS webhook destination `/api/webhooks/stripe`. Set `STRIPE_SECRE
 - `refund.updated`
 - `charge.updated` for payment fees when the settlement currency matches the order currency
 
-Checkout rejects client-supplied pricing. The signed webhook checks the payment against the saved order before fulfillment. Keep separate test and live credentials. Existing Checkout Sessions can still be resumed. After deploying this version, remove any legacy per-currency Price ID settings. Keep the Stripe products and prices for historical payments. [Stripe Checkout fulfillment](https://docs.stripe.com/checkout/fulfillment.md?ui=full-page) · [Stripe webhook signatures](https://docs.stripe.com/webhooks/signature)
+Checkout rejects client-supplied pricing. The signed webhook checks the payment against the saved order before fulfillment. Keep separate test and live credentials. Earlier Stripe sessions remain valid under their original terms. New orders use inline prices. Keep the Stripe products and prices for historical payments. [Stripe Checkout fulfillment](https://docs.stripe.com/checkout/fulfillment.md?ui=full-page) · [Stripe webhook signatures](https://docs.stripe.com/webhooks/signature)
 
 Checkout requires a monitored `SUPPORT_EMAIL`. The public policy pages can also display `MERCHANT_NAME` and `MERCHANT_ADDRESS` when configured. These two settings are optional for the app. Stripe account verification and applicable seller disclosure obligations still apply. Confirm what you need to publish in each market before taking orders. See [Stripe’s account setup guide](https://docs.stripe.com/get-started/account/set-up).
 
@@ -140,8 +138,8 @@ Set tax treatment and checkout disclosures with your merchant adviser before ena
 
 1. Import the source into Vercel, select Node.js 22, and configure the environment from [.env.example](.env.example). Use `NEXT_PUBLIC_APP_URL=https://www.mypawstory.app`. The display name and verified public origin are fixed in `lib/brand.ts`. The build uses Webpack for Windows sandbox compatibility.
 2. Deploy on Vercel Pro or Enterprise for the included minute cron in [vercel.json](vercel.json). Vercel sends the `CRON_SECRET` bearer value to `/api/cron`. A different hosted scheduler can call the same endpoint every minute if you remove the Vercel schedule and confirm the host’s function time limit. Check an authenticated cron run and monitor its failures. [Vercel cron limits](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing)
-3. On a hosted test deployment, enable previews and use Stripe test-mode credentials with `ENABLE_CHECKOUT=true`. Create a cover from your own photos and complete a Basic and a Premium test order. Verify email recovery from a fresh browser, paid job progress after closing the tab, the PDF and reader, a revoked public link, upload erasure, behavior under duplicate webhook delivery, and a partial and full test refund. Run a delayed test payment if you intend to offer delayed methods.
-4. Review provider invoices, rendering quality, locale copy, and end-to-end latency. Confirm compliance and the live checkout totals and webhook settings before enabling live checkout. The Ultimate bundle remains opt-in and includes the selected adventure plus two other distinct adventures in catalog order. Validate its margin and delivery time before enabling it.
+3. On a hosted test deployment, enable previews and use Stripe test-mode credentials with `ENABLE_CHECKOUT=true`. Create a cover from your own photos and check each of the four offers, including video-only checkout without a cover. Verify email recovery from a fresh browser, paid job progress after closing the tab, the PDF and reader, a revoked public link, upload erasure, behavior under duplicate webhook delivery, and a partial and full test refund. Run a delayed test payment if you intend to offer delayed methods.
+4. Review provider invoices, rendering quality, locale copy, and end-to-end latency. Confirm compliance and the live checkout totals and webhook settings before enabling live checkout.
 
 ## Estimated generation costs
 
@@ -152,7 +150,7 @@ These are starting USD estimates from the configured allowances. The table cover
 | Free preview | $0.10 | $0.20 | 1 cover at 1K |
 | Basic | $0.53 | $0.71 | 6 pages and 1 cover at 1K |
 | Premium | $1.34 | $1.58 | 12 pages and 1 cover at 2K |
-| Ultimate Gift Bundle | $4.02 | $4.74 | 3 stories at Premium quality |
+| Legacy Ultimate Gift Bundle | $4.02 | $4.74 | 3 stories at Premium quality |
 
 The reservations leave room for two extra paid illustrations per story or one extra preview and a second LLM attempt. The worker records usage and estimates, prevents over-reservation, and refuses to replay submissions with an unconfirmed provider receipt. Measure actual costs with your billing accounts before launch. At a 5% preview-to-purchase rate, $0.10 per preview would add about $2.00 in expected preview costs per paid order. [fal model pricing](https://fal.ai/nano-banana-2.1#pricing) · [OpenAI model pricing](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
 

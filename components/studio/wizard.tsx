@@ -4,8 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Camera, Check, CircleCheck, CloudUpload, LockKeyhole, PawPrint, Sparkles, Star, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { formatPrice, isLocale, isId, isTierListed, plans, styles, themes, tiers, traits, type ActiveTheme, type Locale, type PetInput, type ProjectInput, type Style, type Theme, type Tier } from "@/lib/core";
-import { comicFeatures, errorText, phrase, styleName, themeName, traitName, type PhraseKey } from "@/lib/messages";
+import { addOnPrice, bookOffers, bundleSavings, formatPrice, formatUSD, fulfillmentTier, isLocale, isId, plans, styles, themes, traits, type BookOffer, type ActiveTheme, type Locale, type PetInput, type ProjectInput, type Style, type Theme, type Tier } from "@/lib/core";
+import { comicFeatures, errorText, offerName, phrase, styleName, themeName, traitName, type PhraseKey } from "@/lib/messages";
 import { browserAttribution, rememberAttribution, track } from "@/lib/client/analytics";
 import { prepareComicPhoto, photoTypes } from "@/lib/client/photos";
 import { selectComicPhotos, type PhotoQuality } from "@/lib/client/photo-selection";
@@ -37,6 +37,7 @@ type Preview = {
   adminOrderId?: string;
   removalRequested?: boolean;
   available: Record<Tier, boolean>;
+  videoAvailable?: boolean;
 };
 const emptyPet = (): PetDraft => ({ name: "", species: "dog", traits: [], photos: [] });
 const stepLabels = ["photos", "details", "theme", "style"] as const;
@@ -59,7 +60,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
   const [permission, setPermission] = useState(false);
   const [theme, setTheme] = useState<ActiveTheme | undefined>(themes[0]);
   const [style, setStyle] = useState<Style>("classic");
-  const [tier, setTier] = useState<Tier>("premium");
+  const [offer, setOffer] = useState<BookOffer>("comic");
   const [project, setProject] = useState<string>();
   const [preview, setPreview] = useState<Preview>();
   const [error, setError] = useState("");
@@ -81,7 +82,20 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
   const capacity = (index: number) => maxCandidates - photoCount - pets.filter((pet, i) => i !== index && !pet.photos.length).length;
   const adminTest = preview?.adminTest === true;
   const canSelect = (option: Tier) => Boolean(preview?.available[option] && preview.petCount <= plans[option].maxPets);
-  const selectedTier = canSelect(tier) ? tier : tiers.find(canSelect) ?? tier;
+  const canChoose = (option: BookOffer) => canSelect(fulfillmentTier(option)) && (option === "comic" || preview?.videoAvailable !== false);
+  const selectedOffer = canChoose(offer) ? offer : bookOffers.find(canChoose) ?? offer;
+  const selectedTier = fulfillmentTier(selectedOffer);
+  const hasVideo = selectedOffer !== "comic";
+  const startVideo = hasVideo && withVideo;
+  function chooseOffer(choice: BookOffer) {
+    setOffer(choice);
+    selectVideo(choice !== "comic");
+    setConsent(false);
+    const url = new URL(location.href);
+    url.searchParams.set("offer", choice);
+    url.searchParams.delete("tier");
+    history.replaceState(history.state, "", url);
+  }
   const settings = fitSetup(setup, selectedTier, preview?.petCount);
   const choices = editorText(locale);
 
@@ -123,13 +137,15 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
       }
       const initialTheme = themes.find((choice) => choice === initial.get("theme"));
       const initialStyle = styles.find((choice) => choice === initial.get("style"));
-      const initialTier = tiers.find((choice) => choice === initial.get("tier"));
+      const selected = bookOffers.find(choice => choice === initial.get("offer"))
+        ?? (initial.get("tier") === "premium" ? "premium" : testing || location.hash.includes("video=") ? "bundle" : "comic");
       const initialProject = initial.get("preview");
       const species = initial.get("species");
       if (species === "cat" || species === "dog") setPets(current => current.map((pet, i) => i === 0 ? { ...pet, species } : pet));
       if (initialTheme || species === "dog") setTheme(initialTheme);
       if (initialStyle) setStyle(initialStyle);
-      if (initialTier) setTier(initialTier);
+      setOffer(selected);
+      setWithVideo(selected !== "comic");
       const videoId = new URLSearchParams(location.hash.slice(1)).get("video");
       const saved = isId(initialProject) ? initialProject.toLowerCase() : undefined;
       if (saved) setProject(saved);
@@ -143,14 +159,14 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
           if (!mounted.current) return;
           const url = URL.createObjectURL(prepared.file);
           draftUrls.current.add(url);
-          setPets([{ ...emptyPet(), photos: [{ ...prepared, url, pinned: true }] }]);
+          setPets([{ ...emptyPet(), species: data.species ?? "dog", photos: [{ ...prepared, url, pinned: true }] }]);
           setPermission(true);
           setHandoff(key);
           setStep(1);
           if (!testing) track("photo_uploaded", locale);
         }
         setSetup(data.setup);
-        setWithVideo(data.enabled);
+        setWithVideo(selected !== "comic" && data.enabled);
       }).catch(() => { if (!saved && mounted.current) setError("photoInvalid"); })
         .finally(() => { if (mounted.current) setRestoringVideo(false); });
     });
@@ -281,6 +297,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
     setConsent(false);
     setSetup(initialSetup());
     setHandoff(undefined);
+    setOffer(testRequested ? "bundle" : "comic");
     selectVideo(testRequested);
     setEmail("");
     setDedication("");
@@ -319,12 +336,12 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
         setError(output.error || "unavailable");
         return;
       }
-      if (withVideo) {
+      if (startVideo) {
         await saveSetup(output.projectId, { setup, enabled: true }).catch(() => undefined);
         if (handoff) void clearSetup(handoff).catch(() => undefined);
       }
       setProject(output.projectId);
-      history.replaceState(null, "", `/${locale}/create?preview=${output.projectId}&tier=${tier}${testRequested ? "&test=bundle" : ""}`);
+      history.replaceState(null, "", `/${locale}/create?preview=${output.projectId}&offer=${offer}${testRequested ? "&test=bundle" : ""}`);
       requestAnimationFrame(() => heading.current?.focus());
     } catch { setError("network"); }
     finally { setSubmitting(false); }
@@ -332,15 +349,15 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
 
   async function submitOrder(event: FormEvent) {
     event.preventDefault();
-    if (!project || submitting || !canSelect(selectedTier) || (!adminTest && (!consent || coverState !== "ready"))) return;
+    if (!project || submitting || !canChoose(selectedOffer) || (!adminTest && (!consent || coverState !== "ready"))) return;
     if (testRequested && !adminTest) return;
-    if (withVideo && (!videoConfirmed || !validSetup(settings))) return;
+    if (startVideo && (!videoConfirmed || !validSetup(settings))) return;
     setError("");
     setSubmitting(true);
     try {
       let video: FilmChoice | undefined;
       let prepared: Blob | undefined;
-      if (withVideo) {
+      if (startVideo) {
         const { sound, customMotion, ...options } = settings;
         video = { ...options, id: project, music: sound.music, permission: true,
           ...(options.motion === "custom" && { customMotion: motionText(customMotion) }) };
@@ -351,7 +368,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
           } catch { setError("badMusic"); return; }
         }
       }
-      const order = { projectId: project, tier: selectedTier, dedication: selectedTier === "basic" ? "" : dedication, video };
+      const order = { projectId: project, offer: selectedOffer, tier: selectedTier, dedication: selectedTier === "basic" ? "" : dedication, video };
       const response = await fetch(adminTest ? "/api/admin/comics" : "/api/checkout", {
         method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout?.(55_000),
         body: JSON.stringify(adminTest ? order : { ...order, email, consent }),
@@ -366,7 +383,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
       } else {
         await clearSetup(project).catch(() => undefined);
       }
-      if (!adminTest && result.url.startsWith("https://")) track("checkout_started", locale, { tier: selectedTier });
+      if (!adminTest && result.url.startsWith("https://")) track("checkout_started", locale, { tier: selectedTier, offer: selectedOffer });
       location.assign(result.url);
     } catch { setError("network"); }
     finally { setSubmitting(false); }
@@ -429,34 +446,42 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
     ) : <form onSubmit={submitOrder}>
       <fieldset className="studio-options studio-offers studio-offer-options">
         <legend className="sr-only">{t(adminTest ? "adminComic" : "pricing")}</legend>
-        {tiers.filter(option => isTierListed(option) && (!adminTest || canSelect(option))).map(option => {
-          const selectable = canSelect(option);
-          const features = comicFeatures(locale, option);
+        {bookOffers.map(option => {
+          const production = fulfillmentTier(option);
+          const selectable = canChoose(option);
+          const features = comicFeatures(locale, production);
+          const details = [
+            ...(option === "comic" ? [] : [`${features.video} · ${features.lengths}`]),
+            features.reader, features.covers, ...features.extras,
+          ];
           return <label className="studio-option plan" key={option}>
-            <input type="radio" name="package" value={option} checked={selectedTier === option} disabled={!selectable} onChange={() => { setTier(option); setVideoConfirmed(false); }} />
+            <input type="radio" name="package" value={option} checked={selectedOffer === option} disabled={!selectable}
+              onChange={() => chooseOffer(option)} />
             <span className="studio-plan-name">
-              <strong>{t(option)}</strong>
-              {!adminTest && selectable && option === "premium" && <span>{t("recommended")}</span>}
+              <strong>{offerName(locale, option)}</strong>
+              {!adminTest && selectable && option === "bundle" && <span>{t("recommended")}</span>}
             </span>
             {!adminTest && <span className="studio-price">{formatPrice(locale, option)} <small>{t("payOnce")}</small></span>}
             <span className="studio-plan-spec">{features.pages} · {features.pets}</span>
-            {selectable ? (adminTest ? [features.lengths] :
-              [`${features.video} · ${features.lengths}`, features.reader, features.resolution, features.covers, ...features.extras]).map(feature => (
+            {selectable ? details.map(feature => (
               <span className="studio-plan-feature" key={feature}><Check size={15} aria-hidden="true" />{feature}</span>
-            )) : <span className="studio-option-note">{t(preview.available[option] ? "planPets" : "offerUnavailable")}</span>}
+            )) : <span className="studio-option-note">{t(preview.available[production] && preview.petCount > plans[production].maxPets ? "planPets" : "offerUnavailable")}</span>}
+            {!adminTest && option === "bundle" && <strong className="offer-saving">{t("saveBoth").replace("{price}", formatUSD(locale, bundleSavings))}</strong>}
           </label>;
         })}
       </fieldset>
-      {canSelect(selectedTier) && <>
+      {canChoose(selectedOffer) && (hasVideo ? <>
         <p className="studio-note">{adminTest ? choices.adminNote : t("deliverySteps")}</p>
-        <BundleVideo locale={locale} admin={adminTest} tier={selectedTier} project={project!} value={settings} enabled={withVideo}
+        <BundleVideo locale={locale} admin={adminTest} tier={selectedTier} project={project!} value={settings} enabled={startVideo}
           pets={preview.pets?.map(pet => pet.name) ?? [t("details")]} toggle={selectVideo}
           change={value => { setSetup(value); setVideoConfirmed(false); }} confirmed={videoConfirmed} confirm={setVideoConfirmed} />
-      </>}
-      {canSelect(selectedTier) ? <section className="studio-card">
+      </> : canChoose("bundle") && <button className="site-button secondary" type="button" onClick={() => chooseOffer("bundle")}>
+        {adminTest ? t("adminBundle") : t("addFilm").replace("{price}", formatUSD(locale, addOnPrice))}
+      </button>)}
+      {canChoose(selectedOffer) ? <section className="studio-card">
         <div className="studio-fields">
           {adminTest ? <p className="studio-note">{t("adminTestNote")}</p> :
-            <label className="studio-field"><span>{t("email")}</span><input type="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value.trimStart())} /><small className="studio-note">{t("emailNote")}</small></label>}
+            <label className="studio-field"><span>{t("email")}</span><input type="email" autoComplete="email" required maxLength={254} value={email} onChange={(event) => setEmail(event.target.value.trimStart())} /><small className="studio-note">{t("checkoutLink")}</small></label>}
           {selectedTier !== "basic" && <div>
             <label className="studio-field"><span>{t("dedication")} <small>({t("optional")})</small></span>
               <input maxLength={200} value={dedication} onChange={(event) => setDedication(event.target.value)} />
@@ -466,11 +491,11 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
         </div>
         <div className="studio-seller">
           <h2>{t("bundleReview")}</h2>
-          <strong>{t(selectedTier)}{!adminTest && <> · {formatPrice(locale, selectedTier)} · {t("payOnce")}</>}</strong>
+          <strong>{offerName(locale, selectedOffer)}{!adminTest && <> · {formatPrice(locale, selectedOffer)} · {t("payOnce")}</>}</strong>
           <p>{t("bundleBook")} · {comicFeatures(locale, selectedTier).pages}</p>
-          <p>{t("bundleVideo")} · {withVideo
+          {hasVideo && <p>{t("bundleVideo")} · {startVideo
             ? [t(adminTest ? "adminNow" : "bundleSummary"), choices[settings.duration], choices[settings.motion], choices[settings.sound.music]].join(" · ")
-            : t("bundleLater")}</p>
+            : t("bundleLater")}</p>}
           {!adminTest && <>
             <p>{t("digitalFormat")}</p>
             <Link className="underline" href={`/${locale}/legal/contact#impressum`}>{t("sellerInfo")}</Link>
@@ -483,9 +508,9 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
           <PaymentOptions locale={locale} methods={methods} />
         </>}
         {feedback}
-        <button type="submit" className="site-button" disabled={submitting || (!adminTest && coverState !== "ready") || (withVideo && !validSetup(settings))}>
+        <button type="submit" className="site-button" disabled={submitting || (!adminTest && coverState !== "ready") || (startVideo && !validSetup(settings))}>
           {!adminTest && <LockKeyhole size={16} aria-hidden="true"/>}
-          {t(submitting ? "busy" : adminTest ? withVideo ? "adminBoth" : "generateTestComic" : "goCheckout")}
+          {t(submitting ? "busy" : adminTest ? startVideo ? "adminBoth" : "generateTestComic" : "goCheckout")}
           {adminTest && <ArrowRight size={16} aria-hidden="true"/>}
         </button>
       </section> : <p className="studio-error">{t(adminTest ? "adminUnavailable" : "offerUnavailable")}</p>}
@@ -497,7 +522,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
 
   return <main className="studio-page"><div className="studio-shell">
     {(handoff || testRequested) && <p className="bundle-summary">{handoff
-      ? t(testRequested ? "adminBundleSaved" : "bundleSaved") : t("adminBundle") + " · " + t("adminTestNote")}</p>}
+      ? t(testRequested ? "adminBundleSaved" : "bundleSaved") : t(offer === "comic" ? "testBook" : "adminBundle") + " · " + t("adminTestNote")}</p>}
     <ol className="studio-steps">
       {stepLabels.map((label, index) => <li key={label}>
         {index < step ? <button type="button" onClick={() => move(index)}>{t(label)} <CircleCheck size={14} aria-hidden="true"/></button>
@@ -507,7 +532,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
     <div className="studio-heading"><h1 ref={heading} tabIndex={-1}>{t(stepTitles[step])}</h1><p>{t(stepDescriptions[step])}</p></div>
     <form onSubmit={continueWizard}>
       {step === 0 && <>
-        <p className="studio-upload-price">{t("digitalPrice").replace("{price}", formatPrice(locale, "basic"))} · {t("digitalFormat")}</p>
+        {!testRequested && <p className="studio-upload-price">{offerName(locale, pets.length > 1 ? "premium" : offer)} · {formatPrice(locale, pets.length > 1 ? "premium" : offer)} · {t("digitalFormat")}</p>}
         {pets.map((pet, index) => <section key={index} className="studio-card">
           {index > 0 && <div className="studio-card-head"><h2>{t("secondPet")}</h2><button type="button" className="site-button quiet" disabled={processing !== undefined} onClick={() => {
             pet.photos.forEach(releasePhoto); setPets((current) => current.slice(0, 1)); requestId.current = undefined;
@@ -562,7 +587,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
           <button type="button" className="site-button secondary" disabled={processing !== undefined || photoCount >= maxCandidates} onClick={() => { setPets([...pets, emptyPet()]); requestId.current = undefined; }}>
             <PawPrint size={17} aria-hidden="true"/>{t("addPet")}
           </button>
-          <span className="studio-note">{photoCount >= maxCandidates ? t("makeRoom") : t("secondPetNote").replace("{price}", formatPrice(locale, "premium"))}</span>
+          <span className="studio-note">{photoCount >= maxCandidates ? t("makeRoom") : testRequested ? t("premium") : t("secondPetNote").replace("{price}", formatPrice(locale, "premium"))}</span>
         </div>}
         <label className="studio-checkbox"><input required type="checkbox" checked={permission} onChange={(event) => setPermission(event.target.checked)} /><span>{t("permissions")} <Link className="underline" href={`/${locale}/legal/privacy`}>{t("privacy")}</Link></span></label>
       </>}

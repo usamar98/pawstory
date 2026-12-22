@@ -1,6 +1,6 @@
 import { videoReference } from "@/lib/server/bundle-video";
 import { adminSession } from "@/lib/server/admin";
-import { adminComicAvailability, salesAvailability } from "@/lib/server/config";
+import { adminComicAvailability, salesAvailability, videoEnabled } from "@/lib/server/config";
 import { db, runtimeSettings, signPrivate } from "@/lib/server/db";
 import { getAdminTestOrderId } from "@/lib/server/orders";
 import { getOwnedPreview } from "@/lib/server/preview";
@@ -39,7 +39,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         pets: item.project.input.pets.map(({ name, habits }: { name: string; habits?: string }) => ({ name, habits })),
       }),
       status: item.status, title: item.title, intro: item.intro, style: item.project.input.style,
-      theme: item.project.input.theme, petCount: item.project.input.pets.length, available,
+      theme: item.project.input.theme, petCount: item.project.input.pets.length, available, videoAvailable: videoEnabled(),
       ...(admin && { adminTest: true, adminOrderId }),
       removalRequested: Boolean(item.project.photos_deletion_requested_at || item.project.photos_deleted_at),
       ...(item.status === "completed" && item.cover_path ? { cover: `/api/preview/${id}?cover` } : {}),

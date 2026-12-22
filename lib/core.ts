@@ -60,26 +60,32 @@ export const plans = {
   ultimate: { pages: 12, stories: 3, maxPets: 2, quality: "premium" },
 } as const;
 
-export const marketPricing = {
-  en: { currency: "usd", basic: 1999, premium: 3999, ultimate: 5999 },
-  de: { currency: "eur", basic: 1999, premium: 3999, ultimate: 5999 },
-  fr: { currency: "eur", basic: 1999, premium: 3999, ultimate: 5999 },
-  "pt-br": { currency: "brl", basic: 5900, premium: 11900, ultimate: 17900 },
-  es: { currency: "mxn", basic: 24900, premium: 49900, ultimate: 74900 },
-} as const;
+// Offers describe what was sold. Tiers describe the existing production
+// settings and remain readable for historical orders in every currency.
+export const offers = ["comic", "video", "bundle", "premium"] as const;
+export const bookOffers = ["comic", "bundle", "premium"] as const;
+export type Offer = (typeof offers)[number];
+export type BookOffer = (typeof bookOffers)[number];
+export const usdPrices = { comic: 1999, video: 1999, bundle: 2999, premium: 3999 } as const;
+export const bundleSavings = usdPrices.comic + usdPrices.video - usdPrices.bundle;
+export const addOnPrice = usdPrices.bundle - usdPrices.comic;
+export function fulfillmentTier(offer: Offer) {
+  return offer === "premium" ? "premium" : "basic";
+}
+const catalog = { ...usdPrices, currency: "usd", basic: usdPrices.comic, ultimate: 5999 } as const;
+export const marketPricing = { en: catalog, de: catalog, fr: catalog, "pt-br": catalog, es: catalog };
 
-export function formatPrice(locale: Locale, tier: Tier) {
-  const market = marketPricing[locale];
-  const amount = market[tier];
-  const language = locale === "en" ? "en-US" : languageTags[locale];
-  return new Intl.NumberFormat(language, {
-    style: "currency",
-    currency: market.currency.toUpperCase(),
-    currencyDisplay: market.currency === "mxn" ? "code" : "symbol",
-    minimumFractionDigits: amount % 100 === 0 ? 0 : 2,
-  }).format(amount / 100);
+export function formatUSD(locale: Locale, cents: number) {
+  return new Intl.NumberFormat(locale === "en" ? "en-US" : languageTags[locale], {
+    style: "currency", currency: "USD", currencyDisplay: locale === "en" ? "symbol" : "code",
+    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
+  }).format(cents / 100);
+}
+
+export function formatPrice(locale: Locale, offer: Offer | Tier) {
+  return formatUSD(locale, marketPricing[locale][offer]);
 }
 
 export function isTierListed(tier: Tier) {
-  return plans[tier].stories <= themes.length && (tier !== "ultimate" || process.env.NEXT_PUBLIC_ENABLE_ULTIMATE === "true");
+  return tier !== "ultimate";
 }

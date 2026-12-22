@@ -31,6 +31,7 @@ test("only completed, owned comics can export their finished cover and ordered p
     assert.equal(request.method, "GET");
     assert.equal(url.hostname, "db.invalid");
     switch (url.pathname) {
+      case "/rest/v1/analytics_events": return Response.json([]);
       case "/rest/v1/orders": return Response.json([order]);
       case "/rest/v1/story_projects": return Response.json([{ session_hash: tokenHash(owner), photos_deleted_at: "2026-01-01" }]);
       case "/rest/v1/order_items":

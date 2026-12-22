@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { locales, styles, themes, tiers } from "@/lib/core";
+import { locales, offers, styles, themes, tiers } from "@/lib/core";
 import { privateServicesReady } from "@/lib/server/config";
 import { db } from "@/lib/server/db";
 import { comicIntent } from "@/lib/marketing/landing-paths";
@@ -14,7 +14,7 @@ const eventSchema = z.object({
   attribution: attributionSchema,
   path: z.string().max(150).optional(), projectId: z.uuid().optional(),
   properties: z.object({
-    theme: z.enum(themes).optional(), style: z.enum(styles).optional(), tier: z.enum(tiers).optional(),
+    theme: z.enum(themes).optional(), style: z.enum(styles).optional(), tier: z.enum(tiers).optional(), offer: z.enum(offers).optional(),
     channel: z.enum(["copy", "facebook", "whatsapp", "publish"]).optional(),
   }),
 });

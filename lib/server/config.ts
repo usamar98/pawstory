@@ -59,10 +59,20 @@ export function splitAiBudget(total: number) {
   return { dailyAi: total - dailyVideos * videoCents, dailyVideos };
 }
 
+function checkoutReady() {
+  return setting("ENABLE_CHECKOUT") === "true"
+    && ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "CRON_SECRET", "RESEND_API_KEY",
+      "EMAIL_FROM", "SUPPORT_EMAIL"].every(name => Boolean(setting(name)));
+}
+
+export function offerAvailability(locale: Locale) {
+  const books = salesAvailability(locale);
+  const video = videoEnabled() && checkoutReady();
+  return { comic: books.basic, video, bundle: books.basic && video, premium: books.premium && video };
+}
+
 export function salesAvailability(locale: Locale): Record<Tier, boolean> {
-  const ready = previewEnabled() && setting("ENABLE_CHECKOUT") === "true"
-    && ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "FAL_IMAGE_MODEL", "RESEND_API_KEY",
-      "EMAIL_FROM", "SUPPORT_EMAIL"].every((name) => Boolean(setting(name)));
+  const ready = previewEnabled() && checkoutReady() && !!setting("FAL_IMAGE_MODEL");
   const market = marketPricing[locale];
   return Object.fromEntries(tiers.map((tier) => [
     tier, ready && isTierListed(tier) && Number.isSafeInteger(market[tier]) && market[tier] > 0,

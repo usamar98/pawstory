@@ -4,7 +4,7 @@ import Link from "next/link";
 import { BookOpen, Copy, Download, ExternalLink, Film } from "lucide-react";
 import { useEffect, useState } from "react";
 import { brandName, publicUrl } from "@/lib/brand";
-import type { Locale, Theme, Tier } from "@/lib/core";
+import type { Locale, Theme, Tier, Offer } from "@/lib/core";
 import { comicFeatures, errorText, phrase, themeName, type PhraseKey } from "@/lib/messages";
 import type { BundleProgress } from "@/lib/video";
 import { track } from "@/lib/client/analytics";
@@ -16,13 +16,13 @@ type DeliveredItem = {
   pages: ComicPage[]; share?: string;
 };
 type Snapshot = {
-  videoTier?: Tier; videoProgress?: BundleProgress;
+  offer?: Offer; videoTier?: Tier; videoProgress?: BundleProgress;
   status: string; progress?: number; stage?: string; removalRequested: boolean; projectId: string; items?: DeliveredItem[];
 };
 const stages = ["pending","character","story","illustrations","composing","pdf"] as const;
 const terminals = ["completed", "generation_failed", "payment_failed", "refunded"];
 
-export function Order({ locale, id, initialStatus, adminTest }: { locale: Locale; id: string; initialStatus: string; adminTest: boolean }) {
+export function Order({ locale, id, initialStatus, adminTest, initialOffer }: { initialOffer?: Offer; locale: Locale; id: string; initialStatus: string; adminTest: boolean }) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [error, setError] = useState("");
   const t = (key: PhraseKey) => phrase(locale, key);
@@ -61,7 +61,9 @@ export function Order({ locale, id, initialStatus, adminTest }: { locale: Locale
   const finished = status === "completed";
   const video = snapshot?.videoTier && comicFeatures(locale, snapshot.videoTier);
   const film = snapshot?.videoProgress ?? "included";
-  const heading = error === "notFound" ? "notFound" : video ? "orderTitle" : finished ? "delivered" : adminTest ? "adminComic" : "orderTitle";
+  const offer = snapshot?.offer ?? initialOffer;
+  const standalone = offer === "video";
+  const heading = error === "notFound" ? "notFound" : standalone ? "videoOrder" : offer === "comic" ? "comicOrder" : video ? "bundleTitle" : finished ? "delivered" : adminTest ? "adminComic" : "orderTitle";
   return <main className="studio-page"><div className={`studio-shell${finished ? "" : " narrow"}`}>
     <div className="studio-heading"><h1>{t(heading)}</h1>
       {!error && adminTest && <><p>{t("adminOrderNote")}</p>
@@ -69,19 +71,19 @@ export function Order({ locale, id, initialStatus, adminTest }: { locale: Locale
           <a className="underline" href={`/${locale}/create?test=bundle`}>{t("adminNewTest")}</a>
           <a className="underline" href={`/${locale}/admin`}>{t("adminDashboard")}</a>
         </div></>}
-      {!error && !adminTest && (producing || waiting) && <p>{t(waiting ? "paymentPendingNote" : "checkpointNote")}</p>}
+      {!error && !adminTest && ((!standalone && producing) || waiting) && <p>{t(waiting ? "paymentPendingNote" : "checkpointNote")}</p>}
     </div>
     {error && <p className="studio-error" role="alert">{errorText(locale, error)}</p>}
     {error === "notFound" ? <Link className="site-button" href={`/${locale}/${adminTest ? "admin" : "recover"}`}>{t(adminTest ? "adminDashboard" : "recovery")}</Link> : <>
-      {video && <div className="bundle-status">
-        <section className="studio-card">
+      {video && <div className={standalone ? "bundle-status video-only" : "bundle-status"}>
+        {!standalone && <section className="studio-card">
           <h2><BookOpen size={21} />{t("bundleBook")}</h2>
           <p>{finished ? t("delivered") : status === "generation_failed" ? t(adminTest ? "adminFailed" : "orderFailed") : t(stage)}</p>
           {finished && <a href="#my-book" className="site-button secondary">{t("reader")} <BookOpen size={16} /></a>}
           {producing && <progress className="studio-progress" value={snapshot?.progress} max={100} aria-label={t(stage)} />}
-        </section>
+        </section>}
         <section className="studio-card" data-video-status={film}>
-          <h2><Film size={21} />{t("bundleVideo")}</h2>
+          <h2><Film size={21} />{t(standalone ? "videoOnly" : "bundleVideo")}</h2>
           <strong>{video.lengths}</strong>
           <p role="status">{t(film === "ready" ? "videoReady" : film === "scheduled" ? "bundleScheduled" :
             film === "rendering" ? adminTest ? "adminRendering" : "bundleRendering" : film === "expired" ? "bundleExpired" :
@@ -93,7 +95,7 @@ export function Order({ locale, id, initialStatus, adminTest }: { locale: Locale
           {film === "expired" && <Link className="underline" href={`/${locale}/legal/contact`}>{t("contact")}</Link>}
         </section>
       </div>}
-      {(waiting || (producing && !video)) && <section className="studio-card">
+      {(waiting || (!standalone && producing && !video)) && <section className="studio-card">
         <h2 role="status">{t(waiting ? "awaitingPayment" : stage)}</h2>
         <progress className="studio-progress" value={producing && snapshot ? snapshot.progress : undefined} max={100} aria-label={t(waiting ? "awaitingPayment" : stage)}/>
         {producing && snapshot?.progress !== undefined && <p className="studio-note">{snapshot.progress}%</p>}
@@ -103,12 +105,12 @@ export function Order({ locale, id, initialStatus, adminTest }: { locale: Locale
         <Link className="site-button secondary" href={`/${locale}/${adminTest ? "admin#admin-failures" : "legal/contact"}`}>{t(adminTest ? "adminDashboard" : "contact")}</Link>
       </div>}
       {status === "payment_failed" && <div className="studio-card"><p>{t("paymentFailed")}</p>
-        <Link className="site-button secondary" href={`/${locale}/create${snapshot ? `?preview=${snapshot.projectId}` : ""}`}>{t("back")}</Link>
+        <Link className="site-button secondary" href={standalone ? `/${locale}/pet-video-maker#resume=${snapshot?.projectId ?? ""}` : `/${locale}/create${snapshot ? `?preview=${snapshot.projectId}&offer=${offer ?? "bundle"}` : ""}`}>{t("back")}</Link>
       </div>}
       {status === "refunded" && <div className="studio-card"><p>{t("refunded")}</p></div>}
-      {finished && <div id="my-book" />}
+      {finished && !standalone && <div id="my-book" />}
       {finished && !snapshot && <p role="status">{t("busy")}</p>}
-      {finished && snapshot?.items?.map((item) => <Comic key={item.id} locale={locale} id={id} item={item}/>)}
+      {finished && !standalone && snapshot?.items?.map((item) => <Comic key={item.id} locale={locale} id={id} item={item}/>)}
       {snapshot && <PhotoDeletion locale={locale} endpoint={`/api/orders/${id}`} requested={snapshot.removalRequested}/>}
     </>}
   </div></main>;

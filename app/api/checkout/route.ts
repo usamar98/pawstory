@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { sessionOrigin } from "@/lib/brand";
-import { brandName, type Locale } from "@/lib/core";
-import { phrase } from "@/lib/messages";
+import { brandName, fulfillmentTier, type Locale } from "@/lib/core";
+import { offerName } from "@/lib/messages";
+import { recordOffer } from "@/lib/server/order-offer";
+import { videoOrder } from "@/lib/server/video-order";
 import { bindBundleVideo, validateBundleVideo } from "@/lib/server/bundle-video";
 import { prepareComicOrder } from "@/lib/server/comic-order";
-import { setting } from "@/lib/server/config";
+import { setting, videoEnabled } from "@/lib/server/config";
 import { db, rpc } from "@/lib/server/db";
 import { checkoutSchema } from "@/lib/server/input";
 import { assertOrigin, errorResponse, ipHash, noStore, rateLimit, readJson, RequestError, session } from "@/lib/server/security";
@@ -16,42 +18,51 @@ const checkoutLanguages = { en: "en", de: "de", fr: "fr", "pt-br": "pt-BR", es: 
 export const runtime = "nodejs";
 export const maxDuration = 40;
 
+async function bookOrder(request: Request, hash: string) {
+  const result = checkoutSchema.safeParse(await readJson(request));
+  if (!result.success) throw new RequestError("invalid", 422);
+  const { projectId, tier, email, video, offer } = result.data;
+  if (fulfillmentTier(offer) !== tier || (offer === "comic" && video) || (video && video.id !== projectId)) throw new RequestError("invalid", 422);
+  const { locale, market, items, petCount } = await prepareComicOrder("purchase", result.data);
+  if (offer !== "comic" && !videoEnabled()) throw new RequestError("unavailable", 503);
+  if (video) validateBundleVideo(video, tier, petCount);
+
+  // The saved preview determines the market. Use the same minor units for
+  // the order and the Stripe line item that the webhook reconciles.
+  const amount = market[offer];
+  const order = await rpc<{ result: string; order_id?: string; stripe_session_id?: string }>("initialize_checkout", {
+    p_order_id: randomUUID(), p_project_id: projectId, p_session_hash: hash, p_tier: tier, p_email: email,
+    p_subtotal_cents: amount, p_currency: market.currency, p_consent_at: new Date().toISOString(),
+    p_items: items,
+  });
+  if (order.result === "conflict") throw new RequestError("checkoutActive", 409);
+  if (!order.order_id) throw new RequestError("unavailable", 503);
+  return { offer, email, projectId, video, locale, market, orderId: order.order_id, sessionId: order.stripe_session_id };
+}
+
 export async function POST(request: Request) {
   try {
     assertOrigin(request);
-    const hash = await session();
+    const standalone = request.headers.get("content-type")?.startsWith("multipart/form-data") === true;
+    const hash = await session(standalone);
     if (!hash) throw new RequestError("unauthorized", 403);
-    const result = checkoutSchema.safeParse(await readJson(request));
-    if (!result.success) throw new RequestError("invalid", 422);
-    const { projectId, tier, email, video } = result.data;
-    if (video && video.id !== projectId) throw new RequestError("invalid", 422);
     await rateLimit(`checkout:${hash}`, 12, 600);
-    const { locale, market, items, petCount } = await prepareComicOrder("purchase", result.data);
-    if (video) validateBundleVideo(video, tier, petCount);
-
-    // The saved preview determines the market. Use the same minor units for
-    // the order and the Stripe line item that the webhook reconciles.
-    const amount = market[tier];
+    const { offer, email, projectId, video, locale, market, orderId, sessionId } = standalone
+      ? await videoOrder(request, hash) : await bookOrder(request, hash);
+    const amount = market[offer];
     const stripe = stripeClient();
-    const order = await rpc<{ result: string; order_id?: string; stripe_session_id?: string }>("initialize_checkout", {
-      p_order_id: randomUUID(), p_project_id: projectId, p_session_hash: hash, p_tier: tier, p_email: email,
-      p_subtotal_cents: amount, p_currency: market.currency, p_consent_at: new Date().toISOString(),
-      p_items: items,
-    });
-    if (order.result === "conflict") throw new RequestError("checkoutActive", 409);
-    const orderId = order.order_id;
-    if (!orderId) throw new RequestError("unavailable", 503);
-    await bindBundleVideo(orderId, hash, ipHash(request), !!order.stripe_session_id, video);
+    await recordOffer(orderId, locale, offer, !!sessionId);
+    if (offer !== "comic") await bindBundleVideo(orderId, hash, ipHash(request), !!sessionId, video);
     const orderUrl = `/${locale}/orders/${orderId}`;
     const saveConsent = (live: boolean) => saveMarketingCheckout(request, hash, orderId, locale, live)
       .catch(() => console.warn("Marketing receipt unavailable"));
-    if (order.stripe_session_id) {
-      const existing = await stripe.checkout.sessions.retrieve(order.stripe_session_id);
+    if (sessionId) {
+      const existing = await stripe.checkout.sessions.retrieve(sessionId);
       if (existing.status === "open" && existing.url) await saveConsent(existing.livemode);
       return noStore({ url: existing.status === "open" && existing.url ? existing.url : orderUrl });
     }
 
-    const metadata = { order_id: orderId };
+    const metadata = { order_id: orderId, offer };
     const siteUrl = sessionOrigin(new URL(request.url).origin);
     const checkout = await createComicCheckout(stripe, {
       mode: "payment", adaptive_pricing: { enabled: false },
@@ -60,12 +71,12 @@ export async function POST(request: Request) {
         price_data: {
           currency: market.currency,
           unit_amount: amount,
-          product_data: { name: `${brandName} · ${phrase(locale, tier)} · ${phrase(locale, "bundleTitle")}` },
+          product_data: { name: `${brandName} · ${offerName(locale, offer)}` },
         },
       }],
       client_reference_id: orderId, metadata, payment_intent_data: { metadata },
       customer_email: email, locale: checkoutLanguages[locale],
-      success_url: siteUrl + orderUrl, cancel_url: `${siteUrl}/${locale}/create?preview=${projectId}&tier=${tier}`,
+      success_url: siteUrl + orderUrl, cancel_url: offer === "video" ? `${siteUrl}/${locale}/pet-video-maker#resume=${projectId}` : `${siteUrl}/${locale}/create?preview=${projectId}&offer=${offer}`,
       billing_address_collection: "auto", automatic_tax: { enabled: setting("STRIPE_AUTOMATIC_TAX") === "true" },
     }, orderId);
     if (!checkout.url) throw new Error("Stripe hosted session has no URL");

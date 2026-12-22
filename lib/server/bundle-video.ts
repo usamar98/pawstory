@@ -5,6 +5,7 @@ import { GenerationError } from "@/lib/generation/config";
 import type { Tier } from "@/lib/core";
 import { availableRatios, includedDurations, type FilmChoice } from "@/lib/video";
 import { videoEnabled } from "./config";
+import { orderOffer } from "./order-offer";
 import { adminAddressAllowed } from "./admin";
 import { db, readPrivate } from "./db";
 import { beginFilm } from "./film";
@@ -84,10 +85,10 @@ async function launch(task: Task) {
     catch { throw new RequestError("invalid", 422); }
     const { owner, ip, video, founder } = settings;
     const adminOrder = founder !== undefined;
-    const tier = adminOrder ? testVideoTier(order) : paidVideoTier(order);
-    if (!order || !tier) throw new RequestError("orderRequired", 403);
-    if (adminOrder && (!adminAddressAllowed(order.email) || founder !== founderProof(orderId, order.email)
-      || video.id !== order.project_id)) throw new RequestError("adminRequired", 403);
+    const bound = order && { ...order, offer: await orderOffer(orderId) };
+    const tier = adminOrder ? testVideoTier(bound) : paidVideoTier(bound);
+    if (!order || !tier || video.id !== order.project_id) throw new RequestError("orderRequired", 403);
+    if (adminOrder && (!adminAddressAllowed(order.email) || founder !== founderProof(orderId, order.email))) throw new RequestError("adminRequired", 403);
     const { data: project, error: projectError } = await db().from("story_projects")
       .select("session_hash,input,deleted_at,deletion_requested_at,photos_deleted_at,photos_deletion_requested_at,photos_cleanup_started_at")
       .eq("id", order.project_id).maybeSingle();

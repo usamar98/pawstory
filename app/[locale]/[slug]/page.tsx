@@ -3,8 +3,8 @@ import Image from "next/image";
 import Link from "@/components/marketing/store-link";
 import { notFound } from "next/navigation";
 import { ArrowRight, ArrowUpRight, ChevronRight } from "lucide-react";
-import { brandName, formatPrice, isLocale, isTierListed, tiers } from "../../../lib/core";
-import { comicFeatures, phrase } from "../../../lib/messages";
+import { brandName, formatPrice, isLocale, fulfillmentTier, offers } from "../../../lib/core";
+import { comicFeatures, offerName, phrase } from "../../../lib/messages";
 import { SampleBook } from "@/components/marketing/sample-book";
 import { IllustrationSample } from "@/components/marketing/illustration-sample";
 import { comicPath } from "@/lib/marketing/landing-paths";
@@ -14,8 +14,9 @@ import { StructuredData } from "../../../components/marketing/structured-data";
 import { homeCopy } from "../../../lib/marketing/home-copy";
 import { findIntent, landingArt, landingCopy, landingIntents, landingParams, landingPath } from "../../../lib/marketing/landings";
 import { breadcrumbSchema, marketingMetadata, pageSchema } from "../../../lib/marketing/seo";
+import { offerPath } from "@/lib/marketing/landing-paths";
 import { moviePath, videoCopy } from "../../../lib/marketing/video-copy";
-import { salesAvailability } from "../../../lib/server/config";
+import { offerAvailability } from "../../../lib/server/config";
 
 type PageProps = { params: Promise<{ locale: string; slug: string }> };
 
@@ -54,7 +55,7 @@ export default async function LandingPage({ params }: PageProps) {
   const createPath = comicPath(locale, intent);
   const actionPath = isMemorial ? `/${locale}#examples` : createPath;
   const actionLabel = isMemorial ? copy.examples : phrase(locale, "freePreview");
-  const available = salesAvailability(locale);
+  const available = offerAvailability(locale);
 
   return (
     <main id="main-content" className="ps-home ps-landing" data-offer={isMemorial ? undefined : intent}>
@@ -103,20 +104,19 @@ export default async function LandingPage({ params }: PageProps) {
         {!isMemorial && (
           <section className="ps-landing-prices" id="pricing">
             <h2>{copy.pricingTitle}</h2>
-            <p>{phrase(locale, "deliverySteps")}</p>
-            <ul>{tiers.map((tier, index) => {
-              if (!isTierListed(tier)) return null;
+            <p>{phrase(locale, "usdInfo")}</p>
+            <ul>{offers.map(id => {
+              const tier = fulfillmentTier(id);
               const features = comicFeatures(locale, tier);
               const offer = <>
-                <strong>{copy.planNames[index]} · {formatPrice(locale, tier)}{available[tier] && <ArrowUpRight size={16} aria-hidden="true" />}</strong>
-                <span>{features.pages} · {features.pets}</span>
-                <span className="ps-offer-video">{features.video} · {features.lengths}</span>
-                <span>{features.reader}</span>
-                <span>{features.resolution}</span>
+                <strong>{offerName(locale, id)} · {formatPrice(locale, id)}{available[id] && <ArrowUpRight size={16} aria-hidden="true" />}</strong>
+                {id !== "video" && <span>{features.pages} · {features.pets}</span>}
+                {id !== "comic" && <span className="ps-offer-video">{features.video} · {features.lengths}</span>}
+                {id === "video" ? <span>{phrase(locale, "videoExtras")}</span> : <><span>{features.reader}</span><span>{features.resolution}</span></>}
                 {features.extras.map(feature => <span key={feature}>{feature}</span>)}
               </>;
-              return <li key={tier}>{available[tier]
-                ? <Link href={comicPath(locale, intent, tier)}>{offer}</Link>
+              return <li key={id}>{available[id]
+                ? <Link href={offerPath(locale, id, intent)}>{offer}</Link>
                 : <div>{offer}<span>{phrase(locale, "offerUnavailable")}</span></div>}</li>;
             })}</ul>
             <p>{copy.tax} {phrase(locale, "videoWait")}</p>

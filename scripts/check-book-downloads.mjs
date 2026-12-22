@@ -170,13 +170,35 @@ export async function checkBookDownloads(browser, dispatch, origin) {
       });
       await reader.getByText(t("page") + " 2 / " + pages.length).waitFor();
       await reader.locator("img").first().evaluate(img => img.decode());
+      for (const offer of ["comic", "video"]) {
+        await page.unroute(endpoint);
+        await page.route(endpoint, route => route.fulfill({ json: {
+          status: "completed", removalRequested: true, offer,
+          ...(offer === "comic" ? { items: [{ id: item, theme: "superhero", title, pdf: true, cover: true, pages }] }
+            : { videoTier: "basic", videoProgress: "ready" }),
+        } }));
+        await page.goto(url);
+        await page.addScriptTag({ content: outputFiles[0].text });
+        await page.getByRole("heading", { name: t(offer === "comic" ? "comicOrder" : "videoOrder"), exact: true }).waitFor();
+        if (offer === "comic") {
+          await pdf.waitFor();
+          assert.equal(await page.locator("[data-video-status]").count(), 0);
+          assert.equal(await page.locator('a[href*="pet-video-maker"]').count(), 0);
+        } else {
+          assert.equal(await page.locator('[data-video-status="ready"] a.site-button').getAttribute("href"),
+            `/${locale}/pet-video-maker#order=${id}`);
+          assert.equal(await page.locator("#my-book, .studio-downloads").count(), 0);
+          assert.equal(await pdf.count(), 0);
+        }
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), offer + " " + locale);
+      }
       await page.unroute(endpoint);
       await page.unroute(endpoint + "/asset?**");
       await page.unroute(url);
     }
     assert.equal(downloads.length, locales.length * 2);
     assert.deepEqual(errors, []);
-    console.log("Passed primary book PDF, EPUB, interrupted transfers, print links and online reader in five languages.");
+    console.log("Passed standalone order screens, primary book PDF, EPUB, interrupted transfers, print links and online reader in five languages.");
   } catch (error) {
     if (errors.length) console.error(errors.map(error => error.slice(0, 260)));
     throw error;

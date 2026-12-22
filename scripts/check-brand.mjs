@@ -6,7 +6,7 @@ import sharp from "sharp";
 import { tsImport } from "tsx/esm/api";
 
 const { brandName, previousOrigin, apexOrigin, siteUrl: host } = await tsImport("../lib/brand.ts", import.meta.url);
-const { comicIntent, comicPath } = await tsImport("../lib/marketing/landing-paths.ts", import.meta.url);
+const { comicIntent, comicPath, offerPath } = await tsImport("../lib/marketing/landing-paths.ts", import.meta.url);
 const live = process.argv.includes("--live");
 const languages = ["en", "de-DE", "fr-FR", "pt-BR", "es-MX"];
 const locales = ["en", "de", "fr", "pt-br", "es"];
@@ -81,7 +81,9 @@ function checkCreatorLinks(html, path, locale) {
     for (const entry of entries) {
       const tier = new URL(entry, host).searchParams.get("tier");
       assert.ok(tier === null || ["basic", "premium", "ultimate"].includes(tier));
-      assert.equal(entry, comicPath(locale, intent, tier), path + " story or package mismatched");
+      const offer = new URL(entry, host).searchParams.get("offer");
+      assert.ok(!offer || ["comic", "bundle", "premium"].includes(offer));
+      assert.equal(entry, offer ? offerPath(locale, offer, intent) : comicPath(locale, intent, tier), path + " story or package mismatched");
     }
   }
   for (const tool of ["pet-video-maker", "create"]) {
@@ -214,7 +216,8 @@ for (const row of paths) {
     if (row === paths[1]) {
       const editor = data.find(item => item["@type"] === "WebApplication");
       assert.equal(editor.isAccessibleForFree, false);
-      assert.ok(editor.offers.every((offer, index) => Number(offer.price) > 0 && offer.description.includes(index ? "1080p" : "720p")));
+      assert.ok(editor.offers.every((offer, index) => offer.priceCurrency === "USD" &&
+        Number(offer.price) === [19.99, 29.99, 39.99][index] && offer.description.includes(index === 2 ? "1080p" : "720p")));
       const movie = editor.video;
       assert.equal(movie.duration, "PT30S");
       assert.equal(movie.contentUrl, host + "/video/milo-30.mp4");

@@ -1,7 +1,7 @@
 import "server-only";
 import sharp from "sharp";
 import { z } from "zod";
-import { locales, storedThemes, styles, themes, tiers, traits } from "@/lib/core";
+import { bookOffers, locales, storedThemes, styles, themes, tiers, traits } from "@/lib/core";
 import { maxComicPhotos, maxComicUploadBytes } from "@/lib/photo-limits";
 import { motionLimit, motionText, videoDurations, videoMotions, videoMusic, videoRatios } from "@/lib/video";
 import { RequestError } from "./security";
@@ -23,17 +23,20 @@ export const projectSchema = z.object({
 });
 export const storedProjectSchema = projectSchema.extend({ theme: z.enum(storedThemes) });
 export const filmChoiceSchema = z.strictObject({
-  id: z.uuid(), permission: z.literal(true), duration: z.enum(videoDurations), ratio: z.enum(videoRatios),
+  id: z.uuid().toLowerCase(), permission: z.literal(true), duration: z.enum(videoDurations), ratio: z.enum(videoRatios),
   motion: z.enum(videoMotions), customMotion: z.string().max(motionLimit).optional(),
   pet: z.int().min(0).max(1), music: z.enum(videoMusic),
 }).refine(value => value.motion === "custom" ? !!motionText(value.customMotion ?? "") : value.customMotion === undefined);
 
 export const checkoutSchema = z.strictObject({
-  video: filmChoiceSchema.optional(),
-  projectId: z.uuid(), tier: z.enum(tiers), email: z.email().max(254).transform((email) => email.toLowerCase()),
+  offer: z.enum(bookOffers), video: filmChoiceSchema.optional(),
+  projectId: z.uuid().toLowerCase(), tier: z.enum(tiers), email: z.email().max(254).transform((email) => email.toLowerCase()),
   consent: z.literal(true), dedication: text(200),
 });
-export const adminComicSchema = checkoutSchema.pick({ projectId: true, tier: true, dedication: true, video: true }).strict();
+export const adminComicSchema = checkoutSchema.pick({ projectId: true, tier: true, dedication: true, video: true }).extend({ offer: z.enum(bookOffers).optional() }).strict();
+export const videoCheckoutSchema = checkoutSchema.pick({ email: true, consent: true }).extend({
+  offer: z.literal("video"), species: z.enum(["cat", "dog"]), locale: z.enum(locales), video: filmChoiceSchema,
+}).strict();
 export const recoverySchema = z.object({ locale: z.enum(locales), email: z.email().max(254).transform((email) => email.toLowerCase()) });
 export const attributionSchema = z.object({
   landing: z.string().regex(/^\/[a-z0-9/-]{0,190}$/i).optional(),

@@ -98,16 +98,15 @@ async function checkPricingLayout(page, locale, width) {
     items.every(item => item.scrollWidth <= item.clientWidth + 1)), "Pricing overflows in " + at);
   const strips = await page.locator(".ps-filmstrip").evaluateAll(rows =>
     rows.map(row => ({ y: row.getBoundingClientRect().top, width: row.offsetWidth, height: row.offsetHeight })));
-  assert.ok(strips.length >= 2 && strips.every(strip => strip.height > 45), "Missing filmstrips in " + at);
-  const stacked = width <= 700 || (width < 960 && strips.length === 3);
-  for (const [index, strip] of strips.slice(1).entries()) {
-    const previous = strips[index];
-    if (stacked) {
-      assert.ok(strip.y > previous.y + previous.height, "Overlapping plans in " + at);
-    } else {
-      assert.equal(strip.y, previous.y, "Misaligned filmstrips in " + at);
-      assert.ok(strip.width > previous.width && Math.abs(strip.height - previous.height) <= 1, "Uneven frames in " + at);
-    }
+  assert.ok(strips.length === 4 && strips.every(strip => strip.height > 45), "Missing filmstrips in " + at);
+  const columns = strips.filter(strip => strip.y === strips[0].y).length;
+  assert.ok([1, 2, 4].includes(columns));
+  if (width <= 540) assert.equal(columns, 1);
+  if (width >= 1200) assert.equal(columns, 4);
+  for (const [i, strip] of strips.entries()) {
+    assert.equal(strip.y, strips[i - i % columns].y, "Misaligned filmstrips in " + at);
+    if (i >= columns) assert.ok(strip.y > strips[i - columns].y + strips[i - columns].height, "Overlapping plans in " + at);
+    assert.ok(Math.abs(strip.width - strips[0].width) <= 1 && Math.abs(strip.height - strips[0].height) <= 1, "Uneven frames in " + at);
   }
 }
 
@@ -289,24 +288,27 @@ try {
     assert.equal(await page.locator(".ps-theme-grid .book-jacket").count(), 6);
     await checkShowcase(page, locale, 1440);
     const prices = page.locator("#pricing");
-    const comicLinks = await prices.locator('a[href*="/create?tier="]').evaluateAll(links => links.map(link => link.href));
+    const comicLinks = await prices.locator('.ps-plan a[href*="offer="]').evaluateAll(links => links.map(link => link.href));
     const products = await page.locator('script[type="application/ld+json"]').evaluateAll(nodes =>
       nodes.map(node => JSON.parse(node.textContent)).filter(data => data["@type"] === "Product"));
     assert.deepEqual(comicLinks.map(href => new URL(href).search), products.flatMap(product =>
       product.offers.map(offer => new URL(offer.url).search)));
-    const hasBundle = await prices.locator(".ps-plan-ultimate").count() > 0;
-    const frames = hasBundle ? { basic: 3, premium: 4, ultimate: 6 } : { basic: 4, premium: 6 };
+    if (comicLinks.length) {
+      assert.deepEqual(products.flatMap(p => p.offers.map(o => [o.priceCurrency, o.price])),
+        ["19.99", "19.99", "29.99", "39.99"].map(price => ["USD", price]));
+    }
+    const frames = { comic: 3, video: 3, bundle: 3, premium: 3 };
     for (const [tier, count] of Object.entries(frames)) {
       const plan = prices.locator(".ps-plan-" + tier);
-      const features = comicFeatures(locale, tier);
+      const features = comicFeatures(locale, tier === "premium" ? "premium" : "basic");
       assert.equal(await plan.locator(".ps-price").textContent(), formatPrice(locale, tier));
-      assert.equal(await plan.locator("li").first().innerText(), features.pages + " · " + features.pets);
+      if (tier !== "video") assert.equal(await plan.locator("li").first().innerText(), features.pages + " · " + features.pets);
       const benefits = await plan.locator("ul").innerText();
       for (const extra of features.extras) assert.ok(benefits.includes(extra));
       assert.equal(await plan.locator(".ps-filmstrip img").count(), count);
       if (await plan.locator("a").count()) {
-        assert.equal(await plan.locator("a").getAttribute("href"), `/${locale}/create?tier=${tier}`);
-        assert.equal(await plan.locator(".ps-plan-tag").count(), tier === "premium" ? 1 : 0);
+        assert.equal(await plan.locator("a").getAttribute("href"), `/${locale}/${tier === "video" ? "pet-video-maker" : "create"}?offer=${tier}`);
+        assert.equal(await plan.locator(".ps-plan-tag").count(), tier === "bundle" ? 1 : 0);
       }
     }
     const shared = comicFeatures(locale, "basic");
@@ -314,9 +316,12 @@ try {
       [shared.video, shared.reader, shared.choices, shared.covers]);
     assert.equal(await prices.locator(".ps-contents .book-jacket").count(), 1);
     assert.equal(await prices.locator(".ps-perk-clip").getAttribute("href"), "#video");
-    assert.equal(await prices.locator(".ps-plan-video").count(), 0);
-    assert.equal(await prices.locator(".ps-included-video").count(), await prices.locator(".ps-plan").count());
-    assert.match(await prices.locator(".ps-plan-basic .ps-included-video").innerText(), /30.*720p/);
+    assert.equal(await prices.locator(".ps-plan-video").count(), 1);
+    assert.equal(await prices.locator(".ps-included-video").count(), 3);
+    assert.equal(await prices.locator(".ps-plan-comic .ps-included-video").count(), 0);
+    assert.equal(await prices.locator(".ps-plan-bundle .ps-offer-saving").count(), 1);
+    assert.match(await prices.locator(".ps-plan-video .ps-included-video").innerText(), /30.*720p/);
+    assert.match(await prices.locator(".ps-plan-bundle .ps-included-video").innerText(), /30.*720p/);
     assert.match(await prices.locator(".ps-plan-premium .ps-included-video").innerText(), /1.*2.*1080p/);
     assert.equal(await page.locator(`.ps-hero a[href="/${locale}/pet-video-maker"]`).count(), 1);
     assert.equal(await page.locator(".site-header .site-video-cta").innerText(),
@@ -343,10 +348,10 @@ try {
     assert.ok(webApp.video.contentUrl.endsWith("/video/milo-30.mp4"));
     assert.ok(webApp.video.thumbnailUrl.endsWith("/art/milo-movie.webp"));
     assert.equal(webApp.isAccessibleForFree, false);
-    assert.equal(webApp.offers.length, comicLinks.length);
+    assert.equal(webApp.offers.length, Math.max(0, comicLinks.length - 1));
     assert.ok(webApp.offers.every(offer => Number(offer.price) > 0));
     await page.locator('.movie-starter input[type="file"]').waitFor({ state: "attached" });
-    assert.equal(await page.locator('.movie-starter .bundle-steps li').count(), 3);
+    assert.equal(await page.locator('.movie-starter .bundle-steps li').count(), 4);
     assert.equal(await page.locator('.movie-starter a[href*="/create"]').count(), 0);
     assert.equal(await page.locator(`.movie-starter a[href="/${locale}/recover"]`).count(), 1);
     await checkFit(page);
@@ -555,10 +560,10 @@ try {
   assert.doesNotMatch(await phone.locator("main").innerText(), /\$|Currently unavailable|secure checkout/);
   assert.equal(await phone.locator("main .payment-options").count(), 0);
   await checkFit(phone);
-  await phone.getByRole("radio", { name: /Basic/ }).check();
+  await phone.getByRole("radio", { name: /Comic only/ }).check();
   const testRequest = phone.waitForRequest("**/api/admin/comics");
   await generate.click();
-  assert.deepEqual((await testRequest).postDataJSON(), { projectId, tier: "basic", dedication: "" });
+  assert.deepEqual((await testRequest).postDataJSON(), { projectId, offer: "comic", tier: "basic", dedication: "" });
   await phone.getByRole("alert").getByText(/AI budget/).waitFor();
   snapshot.adminOrderId = "02546306-20b1-4a63-b90a-44ab806ea133";
   await phone.reload();
@@ -574,7 +579,7 @@ try {
   assert.equal(await generate.count(), 0);
   assert.match(await phone.locator("main").innerText(), /\$19\.99/);
   assert.equal(await phone.locator('main input[type=email][required], main input[type=checkbox][required]').count(), 2);
-  const basic = phone.locator(".plan").filter({ has: phone.locator('input[value="basic"]') });
+  const basic = phone.locator(".plan").filter({ has: phone.locator('input[value="comic"]') });
   const premium = phone.locator(".plan").filter({ has: phone.locator('input[value="premium"]') });
   assert.match(await basic.innerText(), /6 illustrated pages · 1 pet/);
   assert.match(await premium.innerText(), /12 illustrated pages · Up to 2 pets/);

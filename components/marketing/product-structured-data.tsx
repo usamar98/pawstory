@@ -1,9 +1,8 @@
-import { brandName, marketPricing, tiers, type Locale } from "../../lib/core";
-import { comicIntent, comicPath } from "@/lib/marketing/landing-paths";
-import { homeCopy } from "../../lib/marketing/home-copy";
-import { comicFeatures } from "@/lib/messages";
+import { brandName, fulfillmentTier, marketPricing, offers as products, type Locale } from "../../lib/core";
+import { comicIntent, offerPath } from "@/lib/marketing/landing-paths";
+import { comicFeatures, offerName } from "@/lib/messages";
 import { publicUrl } from "../../lib/marketing/seo";
-import { salesAvailability } from "../../lib/server/config";
+import { offerAvailability } from "../../lib/server/config";
 import { StructuredData } from "./structured-data";
 
 export function ProductStructuredData({ locale, path, name, description, image }: {
@@ -13,18 +12,19 @@ export function ProductStructuredData({ locale, path, name, description, image }
   description: string;
   image: string;
 }) {
-  const available = salesAvailability(locale);
+  const available = offerAvailability(locale);
   const market = marketPricing[locale];
-  const offers = tiers.flatMap((tier, index) => {
-    if (!available[tier]) return [];
+  const offers = products.flatMap(product => {
+    const tier = fulfillmentTier(product);
+    if (!available[product]) return [];
     const intent = comicIntent(locale, path);
-    const { video, lengths } = comicFeatures(locale, tier);
+    const { video, lengths, pages, reader } = comicFeatures(locale, tier);
     return [{
       "@type": "Offer",
-      name: homeCopy[locale].planNames[index],
-      description: `${video} · ${lengths}`,
-      url: publicUrl(comicPath(locale, intent, tier)),
-      price: (market[tier] / 100).toFixed(2),
+      name: offerName(locale, product),
+      description: [product !== "video" && `${pages} · ${reader}`, product !== "comic" && `${video} · ${lengths}`].filter(Boolean).join(" · "),
+      url: publicUrl(offerPath(locale, product, intent)),
+      price: (market[product] / 100).toFixed(2),
       priceCurrency: market.currency.toUpperCase(),
     }];
   });

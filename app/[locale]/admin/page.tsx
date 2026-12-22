@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { OfferReport } from "@/components/admin/offer-report";
+import { loadOfferReport } from "@/lib/server/offer-report";
 import { notFound } from "next/navigation";
 import { AdminForm } from "@/components/admin/admin-form";
 import { AdminControls, AdminReports } from "@/components/admin/dashboard";
@@ -84,8 +86,8 @@ export default async function AdminPage({ params, searchParams }: PageProps) {
   if (!await adminSession()) return <FounderEntry locale={locale} setupRequested={query.setup === "1"} />;
 
   const days = periods.find((period) => String(period) === query.days) ?? 30;
-  const [metrics, configuration, themes, spend] = await Promise.allSettled([
-    loadOwnerMetrics(days), loadOwnerSettings(), loadOwnerThemes(), loadOwnerAdSpend(),
+  const [metrics, configuration, themes, spend, sales] = await Promise.allSettled([
+    loadOwnerMetrics(days), loadOwnerSettings(), loadOwnerThemes(), loadOwnerAdSpend(), loadOfferReport(days),
   ]);
 
   return (
@@ -98,10 +100,12 @@ export default async function AdminPage({ params, searchParams }: PageProps) {
         <nav aria-label="Reporting period">
           {periods.map((period) => <Link key={period} className="admin-period" aria-current={period === days ? "page" : undefined} href={`/${locale}/admin?days=${period}`}>{period} days</Link>)}
         </nav>
+        <a href={`/${locale}/create?test=bundle&offer=comic`} className="admin-operations-link" lang={locale}>{phrase(locale, "testBook")}</a>
         <a href={`/${locale}/create?test=bundle`} className="site-button" lang={locale}>{phrase(locale, "adminBundle")}</a>
         <a href={`/${locale}/pet-video-maker#admin`} className="admin-operations-link" lang={locale}>{editorText(locale).adminTitle}</a>
         <a href="#operations" className="admin-operations-link">Generation and spending controls</a>
       </div>
+      <OfferReport rows={sales.status === "fulfilled" ? sales.value : undefined} days={days} locale={locale} />
       {metrics.status === "fulfilled" ? <AdminReports metrics={metrics.value} /> : (
         <section className="admin-panel"><h2>Reporting is temporarily unavailable</h2><p className="admin-note">Review the database connection and owner metrics migration.</p></section>
       )}

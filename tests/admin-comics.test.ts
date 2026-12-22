@@ -51,7 +51,7 @@ test("only the signed-in admin who owns a preview can start and open a test with
         assert.match(JSON.parse(init?.body as string).p_key, /^preview-ingress:/);
         ingress++;
         return Response.json(true);
-      case "/rest/v1/analytics_events": return Response.json({ id: 31 });
+      case "/rest/v1/analytics_events": return Response.json(filter.has("dedupe_key") ? [] : { id: 31 });
       case "/rest/v1/rate_limit_windows":
         return Response.json(filter.get("rate_key") === "like.video:admin-film:%" ? [{ hits: 36 }] : []);
       case "/rest/v1/rpc/reserve_preview": {
@@ -110,9 +110,9 @@ test("only the signed-in admin who owns a preview can start and open a test with
   assert.deepEqual(retired.available, { basic: false, premium: false, ultimate: false });
   assert.equal((await start()).status, 404);
   project.input.theme = "space-explorer";
-  assert.equal((await preview()).available.ultimate, true);
+  assert.equal((await preview()).available.ultimate, false);
   process.env.NEXT_PUBLIC_ENABLE_ULTIMATE = "false";
-  assert.equal((await start({ tier: "ultimate" })).status, 503);
+  assert.equal((await start({ tier: "ultimate" })).status, 422);
   assert.equal(orderCalls.length, 0);
   const admin = await preview();
   assert.equal(admin.adminTest, true);

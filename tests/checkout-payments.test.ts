@@ -95,11 +95,11 @@ test("currency and merchant filters use only account-enabled methods in every lo
   const wallets = ["card", "apple_pay", "google_pay", "link"];
   assert.deepEqual(marketMethods("en", paymentMethods, "US"), [...wallets, "amazon_pay", "klarna", "cashapp"]);
   for (const locale of ["de", "fr"] as const) {
-    assert.deepEqual(marketMethods(locale, paymentMethods, "DE"), [...wallets, "amazon_pay", "klarna"]);
-    assert.deepEqual(marketMethods(locale, paymentMethods, "US"), [...wallets, "klarna"]);
+    assert.deepEqual(marketMethods(locale, paymentMethods, "DE"), [...wallets, "amazon_pay"]);
+    assert.deepEqual(marketMethods(locale, paymentMethods, "US"), [...wallets, "amazon_pay"]);
   }
-  assert.deepEqual(marketMethods("pt-br", paymentMethods), [...wallets, "pix"]);
-  assert.deepEqual(marketMethods("es", paymentMethods), wallets);
+  assert.deepEqual(marketMethods("pt-br", paymentMethods), [...wallets, "amazon_pay"]);
+  assert.deepEqual(marketMethods("es", paymentMethods), [...wallets, "amazon_pay"]);
   for (const locale of locales) assert.deepEqual(marketMethods(locale, ["card"]), ["card"]);
 });
 

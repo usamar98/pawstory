@@ -42,7 +42,7 @@ export async function checkPayments(browser, dispatch, origin) {
       await page.locator(".studio-card input[type=checkbox]").check();
       await page.getByRole("button", { name: phrase(locale, "goCheckout") }).click();
       await page.locator(".studio-error").waitFor();
-      assert.deepEqual(requests.at(-1), { projectId, tier: "basic", email: "test@example.invalid", consent: true, dedication: "" });
+      assert.deepEqual(requests.at(-1), { projectId, offer: "comic", tier: "basic", email: "test@example.invalid", consent: true, dedication: "" });
 
       // The offline build can't see a merchant profile. Exercise the same
       // component with a complete fixture independently of the real form.

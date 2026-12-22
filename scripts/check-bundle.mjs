@@ -30,8 +30,14 @@ export async function checkBundle(browser, dispatch, origin) {
     } });
   });
   const activeCheckouts = new Set();
-  await page.route("**/api/checkout", route => {
-    const order = route.request().postDataJSON();
+  await page.route("**/api/checkout", async route => {
+    const req = route.request();
+    if (req.headers()["content-type"]?.startsWith("multipart/")) {
+      const form = await new Response(req.postDataBuffer(), { headers: { "Content-Type": req.headers()["content-type"] } }).formData();
+      checkouts.push({ ...JSON.parse(form.get("order")), type: form.get("photo").type });
+      return route.fulfill({ json: { url: origin + "/checkout-fixture" } });
+    }
+    const order = req.postDataJSON();
     checkouts.push(order);
     if (activeCheckouts.has(order.projectId)) return route.fulfill({ status: 409, json: { error: "checkoutActive" } });
     activeCheckouts.add(order.projectId);
@@ -53,8 +59,38 @@ export async function checkBundle(browser, dispatch, origin) {
       const length = ["120", "30", "60", "120", "30"][index];
       const tier = length === "30" ? "basic" : "premium";
       const pay = page.getByRole("button", { name: phrase(locale, "goCheckout") });
-      const count = checkouts.length;
+      const offer = length === "30" ? "bundle" : "premium";
       await page.setViewportSize({ width: [1366, 320, 390, 768, 360][index], height: 860 });
+      // The standalone product never creates a cover, consumes a preview or starts an unpaid render.
+      const before = uploads.length;
+      await page.goto(url + "/pet-video-maker?offer=video");
+      await page.locator(".movie-starter .studio-field select").selectOption("cat");
+      await page.locator(".movie-starter input[type=file]").setInputFiles("public/art/milo-run.webp");
+      await page.locator(".movie-starter .movie-pick img").waitFor();
+      await page.locator(".movie-starter input[type=checkbox]").check();
+      await next.click();
+      assert.equal(await duration.inputValue(), "30");
+      await next.click();
+      assert.equal(await page.locator('input[name=product]:checked').inputValue(), "video");
+      await next.click();
+      await page.locator(".movie-starter input[type=email]").fill("test@example.invalid");
+      const confirmations = page.locator(".movie-starter input[type=checkbox]");
+      await confirmations.first().check();
+      await next.click();
+      assert.equal(await confirmations.last().evaluate(el => el.validity.valueMissing), true);
+      await confirmations.last().check();
+      await fit();
+      await next.click();
+      await page.waitForURL(origin + "/checkout-fixture");
+      const standalone = checkouts.at(-1);
+      assert.match(standalone.video.id, /^[a-f0-9-]{36}$/);
+      assert.deepEqual(standalone, { offer: "video", type: "image/jpeg", species: "cat", email: "test@example.invalid", consent: true, locale,
+        video: { id: standalone.video.id, duration: "30", motion: "tilt", permission: true, music: "playful", ratio: "auto", pet: 0 } });
+      assert.equal(uploads.length, before);
+      await page.goto(url + "/pet-video-maker#resume=" + standalone.video.id);
+      await confirmations.first().waitFor();
+      assert.equal(await confirmations.first().isChecked(), false);
+      const count = checkouts.length;
       await page.goto(url + "/pet-video-maker");
       await page.locator(".movie-starter input[type=file]").setInputFiles("public/art/milo-run.webp");
       await page.locator(".movie-starter .movie-pick img").waitFor();
@@ -71,12 +107,13 @@ export async function checkBundle(browser, dispatch, origin) {
         await page.locator(".movie-audio-file span").waitFor();
       }
       await fit();
+      if (length === "30") await page.locator("input[name=product][value=bundle]").check();
       await next.click();
       await page.locator("input[maxlength='35']").fill("Milo");
       for (let i = 0; i < 3; i++) await page.locator(".studio-footer button[type=submit]").click();
       await videoConsent.waitFor();
       assert.deepEqual(uploads.at(-1), ["Milo", "yes", "image/jpeg"]);
-      assert.equal(await page.locator("input[name=package]:checked").inputValue(), tier);
+      assert.equal(await page.locator("input[name=package]:checked").inputValue(), offer);
       assert.equal(await page.locator(".movie-looks input:checked").inputValue(), "run");
       assert.equal(await duration.inputValue(), length);
       assert.equal(await page.locator(".movie-music select").inputValue(), music);
@@ -92,7 +129,7 @@ export async function checkBundle(browser, dispatch, origin) {
       await page.waitForURL(origin + "/checkout-fixture");
       assert.equal(checkouts.length, count + 1);
       assert.deepEqual(checkouts.at(-1), {
-        projectId, tier, email: "test@example.invalid", consent: true, dedication: "",
+        projectId, offer, tier, email: "test@example.invalid", consent: true, dedication: "",
         video: { id: projectId, duration: length, motion: "run", permission: true, music, ratio: "auto", pet: 0 },
       });
 
@@ -147,8 +184,11 @@ export async function checkBundle(browser, dispatch, origin) {
       // A new customer starting with a book must opt in before a film can start.
       projectId = randomUUID();
       await page.goto(url + "/create?preview=" + projectId + "&tier=basic");
-      await page.locator(".bundle-editor").waitFor();
-      assert.equal(await page.locator("input[name=video-when]").last().isChecked(), true);
+      await page.locator("input[name=package][value=comic]").waitFor();
+      assert.equal(await page.locator(".bundle-editor").count(), 0);
+      await page.locator(".studio-shell form button.secondary").first().click();
+      assert.equal(await page.locator("input[name=package]:checked").inputValue(), "bundle");
+      assert.equal(await page.locator("input[name=video-when]").first().isChecked(), true);
       await page.locator("input[name=video-when]").first().check();
       assert.equal(await duration.inputValue(), "30");
       await videoConsent.check();
@@ -164,7 +204,7 @@ export async function checkBundle(browser, dispatch, origin) {
       assert.deepEqual(errors, []);
       assert.deepEqual(renders, []);
     }
-    console.log("Passed book-first and video-first checkout, consent, resume and deferral in all five languages.");
+    console.log("Passed standalone video, book-first and video-first checkout, consent, resume and deferral in all five languages.");
   } catch (error) {
     console.error(page.url(), await page.locator("main").innerText().catch(() => ""), errors);
     throw error;

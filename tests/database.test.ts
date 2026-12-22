@@ -530,6 +530,33 @@ test("abandoned and expired checkouts never record a purchase, and a new payment
   } finally { await db.close(); }
 });
 
+test("a standalone USD video payment has one receipt, no previews or comic jobs and supports a refund", async t => {
+  const db = await database();
+  t.after(() => db.close());
+  await db.exec("set role service_role");
+  const project = randomUUID(), order = randomUUID();
+  await db.query(`insert into story_projects(id,session_hash,ip_hash,request_hash,locale,theme,style,input)
+    values($1,$2,$3,$4,'pt-br','superhero','classic',$5)`, [project, owner, visitorIp, payloadHash,
+    { product: "video", locale: "pt-br", pets: [{ species: "cat", photoCount: 1 }] }]);
+  await db.query("insert into pets(project_id,pet_index,name,species,details) values($1,0,'Pet','cat',$2)", [project, { product: "video" }]);
+  await db.query("insert into pet_images(project_id,pet_index,position,object_path) values($1,0,0,$2)", [project, project + "/photos/0-0.jpg"]);
+  await db.query(`insert into orders(id,project_id,email,locale,tier,currency,subtotal_cents,consent_at)
+    values($1,$2,'video@example.test','pt-br','basic','usd',1999,now())`, [order, project]);
+  const record = () => db.query(`insert into analytics_events(event_name,dedupe_key,order_id,locale,properties)
+    values('order_offer',$1,$2,'pt-br',$3)`, ["order_offer:" + order, order, { offer: "video" }]);
+  await record();
+  await assert.rejects(record(), /duplicate key/);
+  await assert.rejects(event(db, order, "checkout.session.completed", "paid", "old_currency", { currency: "brl" }), /does not match/);
+  assert.equal(await event(db, order, "checkout.session.completed", "paid", "success", { currency: "usd" }), "paid");
+  assert.equal(await event(db, order, "checkout.session.completed", "paid", "success", { currency: "usd" }), "duplicate");
+  assert.equal(await value(db, "(select count(*)::int from payments where order_id=$1)", [order]), 1);
+  assert.equal(await value(db, "(select count(*)::int from order_items)"), 0);
+  assert.equal(await value(db, "(select count(*)::int from previews)"), 0);
+  assert.equal(await value(db, "(select count(*)::int from generation_jobs)"), 0);
+  assert.equal(await event(db, order, "charge.refunded", "refunded", "refund", { currency: "usd", refund: 2099 }), "refunded");
+  assert.equal(await value(db, "(select status from orders where id=$1)", [order]), "refunded");
+});
+
 test("only the service role can reserve, release and fulfill a unique video scene per order", async t => {
   const db = await database();
   t.after(() => db.close());

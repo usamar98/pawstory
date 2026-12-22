@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { isId, tiers, type Locale, type Tier } from "@/lib/core";
 import { comicFeatures, phrase } from "@/lib/messages";
 import { editorText } from "@/lib/marketing/video-editor";
-import { VideoStarter } from "./bundle-video";
+import { VideoStarter, type VideoStore } from "./bundle-video";
 import { VideoMaker } from "./video-maker";
 
 type Access = { orderId: string; tier: Tier; started: boolean; scheduled?: boolean; adminOrder?: boolean };
@@ -58,7 +58,7 @@ function AdminVideo({ locale, plans, sample }: { locale: Locale; plans: AdminPla
 
 // An order ID points to the private order, it never authorizes generation.
 // Keep it out of public page requests, analytics and shared marketing URLs.
-export function VideoAccess({ locale, sample }: { locale: Locale; sample: ReactNode }) {
+export function VideoAccess({ locale, sample, store }: { locale: Locale; sample: ReactNode; store: VideoStore }) {
   const [access, setAccess] = useState<Access>();
   const [tests, setTests] = useState<AdminPlan[]>();
   const [checked, setChecked] = useState(false);
@@ -94,6 +94,7 @@ export function VideoAccess({ locale, sample }: { locale: Locale; sample: ReactN
           return;
         }
       }
+      if (!fromOrder && (fragment.has("resume") || new URLSearchParams(location.search).get("offer") === "video")) return;
       let id = fromOrder;
       try { id ??= sessionStorage.getItem("pawstory_video_order"); } catch { /* Storage is optional. */ }
       if (!isId(id)) return;
@@ -130,15 +131,15 @@ export function VideoAccess({ locale, sample }: { locale: Locale; sample: ReactN
   </div>;
   if (!access) return <>
     {problem && <p role="alert" className="studio-error">{problem}</p>}
-    {checked && !problem ? <VideoStarter locale={locale} sample={sample} /> : problem ?
+    {checked && !problem ? <VideoStarter locale={locale} sample={sample} store={store} /> : problem ?
       <a className="site-button" href={`/${locale}/recover`}>{phrase(locale, "videoRecover")}</a>
       : <p role="status">{phrase(locale, "busy")}</p>}
   </>;
   const features = comicFeatures(locale, access.tier);
   return <>
     <div className="movie-entitlement">
-      <strong>{phrase(locale, access.tier)} · {features.video} · {features.lengths}</strong>
-      <a href={`/${locale}/orders/${access.orderId}`}>{phrase(locale, "orderTitle")}</a>
+      <strong>{features.video} · {features.lengths}</strong>
+      <a href={`/${locale}/orders/${access.orderId}`}>{phrase(locale, "openOrder")}</a>
       {access.adminOrder ? <>
         <a href={`/${locale}/create?test=bundle`}>{phrase(locale, "adminNewTest")}</a>
         <span>{editorText(locale).adminNote}</span>

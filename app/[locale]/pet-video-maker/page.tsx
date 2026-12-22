@@ -5,9 +5,11 @@ import { ArrowRight, ChevronRight, Dog, EyeClosed, PawPrint, Plus } from "lucide
 import { SampleVideo } from "@/components/marketing/sample-video";
 import { StructuredData } from "@/components/marketing/structured-data";
 import { VideoAccess } from "@/components/studio/video-access";
-import { brandName, isLocale, isTierListed, languageTags, marketPricing, tiers } from "@/lib/core";
-import { comicFeatures, phrase } from "@/lib/messages";
-import { salesAvailability } from "@/lib/server/config";
+import { brandName, isLocale, fulfillmentTier, languageTags, marketPricing, offers } from "@/lib/core";
+import { comicFeatures, offerName, phrase } from "@/lib/messages";
+import { offerPath } from "@/lib/marketing/landing-paths";
+import { storefrontMethods } from "@/lib/server/checkout-payments";
+import { offerAvailability, setting } from "@/lib/server/config";
 import { breadcrumbSchema, marketingMetadata, pageSchema, publicUrl, publisherId } from "@/lib/marketing/seo";
 import { moviePath, sampleDate, sampleMovie, samplePoster, videoCopy } from "@/lib/marketing/video-copy";
 
@@ -29,10 +31,10 @@ export default async function MoviePage({ params }: Props) {
   const copy = videoCopy[locale];
   const url = publicUrl(moviePath(locale));
   const market = marketPricing[locale];
-  const available = salesAvailability(locale);
-  const packages = tiers.filter(isTierListed).map(tier => ({
-    tier, name: phrase(locale, tier), features: comicFeatures(locale, tier), href: moviePath(locale),
-  }));
+  const available = offerAvailability(locale);
+  const seller = [setting("MERCHANT_NAME"), setting("MERCHANT_ADDRESS"), setting("MERCHANT_DETAILS"), setting("SUPPORT_EMAIL")].filter(Boolean);
+  const methods = available.video ? await storefrontMethods(locale) : [];
+  const packages = offers.filter(id => id !== "comic" && available[id]);
   return <main className="ps-home movie-page" id="main-content">
     <StructuredData value={pageSchema({
       locale, path: moviePath(locale), title: copy.title, description: copy.description, image: samplePoster, app: true,
@@ -43,9 +45,10 @@ export default async function MoviePage({ params }: Props) {
       publisher: { "@id": publisherId },
       url, name: copy.title, description: copy.description, inLanguage: languageTags[locale],
       applicationCategory: "MultimediaApplication", operatingSystem: "Web", isAccessibleForFree: false,
-      offers: packages.filter(item => available[item.tier]).map(({ tier, name, href, features }) => ({
-        "@type": "Offer", name, url: publicUrl(href), description: `${features.video} · ${features.lengths}`,
-        price: (market[tier] / 100).toFixed(2), priceCurrency: market.currency.toUpperCase(),
+      offers: packages.map(id => ({
+        "@type": "Offer", name: offerName(locale, id), url: publicUrl(offerPath(locale, id)),
+        description: comicFeatures(locale, fulfillmentTier(id)).lengths,
+        price: (market[id] / 100).toFixed(2), priceCurrency: "USD",
       })),
       video: {
         "@type": "VideoObject", "@id": url + "#milo", publisher: { "@id": publisherId },
@@ -58,7 +61,7 @@ export default async function MoviePage({ params }: Props) {
       <div className="ps-breadcrumb"><Link href={`/${locale}`}>{brandName}</Link><ChevronRight size={15} aria-hidden="true" />{phrase(locale, "video")}</div>
       <h1 className="ps-display" id="movie-heading">{copy.headline}</h1>
       <p>{copy.description}</p>
-      <VideoAccess locale={locale} sample={<SampleVideo locale={locale} />} />
+      <VideoAccess locale={locale} store={{ seller, methods, available: available.video }} sample={<SampleVideo locale={locale} />} />
     </section>
     <section className="ps-shell ps-block movie-ideas" aria-labelledby="ideas-heading">
       <h2 className="ps-display" id="ideas-heading">{copy.heading}</h2>

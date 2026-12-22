@@ -16,8 +16,8 @@ export function GET() {
     "## Comics",
     "",
     "The illustrated cover preview is free. Choose up to 10 photos in total with at least one per pet. The browser selects up to five distinct views and sends only the marked photos when you request the preview.",
-    `Basic includes ${plans.basic.pages} illustrated pages for one pet. Premium includes ${plans.premium.pages} pages for up to two pets. Both include an online comic and a downloadable PDF.`,
-    "Check the local pricing section for current availability. Printed books and shipping are not offered.",
+    `The standalone comic and the standard bundle include ${plans.basic.pages} illustrated pages for one pet. Premium includes ${plans.premium.pages} pages for up to two pets. All comic purchases include the online reader, book PDF and EPUB.`,
+    "Check the pricing section for current availability. Printed books and shipping are not offered.",
     "",
     ...landingIntents.map(intent => {
       const label = landingCopy.en[intent].title;
@@ -29,14 +29,14 @@ export function GET() {
     "",
     videoCopy.en.description,
     "Choose from 11 pet movements or describe a custom movement. Use six original soundtracks, silence or your own music. Audio stays in the browser.",
-    "One AI video with music per paid comic order. Basic includes 30 seconds at 720p. Premium includes 1 or 2 minutes at 1080p.",
-    "Customize the video and book before one checkout. Confirm video settings to start both after payment or create the included video later using your private order link. Daily limits apply. Scenes render in the background. Return within 24 hours of starting to download the MP4.",
+    "The standalone video and the standard bundle include 30 seconds at 720p. The Premium bundle includes one video of 1 or 2 minutes at 1080p.",
+    "For either bundle, customize the video and book before one checkout. Confirm video settings to start both after payment or create the included video later using your private order link. Daily limits apply. Scenes render in the background. Return within 24 hours of starting to download the MP4.",
     "",
-    "## Languages and local pricing",
+    "## Languages and pricing in US dollars",
     "",
     ...locales.map(locale => {
       const home = publicUrl("/" + locale);
-      return `- [${languageNames[locale]}](${home}) · [Comics](${home}#pricing) · [${videoCopy[locale].title}](${publicUrl(moviePath(locale))})`;
+      return `- [${languageNames[locale]}](${home}) · [Pricing](${home}#pricing) · [${videoCopy[locale].title}](${publicUrl(moviePath(locale))})`;
     }),
     "",
     "## Policies and help",

@@ -3,7 +3,7 @@ import { VideoError } from "./pet-video";
 
 // The index counts full scenes. A pending ticket is for that next index only.
 // A rendering draft needs no source photo. The separate planner below holds
-// a local photo only while transferring it into the comic wizard.
+// a local photo for the comic handoff or to resume a cancelled checkout.
 export type VideoDraft = {
   plan: VideoPlan & MovieSource;
   music: VideoMusic;
@@ -20,7 +20,7 @@ export type VideoDraft = {
 export type VideoSetup = Omit<FilmChoice, "id" | "permission" | "music" | "customMotion"> & {
   customMotion: string; sound: { music: VideoMusic; upload?: import("./custom-music").CustomTrack };
 };
-type SetupDraft = { photo?: File; setup: VideoSetup; enabled: boolean; prepared?: Blob; updated: number };
+type SetupDraft = { photo?: File; species?: "dog" | "cat"; setup: VideoSetup; enabled: boolean; prepared?: Blob; updated: number };
 
 export async function saveSetup(key: string, draft: Omit<SetupDraft, "updated">) {
   return store("planner", "readwrite", data => {

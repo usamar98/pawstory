@@ -11,6 +11,7 @@ import { POST as adminComic } from "../app/api/admin/comics/route";
 import { GET as orderStatus } from "../app/api/orders/[id]/route";
 import { GET as movie } from "../app/api/video/film/route";
 import { bindBundleVideo, startBundleFilms, validateBundleVideo } from "../lib/server/bundle-video";
+import { recordOffer } from "../lib/server/order-offer";
 import { videoProgress } from "../lib/server/paid-video";
 import { checkoutSchema } from "../lib/server/input";
 import { sweepFilms } from "../lib/server/film";
@@ -127,6 +128,15 @@ async function setup(t: TestContext) {
     if (endpoint.pathname === "/rest/v1/orders") {
       calls.orderReads++;
       const selected = equals("id")!;
+      if (request.method === "PATCH") {
+        assert.equal(equals("status"), "paid");
+        assert.equal(equals("is_admin_test"), "false");
+        const body = await request.json();
+        assert.equal(body.completed_at, body.email_sent_at);
+        assert.equal(body.status, "completed");
+        calls.orderStatus = body.status;
+        return Response.json([]);
+      }
       return Response.json([orderId, another].includes(selected) ? [{
         id: selected, locale: calls.locale, currency: "USD", total_cents: 3999, tier: calls.tier, status: calls.orderStatus, paid_at: calls.paidAt, project_id: id,
         is_admin_test: calls.admin, email: calls.admin ? calls.testEmail : "test@example.invalid",
@@ -221,7 +231,7 @@ const selected = () => ({
 
 test("checkout accepts explicit video consent and rejects altered plans, invalid pets and hidden fields", () => {
   const video = selected();
-  const checkout = { projectId: randomUUID(), consent: true, tier: "premium", email: "buyer@example.invalid" };
+  const checkout = { projectId: randomUUID(), consent: true, tier: "premium", offer: "premium", email: "buyer@example.invalid" };
   assert.ok(checkoutSchema.safeParse({ ...checkout, video }).success);
   assert.ok(checkoutSchema.safeParse(checkout).success);
   for (const patch of [{ permission: false }, { duration: "180" }, { pet: -1 }, { music: "other" }, { customMotion: "" },
@@ -343,9 +353,9 @@ test("an unpaid customer order or mismatched founder cannot be used to start a c
 });
 
 test("one confirmed payment starts the preconfigured video once without a browser or duplicate fal charges", async t => {
-  const { orderId, calls, check, sessions, post, receipts, tick } = await setup(t);
+  const { orderId, id, calls, check, sessions, post, receipts, tick } = await setup(t);
   const owner = tokenHash(sessions.get("pawstory_session")!);
-  const video = selected();
+  const video = { ...selected(), id };
   calls.orderStatus = "awaiting_payment";
   calls.paidAt = null;
   await bindBundleVideo(orderId, owner, "network", false, video);
@@ -377,9 +387,9 @@ test("one confirmed payment starts the preconfigured video once without a browse
 });
 
 test("an unavailable automatic photo leaves the buyer a clear manual retry without a second payment", async t => {
-  const { orderId, calls, sessions, post, check } = await setup(t);
+  const { orderId, id, calls, sessions, post, check } = await setup(t);
   const owner = tokenHash(sessions.get("pawstory_session")!);
-  await bindBundleVideo(orderId, owner, "network", false, selected());
+  await bindBundleVideo(orderId, owner, "network", false, { ...selected(), id });
   calls.deleted = true;
   await startBundleFilms();
   assert.equal(calls.submissions.length, 0);
@@ -405,9 +415,9 @@ test("deferred orders retain one manual video and never start automatically", as
 });
 
 test("refunded, paused and over-budget orders cannot trigger automatic production", async t => {
-  const { orderId, calls, sessions, receipts } = await setup(t);
+  const { orderId, id, calls, sessions, receipts } = await setup(t);
   const owner = tokenHash(sessions.get("pawstory_session")!);
-  await bindBundleVideo(orderId, owner, "network", false, selected());
+  await bindBundleVideo(orderId, owner, "network", false, { ...selected(), id });
   calls.orderStatus = "refunded";
   await startBundleFilms();
   calls.orderStatus = "paid";
@@ -603,7 +613,22 @@ test("the editor distinguishes quota failures in all languages", async t => {
   }
 });
 
-test("only the owner of a paid, active comic order can use its included video", async t => {
+test("even a paid comic cannot authorize a film, replace its offer or trigger background video production", async t => {
+  const { orderId, post, check, poll, calls, capacity, sessions, id } = await setup(t);
+  await recordOffer(orderId, "en", "comic");
+  await recordOffer(orderId, "en", "comic", true);
+  await assert.rejects(recordOffer(orderId, "en", "bundle"), /checkoutActive/);
+  await assert.rejects(recordOffer(orderId, "en", "video", true), /checkoutActive/);
+  assert.equal((await check()).status, 403);
+  assert.equal((await post()).status, 403);
+  assert.equal((await poll()).status, 403);
+  assert.equal((await capacity()).status, 403);
+  await bindBundleVideo(orderId, tokenHash(sessions.get("pawstory_session")!), "network", false, { ...selected(), id });
+  await startBundleFilms();
+  assert.equal(calls.submissions.length, 0);
+});
+
+test("only the owner of a paid, active legacy order can use its included video", async t => {
   const { post, check, orderId, calls, sessions, receipts } = await setup(t);
   assert.equal((await post({}, origin, undefined, "")).status, 403);
   assert.equal((await check(randomUUID())).status, 403);
@@ -809,6 +834,31 @@ test("Full HD uses 3 or 6 independent 20-second LTX shots and authenticated priv
   row.properties!.startedAt -= 86400_001;
   assert.equal((await poll()).status, 410);
   assert.equal((await (await check()).json()).started, true);
+});
+
+test("a paid standalone film starts once and finishes with a video email and no comic progress or assets", async t => {
+  const { id, orderId, calls, sessions, check, tick } = await setup(t);
+  calls.tier = "basic";
+  calls.orderStatus = "paid";
+  calls.locale = "fr";
+  const owner = tokenHash(sessions.get("pawstory_session")!);
+  const status = async () => (await orderStatus(new Request(origin), { params: Promise.resolve({ id: orderId }) })).json();
+  await recordOffer(orderId, "fr", "video");
+  await bindBundleVideo(orderId, owner, "network", false, { ...selected(), id, duration: "30", ratio: "auto" });
+  assert.deepEqual(await (await check()).json(), { tier: "basic", started: true, scheduled: true });
+  assert.deepEqual(await status(), { status: "paid", offer: "video", removalRequested: false, projectId: id,
+    videoTier: "basic", videoProgress: "scheduled" });
+  await Promise.all([startBundleFilms(), startBundleFilms()]);
+  assert.equal(calls.submissions.length, 6);
+  calls.status = "COMPLETED";
+  tick();
+  await sweepFilms();
+  await sweepFilms();
+  await sweepFilms();
+  assert.equal(calls.emails.length, 1);
+  assert.match((await calls.emails[0].json()).text, /\/fr\/recover#/);
+  assert.deepEqual(await status(), { status: "completed", offer: "video", removalRequested: false, projectId: id,
+    videoTier: "basic", videoProgress: "ready" });
 });
 
 test("background completion recovers without a browser and sends a single private localized order link", async t => {

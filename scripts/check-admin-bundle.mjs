@@ -117,7 +117,7 @@ export async function checkAdminBundle(browser, dispatch, origin) {
       progress = ["ready", "scheduled", "rendering", "retry", "rendering"][i];
       await combined.click();
       await openOrder();
-      assert.deepEqual(orders.at(-1), { projectId, tier, dedication: "",
+      assert.deepEqual(orders.at(-1), { projectId, offer: tier === "basic" ? "bundle" : "premium", tier, dedication: "",
         video: { id: projectId, duration: length, motion: "wave", music: "lofi", ratio: "auto", permission: true, pet: 0 } });
       if (progress === "rendering") await page.getByText(t("adminRendering")).waitFor();
       if (progress === "retry") await page.getByText(t("adminRetry")).waitFor();
@@ -139,7 +139,7 @@ export async function checkAdminBundle(browser, dispatch, origin) {
       progress = "included";
       await page.getByRole("button", { name: t("generateTestComic"), exact: true }).click();
       await openOrder();
-      assert.deepEqual(orders.at(-1), { projectId, tier: "basic", dedication: "" });
+      assert.deepEqual(orders.at(-1), { projectId, offer: "bundle", tier: "basic", dedication: "" });
       await page.getByText(t("adminDeferred")).waitFor();
       await page.locator("[data-video-status] a.site-button").click();
       await page.locator(".movie-options select").last().waitFor();

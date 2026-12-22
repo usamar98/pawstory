@@ -4,6 +4,7 @@ import { brandName, isLocale, languageTags, type Locale } from "@/lib/core";
 import { phrase } from "@/lib/messages";
 import { requireSetting, setting } from "./config";
 import { db } from "./db";
+import { orderOffer } from "./order-offer";
 import { issueOrderToken } from "./security";
 
 type MailKind = "confirmation" | "completion" | "recovery" | "video";
@@ -28,15 +29,18 @@ export async function sendOrderEmail(kind: MailKind, order: QueueOrder, locale: 
   const t = (key: Parameters<typeof phrase>[1]) => phrase(locale, key);
   const token = await issueOrderToken(order.id, `mail-${kind}-${queueId}`);
   const url = publicUrl(`/${locale}/recover#${token}`);
-  const subject = `${brandName} · ${t(kind === "video" ? "videoReady" : kind === "completion" ? "delivered" : "orderTitle")}`;
-  const heading = t(kind === "video" ? "videoReady" : kind === "completion" ? "delivered" : kind === "recovery" ? "openOrder" : "orderTitle");
-  const intro = t(kind === "video" ? "videoReadyEmail" : kind === "completion" ? "deliveredEmail" : kind === "recovery" ? "openOrder" : "confirmEmail");
+  const offer = await orderOffer(order.id);
+  const title = offer === "video" ? "videoOrder" : offer === "comic" ? "comicOrder" : "orderTitle";
+  const subject = `${brandName} · ${t(kind === "video" ? "videoReady" : kind === "completion" ? "delivered" : title)}`;
+  const heading = t(kind === "video" ? "videoReady" : kind === "completion" ? "delivered" : kind === "recovery" ? "openOrder" : title);
+  const intro = t(kind === "video" ? "videoReadyEmail" : kind === "completion" ? offer === "comic" ? "comicReady" : "deliveredEmail"
+    : kind === "recovery" ? "openOrder" : offer === "video" ? "soloConfirm" : offer === "comic" ? "comicConfirm" : "confirmEmail");
   const support = setting("SUPPORT_EMAIL");
   const terms = publicUrl(`/${locale}/legal/terms`);
   const refunds = publicUrl(`/${locale}/legal/refunds`);
   const total = new Intl.NumberFormat(languageTags[locale], { style: "currency", currency: order.currency.toUpperCase() })
     .format((order.total_cents ?? order.subtotal_cents) / 100);
-  const consent = kind === "confirmation" ? `${new Date(order.consent_at).toISOString()} · ${t("payConsent")}` : "";
+  const consent = kind === "confirmation" ? `${new Date(order.consent_at).toISOString()} · ${t(offer === "video" ? "videoConsent" : "payConsent")}` : "";
   const paragraphs = [intro, ...(kind === "confirmation" ? [total, consent] : [])];
   const text = [brandName, heading, ...paragraphs, url, t("linkExpires"), `${t("terms")} — ${terms}`,
     `${t("refunds")} — ${refunds}`, support].filter(Boolean).join("\n\n");
@@ -91,7 +95,17 @@ export async function sendFilmEmail(orderId: string, receipt: number) {
     .eq("id", orderId).eq("is_admin_test", false).not("paid_at", "is", null)
     .in("status", ["paid", "generating", "completed", "generation_failed"]).maybeSingle();
   if (error) throw error;
-  if (data) await sendOrderEmail("video", data as QueueOrder, data.locale as Locale, String(receipt));
+  if (!data) return;
+  await sendOrderEmail("video", data as QueueOrder, data.locale as Locale, String(receipt));
+  if (await orderOffer(orderId) === "video") {
+    // A film has no book job to finalize the order. Mark delivery together
+    // with the mail receipt so the comic email queue cannot pick it up.
+    const now = new Date().toISOString();
+    const { error: updateError } = await db().from("orders")
+      .update({ status: "completed", completed_at: now, email_sent_at: now, updated_at: now })
+      .eq("id", orderId).eq("status", "paid").eq("is_admin_test", false);
+    if (updateError) throw updateError;
+  }
 }
 
 async function runOrderMail(kind: "confirmation" | "completion") {

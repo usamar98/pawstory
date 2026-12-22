@@ -1,7 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { locales, themes, tiers, type ActiveTheme, type Tier } from "@/lib/core";
+import { locales, offers, themes, tiers, type ActiveTheme, type Offer, type Tier } from "@/lib/core";
 import { hashAdminPassword, maxAdminPasswordInputLength, meetsAdminPasswordLength, normalizeAdminPassword, verifyAdminPassword } from "./admin-password";
 import { oneDay, privateServicesReady, setting, splitAiBudget, videoCents, workerLimits } from "./config";
 import { budgetSnapshot, utcDay } from "./ai-budget";
@@ -265,6 +265,7 @@ export type OwnerMetrics = {
     created_at: string;
     status: string;
     tier: Tier;
+    offer?: Offer;
     locale: string;
     currency: string;
     total_cents: number | null;
@@ -319,8 +320,16 @@ export async function loadOwnerAdSpend() {
   return data;
 }
 
-export function loadOwnerMetrics(days: number) {
+export async function loadOwnerMetrics(days: number) {
   const start = new Date(Date.now() - (days - 1) * oneDay * 1000);
   start.setUTCHours(0, 0, 0, 0);
-  return rpc<OwnerMetrics>("owner_metrics", { p_since: start.toISOString() });
+  const metrics = await rpc<OwnerMetrics>("owner_metrics", { p_since: start.toISOString() });
+  if (metrics.recent_orders.length) {
+    const { data, error } = await db().from("analytics_events").select("order_id,properties")
+      .eq("event_name", "order_offer").in("order_id", metrics.recent_orders.map(order => order.id));
+    if (error) throw error;
+    const products = new Map(data.map(row => [row.order_id, row.properties?.offer]));
+    for (const order of metrics.recent_orders) order.offer = offers.find(key => key === products.get(order.id));
+  }
+  return metrics;
 }

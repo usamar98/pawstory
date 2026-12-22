@@ -1,4 +1,5 @@
 import { languageNames, languageTags, locales, tiers, type Locale } from "@/lib/core";
+import { offerName } from "@/lib/messages";
 import { editorText } from "@/lib/marketing/video-editor";
 import { homeCopy } from "@/lib/marketing/home-copy";
 import {
@@ -134,7 +135,7 @@ export function AdminReports({ metrics }: { metrics: OwnerMetrics }) {
                     <th scope="row" className="admin-reference">{order.id}</th>
                     <td>{dateTime(order.created_at)}</td>
                     <td className="admin-status">{readable(order.status)}</td>
-                    <td>{plan(order.tier)}</td>
+                    <td>{order.offer ? offerName("en", order.offer) : plan(order.tier)}</td>
                     <td>{language(order.locale)}</td>
                     <td>{order.total_cents === 0 ? "Admin test" : money(order.total_cents, order.currency)}</td>
                     <td>{order.total_cents === 0 ? "—" : order.email_sent_at ? "Delivery sent" : order.confirmation_sent_at ? "Order confirmed" : "Pending"}</td>
@@ -262,7 +263,7 @@ function LimitsForm({ configuration, locale }: { configuration: Settings; locale
         </div>
         <fieldset className="admin-package-options">
           <legend>Disable package checkout</legend>
-          {tiers.map((tier, index) => <label className="admin-switch" key={tier}><input type="checkbox" name={`disable_${tier}`} value="yes" defaultChecked={settings.disabled_tiers.includes(tier)} />{copy.planNames[index]}</label>)}
+          {tiers.map((tier, index) => <label className="admin-switch" key={tier}><input type="checkbox" name={`disable_${tier}`} value="yes" defaultChecked={settings.disabled_tiers.includes(tier)} />{tier === "basic" ? "Comic only, video only and standard bundle" : tier === "ultimate" ? "Legacy Ultimate" : copy.planNames[index]}</label>)}
         </fieldset>
       </AdminForm>
     </>

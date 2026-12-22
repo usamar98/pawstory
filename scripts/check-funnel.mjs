@@ -5,7 +5,7 @@ import { tsImport } from "tsx/esm/api";
 
 export async function checkFunnel(browser, dispatch, origin) {
   const { locales, formatPrice } = await tsImport("../lib/core.ts", import.meta.url);
-  const { landingPath, comicPath } = await tsImport("../lib/marketing/landing-paths.ts", import.meta.url);
+  const { landingPath, comicPath, offerPath } = await tsImport("../lib/marketing/landing-paths.ts", import.meta.url);
   const context = await browser.newContext({ viewport: { width: 360, height: 740 }, isMobile: true,
     hasTouch: true, reducedMotion: "reduce", locale: "de-DE" });
   const issues = [];
@@ -31,15 +31,15 @@ export async function checkFunnel(browser, dispatch, origin) {
       await page.goto(origin + path);
       await page.evaluate(() => document.fonts.ready);
       await priceIn(".ps-landing-free", locale, "basic");
-      for (const tier of ["basic", "premium"]) await priceIn(".ps-landing-prices", locale, tier);
+      for (const tier of ["comic", "bundle", "premium"]) await priceIn(".ps-landing-prices", locale, tier);
       assert.equal(await page.locator(".site-nav a").last().getAttribute("href"), "#pricing");
       for (const selector of [".site-header .site-creator-links a:last-child", ".ps-landing-hero .ps-button", ".ps-final .ps-button"])
         assert.equal(await page.locator(selector).getAttribute("href"), comicPath(locale,intent), path + " " + selector);
       const plans = page.locator(".ps-landing-prices li a");
-      if (await plans.count()) assert.ok(await plans.count() >= 2);
+      if (await plans.count()) assert.equal(await plans.count(), 4);
       for (const href of await plans.evaluateAll(links => links.map(a => a.getAttribute("href")))) {
-        const tier = new URL(href, origin).searchParams.get("tier");
-        assert.equal(href, comicPath(locale, intent, tier));
+        const offer = new URL(href, origin).searchParams.get("offer");
+        assert.equal(href, offerPath(locale, offer, intent));
       }
       assert.equal(await page.locator(".ps-proof .book-trigger").count(), intent === "cat" ? 0 : 1);
       if (intent === "cat") {
@@ -147,7 +147,7 @@ export async function checkFunnel(browser, dispatch, origin) {
       await page.locator("input[value=premium]").check();
       await page.locator("input[maxlength='200']").fill("Für meine Familie");
       assert.equal(await page.locator(".studio-dedication").innerText(), "Für meine Familie");
-      await page.locator("input[value=basic]").check();
+      await page.locator("input[value=comic]").check();
       await page.locator("input[type=email]").fill("test@example.invalid");
       await page.locator(".studio-checkbox input").check();
       let checkout;
@@ -159,8 +159,10 @@ export async function checkFunnel(browser, dispatch, origin) {
       await page.waitForURL("**/de/create?preview=" + id + "&tier=basic");
       await page.locator(".studio-book img").waitFor();
       assert.equal(checkout.tier, "basic");
+      assert.equal(checkout.offer, "comic");
+      assert.equal("video" in checkout, false);
       assert.equal(checkout.dedication, "");
-      assert.equal(await page.locator("input[value=basic]").isChecked(), true);
+      assert.equal(await page.locator("input[value=comic]").isChecked(), true);
       assert.equal(events.filter(e => e.event === "checkout_started").length, 1);
       assert.ok(events.some(e => e.event === "cover_ready"));
     }

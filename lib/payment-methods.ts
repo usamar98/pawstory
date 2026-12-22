@@ -13,14 +13,14 @@ export const methodNames = {
 // Only narrow the informational list. Stripe makes the final eligibility
 // decision using the actual customer, device, charge amount and currency.
 export function marketMethods(locale: Locale, enabled: readonly PaymentMethod[], country?: string) {
-  const { currency } = marketPricing[locale];
+  const currency: string = String(marketPricing[locale].currency);
   return paymentMethods.filter(method => {
     if (!enabled.includes(method)) return false;
     switch (method) {
       case "pix": return currency === "brl";
-      case "cashapp": return currency === "usd";
+      case "cashapp": return locale === "en" && currency === "usd";
       case "amazon_pay": return currency === "usd" || (currency === "eur" && !!country && country !== "US");
-      case "klarna": return currency === "eur" || currency === "usd";
+      case "klarna": return currency === "eur" || (locale === "en" && currency === "usd");
       default: return true;
     }
   });
