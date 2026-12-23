@@ -4,7 +4,7 @@ import sharp from "sharp";
 import Stripe from "stripe";
 import { POST as preview } from "../app/api/preview/route";
 import { GET as order } from "../app/api/orders/[id]/route";
-import { normalizePhoto, projectSchema, storedProjectSchema } from "../lib/server/input";
+import { movieChoiceSchema, normalizePhoto, projectSchema, storedProjectSchema } from "../lib/server/input";
 import { stripeEvent } from "../lib/server/stripe";
 
 test("preserves uploaded pet orientation and strips photo metadata during server re-encoding", async () => {
@@ -31,6 +31,31 @@ test("rejects misleading MIME types, undersized references, and more than five s
   assert.equal(valid(6), false);
   assert.equal(valid(3, 3), false);
   assert.equal(valid(0, 5), false);
+});
+
+test("a prompt can supply the entire plot or customize a preset without requiring any personal details", () => {
+  const profile = { locale: "en", species: "dog", style: "classic", name: "Milo" };
+  const check = (fields: object) => movieChoiceSchema.safeParse({
+    voice: "warm", subtitles: true, profile: { ...profile, ...fields },
+  });
+  const idea = "Follow the squeak across the rooftops";
+  for (const bad of ["", "    ", " x  ", "a".repeat(241), "<script>"]) {
+    assert.equal(check({ idea: bad }).success, false);
+  }
+  assert.equal(check({}).success, false);
+  assert.equal(check({ idea, name: "" }).success, false);
+  assert.equal(check({ idea }).data?.profile?.adventure, "original");
+  assert.equal(check({ adventure: "original" }).success, false);
+  assert.equal(check({ adventure: "birthday" }).success, true);
+  assert.equal(check({ adventure: "letter", idea: "  rain " }).data?.profile?.idea, "rain");
+  assert.equal(check({ adventure: "birthday", idea: "a".repeat(241) }).success, false);
+  const book = { locale: "en", theme: "secret-life", style: "classic", adventure: "original",
+    pets: [{ name: "Milo", species: "dog", traits: [], photoCount: 1 }] };
+  assert.equal(projectSchema.safeParse(book).success, false);
+  assert.equal(projectSchema.safeParse({ ...book, idea: "   " }).success, false);
+  assert.equal(projectSchema.parse({ ...book, idea }).idea, idea);
+  assert.equal(projectSchema.parse({ ...book, adventure: "secret-life", idea }).idea, idea);
+  assert.equal(projectSchema.safeParse({ ...book, adventure: "birthday", idea }).success, false);
 });
 
 test("only new adventures are accepted for previews, while existing jobs retain their original theme", () => {

@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Camera, Check, CircleCheck, CloudUpload, LockKeyhole, PawPrint, Sparkles, Star, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { addOnPrice, bookForPets, bookOffers, bundleSavings, formatPrice, formatUSD, fulfillmentTier, isLocale, isId, petLimits, styles, themes, traits, type BookOffer, type ActiveTheme, type Locale, type PetInput, type ProjectInput, type Style, type Theme, type Tier } from "@/lib/core";
+import { addOnPrice, bookForPets, bookOffers, bundleSavings, formatPrice, formatUSD, fulfillmentTier, isLocale, isId, petLimits, styles, themes, traits, type BookOffer, type Locale, type PetInput, type ProjectInput, type Style, type Theme, type Tier } from "@/lib/core";
 import { comicFeatures, errorText, offerName, phrase, styleName, themeName, traitName, type PhraseKey } from "@/lib/messages";
 import { browserAttribution, rememberAttribution, track } from "@/lib/client/analytics";
 import { prepareComicPhoto, photoTypes } from "@/lib/client/photos";
@@ -14,7 +14,7 @@ import { BookIntro, BookSpread, Hardcover } from "@/components/book";
 import { AdventureCover } from "@/components/adventure-cover";
 import { BookPreview } from "@/components/book-preview";
 import { PhotoDeletion } from "./photo-deletion";
-import { adventures, baseTheme, type Adventure } from "@/lib/movie";
+import { adventures, baseTheme, validStory, type Adventure } from "@/lib/movie";
 import { adventureName, movieWord } from "@/lib/movie-copy";
 import { conceptArt, IdeaField } from "./story-controls";
 import { BundleVideo, fitSetup, initialSetup, validSetup } from "./bundle-video";
@@ -69,9 +69,10 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
   const [step, setStep] = useState(0);
   const [pets, setPets] = useState<PetDraft[]>([emptyPet()]);
   const [permission, setPermission] = useState(false);
-  const [theme, setTheme] = useState<ActiveTheme | undefined>(themes[0]);
-  const [variant, setVariant] = useState<Adventure>();
+  const [selectedAdventure, setAdventure] = useState<Adventure>();
   const [idea, setIdea] = useState("");
+  const adventure = selectedAdventure ?? (idea.trim() ? "original" : undefined);
+  const storyReady = validStory(adventure, idea);
   const [style, setStyle] = useState<Style>("classic");
   const [offer, setOffer] = useState<BookOffer>("comic");
   const [project, setProject] = useState<string>();
@@ -157,7 +158,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
       const initialProject = initial.get("preview");
       const species = initial.get("species");
       if (species === "cat" || species === "dog") setPets(current => current.map((pet, i) => i === 0 ? { ...pet, species } : pet));
-      if (initialTheme || species === "dog") setTheme(initialTheme);
+      if (initialTheme) setAdventure(initialTheme);
       if (initialStyle) setStyle(initialStyle);
       setOffer(selected);
       setWithVideo(selected !== "comic");
@@ -176,8 +177,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
           draftUrls.current.add(url);
           const profile = data.setup.story?.profile;
           if (profile) {
-            setTheme(baseTheme(profile.adventure));
-            setVariant(profile.adventure);
+            setAdventure(profile.adventure);
             setIdea(profile.idea);
             setStyle(profile.style === "realistic" ? "cinematic" : profile.style);
           }
@@ -205,7 +205,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
       const saved = new URLSearchParams(location.search).get("preview");
       const target = event.state?.comicStep;
       const lastValid = !permission || pets.some(pet => !pet.photos.length) ? 0 :
-        pets.some(pet => !pet.name.trim()) ? 1 : theme ? 3 : 2;
+        pets.some(pet => !pet.name.trim()) ? 1 : storyReady ? 3 : 2;
       setStep(Number.isInteger(target) && target >= 0 ? Math.min(target, lastValid) : 0);
       setProject(isId(saved) ? saved : undefined);
       setPreview(undefined);
@@ -215,7 +215,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
     };
     window.addEventListener("popstate", goBack);
     return () => window.removeEventListener("popstate", goBack);
-  }, [locale, permission, pets, theme]);
+  }, [locale, permission, pets, storyReady]);
 
   useEffect(() => {
     if (!project || preview?.status === "completed" || preview?.status === "failed") return;
@@ -331,7 +331,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
     setError("");
     setConsent(false);
     setSetup(initialSetup());
-    setVariant(undefined);
+    setAdventure(undefined);
     setIdea("");
     setHandoff(undefined);
     setOffer(testRequested ? "bundle" : "comic");
@@ -345,20 +345,29 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
     move(0);
   }
 
+  function chooseAdventure(choice: Adventure) {
+    setAdventure(choice);
+    setError("");
+    requestId.current = undefined;
+    if (!testRequested && choice !== "original") track("theme_selected", locale, { theme: baseTheme(choice) });
+  }
+
   async function continueWizard(event: FormEvent) {
     event.preventDefault();
     if (processing !== undefined || submitting) return;
     if (step === 0 && pets.some((pet) => !pet.photos.length)) { setError("photoMissing"); return; }
     if (step === 1 && pets.some((pet) => !pet.name.trim())) { setError("invalid"); return; }
-    if (step >= 2 && !theme) { setError("chooseStory"); return; }
-    if (step >= 2 && variant === "original" && idea.trim().length < 5) { setError("invalid"); return; }
+    if (step >= 2 && !storyReady) { setError("chooseStory"); return; }
     if (step < 3) { move(step + 1); return; }
-    if (!enabled || !theme) return;
+    if (!enabled || !adventure) return;
     setError("");
     setSubmitting(true);
     try {
       const selectedPets = pets.map((pet, index) => ({ ...pet, photos: picks[index] }));
-      const input: ProjectInput = { locale, theme, style, adventure: variant, idea: variant === "original" ? idea : undefined, pets: selectedPets.map(({ photos, ...pet }) => ({ ...pet, photoCount: photos.length })) };
+      const input: ProjectInput = {
+        locale, theme: baseTheme(adventure), style, adventure, idea: idea.trim() || undefined,
+        pets: selectedPets.map(({ photos, ...pet }) => ({ ...pet, photoCount: photos.length })),
+      };
       const form = new FormData();
       requestId.current ??= crypto.randomUUID();
       form.append("id", requestId.current);
@@ -662,19 +671,26 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
           </PetExtras>
         </div>
       </section>)}
+      {step === 2 && <IdeaField locale={locale} value={idea} adventure={adventure}
+        change={value => { setIdea(value); setError(""); requestId.current = undefined; }}
+        onPromptOnly={() => chooseAdventure("original")} onInvalid={() => setError("chooseStory")} />}
       {(step === 2 || step === 3) && <fieldset className="studio-options">
         <legend className="sr-only">{t(stepLabels[step])}</legend>
-        {step === 2 ? adventures.map((choice) => <ArtOption key={choice} choice={choice} label={choice === baseTheme(choice) ? themeName(locale, baseTheme(choice)) : adventureName(locale, choice)} note={t("example")} name="adventure" selected={(variant ?? theme) === choice} onSelect={() => {
-          setVariant(choice); setTheme(baseTheme(choice)); requestId.current = undefined; if (!testRequested) track("theme_selected", locale, { theme: baseTheme(choice) });
-        }}>{choice === baseTheme(choice) ? <AdventureCover theme={baseTheme(choice)} locale={locale} compact /> :
-          <span className="ps-theme-image" aria-hidden="true"><Hardcover>
-            <Image src={conceptArt(choice)} alt="" fill sizes="(max-width: 640px) 27vw, 168px" />
-            <span className="ps-book-title">{adventureName(locale, choice)}</span>
-          </Hardcover></span>}</ArtOption>) : styles.map((choice) => <ArtOption key={choice} choice={choice} label={styleName(locale, choice)} note={t("example")} name="art-style" selected={style === choice} onSelect={() => {
+        {step === 2 ? adventures.map((choice) => {
+          const theme = baseTheme(choice);
+          const label = choice === theme ? themeName(locale, theme) : adventureName(locale, choice);
+          return <ArtOption key={choice} choice={choice} label={label} note={t("example")} name="adventure"
+            selected={adventure === choice} onSelect={() => chooseAdventure(choice)}>
+            {choice === theme ? <AdventureCover theme={theme} locale={locale} compact /> :
+              <span className="ps-theme-image" aria-hidden="true"><Hardcover>
+                <Image src={conceptArt(choice)} alt="" fill sizes="(max-width: 640px) 27vw, 168px" />
+                <span className="ps-book-title">{label}</span>
+              </Hardcover></span>}
+          </ArtOption>;
+        }) : styles.map((choice) => <ArtOption key={choice} choice={choice} label={styleName(locale, choice)} note={t("example")} name="art-style" selected={style === choice} onSelect={() => {
           setStyle(choice); requestId.current = undefined;
         }} />)}
       </fieldset>}
-      {step === 2 && variant === "original" && <IdeaField locale={locale} value={idea} change={s => { setIdea(s); requestId.current = undefined; }} />}
       {step === 3 && !enabled && <p className="studio-error">{t("unavailable")}</p>}
       {feedback}
       <div className="studio-footer">

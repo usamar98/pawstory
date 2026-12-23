@@ -48,7 +48,14 @@ export async function checkPhotoSelection(browser, dispatch, origin) {
     }
     for (let i = 0; i < chosen.length; i++) await page.locator(".studio-fields").nth(i).locator("input").first().fill("Milo " + i);
     await next.click();
-    await page.locator('input[name="adventure"][value="superhero"]').check();
+    const prompt = page.locator("[name=story-idea]");
+    const idea = "A moonlit walk to the lighthouse";
+    if (chosen.length === 1) {
+      assert.equal(await page.locator("input[name=adventure]:checked").count(), 0);
+      await prompt.fill(idea);
+    } else {
+      await page.locator('input[name="adventure"][value="superhero"]').check();
+    }
     await next.click();
     if (!await next.isEnabled()) return; // A build with previews switched off still allows reviewing picks.
     const request = page.waitForRequest(origin + "/api/preview");
@@ -59,6 +66,8 @@ export async function checkPhotoSelection(browser, dispatch, origin) {
     const form = await new Response(bytes, { headers: { "Content-Type": sent.headers()["content-type"] } }).formData();
     const project = JSON.parse(form.get("project"));
     assert.equal(project.locale, locale);
+    assert.equal(project.adventure, chosen.length === 1 ? "original" : "superhero");
+    assert.equal(project.idea, chosen.length === 1 ? idea : undefined);
     if (chosen.length > 1) assert.equal(project.pets.at(-1).habits, "Chases the sprinkler");
     assert.doesNotMatch(JSON.stringify(project), /blob:|quality|signature|pinned|\.webp/);
     assert.deepEqual(project.pets.map(p => p.photoCount), chosen.map(g => g.length));

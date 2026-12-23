@@ -2,6 +2,8 @@ import { themes, type ActiveTheme, type Locale, type Style } from "./core";
 
 export const adventures = [...themes, "royal", "world", "letter", "original"] as const;
 export type Adventure = (typeof adventures)[number];
+export const promptMin = 5;
+export const promptLimit = 240;
 export const narrators = ["warm", "deep", "off"] as const;
 export type MovieProfile = {
   locale: Locale; name: string; species: "dog" | "cat"; adventure: Adventure; style: Style | "realistic";
@@ -10,7 +12,7 @@ export type MovieProfile = {
 export type MovieChoice = { voice: (typeof narrators)[number]; subtitles: boolean; profile?: MovieProfile };
 export type Screenplay = Omit<MovieChoice, "profile"> & { title: string; lines: string[]; locale: Locale };
 export function newProfile(locale: Locale): MovieProfile {
-  return { locale, name: "", species: "dog", adventure: "superhero", style: "cinematic",
+  return { locale, name: "", species: "dog", adventure: "original", style: "cinematic",
     personality: "", toy: "", memory: "", owner: "", idea: "" };
 }
 export const sharedMovie = (): MovieChoice => ({ voice: "warm", subtitles: true });
@@ -22,8 +24,15 @@ export function baseTheme(adventure: Adventure): ActiveTheme {
     default: return adventure;
   }
 }
+// "original" means the user supplies the plot. Only the database needs a base theme.
+export function hasPreset(adventure?: Adventure) {
+  return !!adventure && adventure !== "original";
+}
+export function validStory(adventure?: Adventure, idea = "") {
+  return idea.length <= promptLimit && (hasPreset(adventure) || idea.trim().length >= promptMin);
+}
 export function validProfile(profile: MovieProfile) {
-  return !!profile.name.trim() && (profile.adventure !== "original" || profile.idea.trim().length >= 5);
+  return !!profile.name.trim() && validStory(profile.adventure, profile.idea);
 }
 export function storyCost(count: number, narrated: boolean, illustrations: boolean, imageCents: number, scriptCents: number) {
   // Max 125 characters of speech per scene. Round each provider charge up.

@@ -240,7 +240,12 @@ try {
   const { siteUrl } = await tsImport("../lib/brand.ts", import.meta.url);
   const { formatPrice } = await tsImport("../lib/core.ts", import.meta.url);
   const { comicFeatures } = await tsImport("../lib/messages.ts", import.meta.url);
-  if (process.env.PAWSTORY_BROWSER_SUITE === "story") {
+  if (process.env.PAWSTORY_BROWSER_SUITE === "editor") {
+    await checkPhotoSelection(browser, dispatch, origin);
+    await checkAdminBundle(browser, dispatch, origin);
+    await checkBundle(browser, dispatch, origin);
+    await checkFunnel(browser, dispatch, origin);
+  } else if (process.env.PAWSTORY_BROWSER_SUITE === "story") {
     await checkStoryMovie(browser, dispatch, origin);
   } else {
   await checkPixel(browser, route => serveBuild(route, siteUrl), siteUrl);
@@ -522,7 +527,11 @@ try {
   await phone.getByRole("textbox", { name: "Pet name" }).fill("Milo");
   await phone.getByRole("button", { name: "Playful" }).click();
   await phone.getByRole("button", { name: "Continue" }).click();
-  assert.equal(await phone.getByRole("radio", { name: /my pet is a superhero/i }).isChecked(), true);
+  assert.equal(await phone.locator('input[name="adventure"]:checked').count(), 0);
+  await phone.locator('[name="story-idea"]').fill("A race to find the missing sock");
+  assert.equal(await phone.locator('input[name="adventure"]:checked').inputValue(), "original");
+  assert.ok(await phone.locator('[name="story-idea"]').evaluate(e => e.validity.valid));
+  await phone.locator('[name="story-idea"]').fill("");
   assert.equal(await phone.getByRole("radio").count(), 10);
   assert.equal(await phone.locator(".studio-option .book-jacket").count(), 10);
   for (const theme of adventures) {

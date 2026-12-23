@@ -38,12 +38,24 @@ function environment(t: TestContext, variables: Record<string, string>) {
   }
 }
 
-test("the preview and both paid story sizes explicitly request the project's language", async t => {
+test("the preview and both paid book lengths respect the language, prompt and chosen adventure", async t => {
   environment(t, { OPENAI_API_KEY: "fixture" });
   let expected = "", count = 0;
+  const idea = "Milo finds a bell in the garden";
+  let selected: ProjectInput;
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const body = await new Request(input, init).json();
-    assert.ok(body.input[1].content[0].text.includes(expected));
+    const [instructions, data] = body.input[1].content;
+    assert.ok(instructions.text.includes(expected));
+    assert.equal(JSON.parse(data.text).idea, selected.idea);
+    assert.ok(!instructions.text.includes(idea));
+    if (selected.adventure === "original") {
+      assert.match(instructions.text, /main plot/);
+      assert.doesNotMatch(JSON.stringify(body.input), /secret-life|double life/);
+    } else {
+      assert.match(instructions.text, /superhero/);
+      if (selected.idea) assert.match(instructions.text, /Weave the customer/);
+    }
     const reply = count ? {
       title: "Milo", subtitle: "", summary: "Milo", tone: "warm", ending: "Milo", dedication: "",
       characters: preview.characters, coverScene: preview.coverScene,
@@ -54,15 +66,20 @@ test("the preview and both paid story sizes explicitly request the project's lan
   });
   for (const locale of locales) {
     expected = languageTags[locale];
-    count = 0;
-    const input: ProjectInput = { ...project, locale, theme: "superhero" };
-    await writePreview(input, []);
-    for (const tier of ["basic", "premium"] as const) {
-      count = plans[tier].pages;
-      const story = await writeStory(input, preview, "superhero", count, tier === "premium" ? "Milo" : "");
-      assert.equal(story.result.pages.length, count);
-      assert.equal(story.result.pages[0].text, expected);
-      assert.equal(story.result.dedication, tier === "basic" ? "" : "Milo");
+    for (const choice of [
+      { theme: "superhero" }, { theme: "superhero", adventure: "superhero", idea },
+      { theme: "secret-life", adventure: "original", idea },
+    ] as const) {
+      count = 0;
+      selected = { ...project, locale, ...choice };
+      await writePreview(selected, []);
+      for (const tier of ["basic", "premium"] as const) {
+        count = plans[tier].pages;
+        const story = await writeStory(selected, preview, selected.theme, count, tier === "premium" ? "Milo" : "");
+        assert.equal(story.result.pages.length, count);
+        assert.equal(story.result.pages[0].text, expected);
+        assert.equal(story.result.dedication, tier === "basic" ? "" : "Milo");
+      }
     }
   }
 });

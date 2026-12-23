@@ -1174,7 +1174,7 @@ test("a deferred book movie enforces entitlements and accepts only the owned com
   calls.pets = 2;
   await recordOffer(orderId, "en", "bundle", false, 2);
   assert.equal((await (await check()).json()).bookReady, true);
-  const body = { motion: "tilt", story: JSON.stringify({ ...sharedMovie(), profile: { ...newProfile("en"), name: "Other" } }) };
+  const body = { motion: "tilt", story: JSON.stringify({ ...sharedMovie(), profile: { ...newProfile("en"), name: "Other", idea: "A hidden island" } }) };
   assert.equal((await post(body, origin, undefined, orderId, undefined, true)).status, 422);
   body.story = JSON.stringify({ voice: "off", subtitles: false });
   assert.equal((await post(body)).status, 422);
@@ -1190,19 +1190,21 @@ test("paid movie waits for payment, keeps setup sealed, completes speech and ani
   calls.orderStatus = "awaiting_payment";
   calls.paidAt = null;
   calls.locale = "fr";
-  const profile = { ...newProfile("fr"), name: "Lune", memory: "a private memory" };
+  const profile = { ...newProfile("fr"), name: "Lune", memory: "a private memory", adventure: "birthday" as const, idea: "Le ruban violet" };
   await recordOffer(orderId, "fr", "video");
   await bindBundleVideo(orderId, tokenHash(sessions.get("pawstory_session")!), "net", false, {
     ...selected(), id, duration: "60", ratio: "auto", motion: "tilt", customMotion: undefined,
     story: { voice: "deep", subtitles: false, profile },
   });
-  assert.doesNotMatch(JSON.stringify(receipts.get("video_setup:" + orderId)), /Lune|private memory|profile/);
+  assert.doesNotMatch(JSON.stringify(receipts.get("video_setup:" + orderId)), /Lune|private memory|ruban violet|profile/);
   await startBundleFilms();
   assert.equal(calls.scripts.length + calls.submissions.length, 0);
   calls.orderStatus = "paid";
   calls.paidAt = "2026-12-01";
   await Promise.all([startBundleFilms(), startBundleFilms()]);
   assert.equal(calls.scripts.length, 1);
+  assert.match(calls.scripts[0], /Le ruban violet/);
+  assert.match(calls.scripts[0], /birthday surprise/i);
   assert.equal(calls.submissions.length, 12);
   assert.equal((await calls.submissions[0].json()).aspect_ratio, "9:16");
   const voice = await calls.submissions.find(r => r.url.includes("elevenlabs"))!.json();

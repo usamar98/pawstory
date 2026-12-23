@@ -428,8 +428,17 @@
 .story-controls > small { color: var(--muted); font-size: .78rem; }
 .story-field { gap: .35rem; margin-block: .35rem; font-weight: 700; }
 .story-field :is(input, textarea) { min-width: 0; width: 100%; padding: .7rem .8rem; font-size: 1rem; font-weight: 400; border: 1px solid #d9c6b4; border-radius: .65rem; background: white; }
-.story-personal summary { color: var(--accent-dark); cursor: pointer; font-size: .9rem; font-weight: 700; }
-.story-personal[open] summary { margin-bottom: .75rem; }
+.story-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .85rem; }
+.story-details .story-field { margin: 0; align-content: space-between; }
+.story-field small, .story-prompt-note { font-size: .81rem; font-weight: 500; color: var(--muted); line-height: 1.45; }
+.story-prompt-heading, .story-prompt-note { display: flex; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; }
+.story-prompt-heading { flex-wrap: wrap; align-items: center; }
+.story-prompt-heading button { cursor: pointer; }
+.story-prompt-note > :last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.story-prompt textarea { resize: vertical; line-height: 1.45; }
+.story-prompt textarea[aria-invalid=true] { border-color: var(--accent-dark); }
+.story-prompt textarea[aria-invalid=true] + .story-prompt-note > :first-child { color: var(--accent-dark); }
+.story-field :is(textarea, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .story-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 7.25rem),1fr)); gap: .55rem; }
 .story-grid legend { margin: .45rem 0 .65rem; }
 .story-grid label { position: relative; cursor: pointer; overflow: hidden; border-radius: .7rem; border: 1px solid var(--line); min-width: 0; background: #fffdf8; }

@@ -206,6 +206,7 @@ export function VideoStarter({ locale, sample, admin = false, store }: { locale:
         {step === 1 && <>
           <Controls locale={locale} species={species} value={setup} change={next => {
             const story = next.story;
+            setProblem("");
             change(story?.profile ? { ...next, story: { ...story, profile: { ...story.profile, species } } } : next);
           }} />
           {!admin && <p className="bundle-summary">{offerName(locale, tier === "premium" ? "premium" : "video")} · {formatPrice(locale, tier === "premium" ? "premium" : "video")}</p>}

@@ -1,11 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import { Film, PawPrint } from "lucide-react";
 import { styles, type Locale } from "@/lib/core";
 import { phrase, styleName } from "@/lib/messages";
-import { adventures, narrators, newProfile, sharedMovie, type Adventure, type MovieChoice, type MovieProfile } from "@/lib/movie";
+import { adventures, hasPreset, narrators, newProfile, promptLimit, promptMin, sharedMovie, validStory, type Adventure, type MovieChoice, type MovieProfile } from "@/lib/movie";
 import { adventureName, movieTitle, movieWord, synopsis } from "@/lib/movie-copy";
 
 export function conceptArt(key: Adventure) {
@@ -15,17 +15,40 @@ export function conceptArt(key: Adventure) {
 }
 
 const clean = (s: string) => s.replace(/[\p{Cc}<>]+/gu, " ");
-export function IdeaField({ locale, value, change }: { locale: Locale; value: string; change: (s: string) => void }) {
-  return <label className="story-field">{movieWord(locale, "idea")}
-    <textarea name="story-idea" value={value} required minLength={5} maxLength={240} rows={3}
-      onChange={event => change(clean(event.target.value))} />
-  </label>;
+export function IdeaField({ locale, value, change, adventure, onPromptOnly, onInvalid }: {
+  locale: Locale; value: string; change: (s: string) => void; adventure?: Adventure;
+  onPromptOnly: () => void; onInvalid?: () => void;
+}) {
+  const id = useId();
+  const field = useRef<HTMLTextAreaElement>(null);
+  const optional = hasPreset(adventure);
+  const ready = validStory(adventure, value);
+  const hint = movieWord(locale, optional ? "promptExtra" : ready ? "promptReady" : "promptHelp")
+    .replace("{min}", String(promptMin));
+  return <div className="story-field story-prompt">
+    <div className="story-prompt-heading">
+      <label htmlFor={id}>{movieWord(locale, "prompt")}{optional && <small> ({phrase(locale, "optional")})</small>}</label>
+      {optional && <button type="button" className="movie-link" onClick={() => {
+        onPromptOnly();
+        field.current?.focus();
+      }}>{movieWord(locale, "promptOnly")}</button>}
+    </div>
+    <textarea ref={field} id={id} name="story-idea" value={value} required={!optional}
+      minLength={optional ? undefined : promptMin} maxLength={promptLimit} rows={3}
+      aria-invalid={!!value && !ready} aria-describedby={id + "-hint"} placeholder={movieWord(locale, "promptExample")}
+      onInvalid={onInvalid} onChange={event => change(clean(event.target.value))} />
+    <div className="story-prompt-note">
+      <span id={id + "-hint"}>{hint}</span>
+      <span>{value.length} / {promptLimit}</span>
+    </div>
+  </div>;
 }
 
 function Profile({ profile, change, species }: { profile: MovieProfile; change: (next: MovieProfile) => void; species: boolean }) {
   const { locale, adventure } = profile;
   const field = (key: "name" | "personality" | "toy" | "memory" | "owner", title: string, max: number) =>
-    <label className="story-field">{title}
+    <label className="story-field">
+      <span>{title}{key !== "name" && <small> ({phrase(locale, "optional")})</small>}</span>
       <input name={"story-" + key} autoComplete="off" required={key === "name"} maxLength={max} value={profile[key]}
         onChange={event => change({ ...profile, [key]: clean(event.target.value) })} />
     </label>;
@@ -36,13 +59,14 @@ function Profile({ profile, change, species }: { profile: MovieProfile; change: 
       </select>
     </label>}
     {field("name", phrase(locale, "name"), 35)}
-    <details className="story-personal">
-      <summary>{movieWord(locale, "personal")}</summary>
+    <div className="story-details">
       {field("personality", phrase(locale, "habits"), 100)}
       {field("toy", movieWord(locale, "toy"), 60)}
       {field("memory", phrase(locale, "memory"), 200)}
       {field("owner", movieWord(locale, "owner"), 35)}
-    </details>
+    </div>
+    <IdeaField locale={locale} value={profile.idea} change={idea => change({ ...profile, idea })}
+      adventure={adventure} onPromptOnly={() => change({ ...profile, adventure: "original" })} />
     <fieldset className="story-grid">
       <legend>{movieWord(locale, "choose")}</legend>
       {adventures.map(item => <label key={item}>
@@ -52,8 +76,7 @@ function Profile({ profile, change, species }: { profile: MovieProfile; change: 
         <span>{adventureName(locale, item)}</span>
       </label>)}
     </fieldset>
-    {adventure === "original" ? <IdeaField locale={locale} value={profile.idea} change={idea => change({ ...profile, idea })} />
-      : <p className="story-teaser" aria-live="polite">{synopsis(profile)}</p>}
+    {hasPreset(adventure) && !profile.idea.trim() && <p className="story-teaser" aria-live="polite">{synopsis(profile)}</p>}
     <label className="movie-format">{phrase(locale, "style")}
       <select name="movie-style" value={profile.style} onChange={e => change({ ...profile, style: e.target.value as MovieProfile["style"] })}>
         {styles.map(style => <option key={style} value={style}>{styleName(locale, style)}</option>)}
@@ -99,6 +122,6 @@ export function MoviePoster({ profile, photo }: { profile: MovieProfile; photo: 
     <div><Image src={photo} width={600} height={760} unoptimized alt="" />
       <strong>{movieTitle(profile)}</strong>
     </div>
-    <figcaption><b>{movieWord(profile.locale, "poster")}</b>{synopsis(profile)}</figcaption>
+    {synopsis(profile) && <figcaption><b>{movieWord(profile.locale, "poster")}</b>{synopsis(profile)}</figcaption>}
   </figure>;
 }

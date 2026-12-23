@@ -281,14 +281,14 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
   for (const locale of locales) {
     selected.id = randomUUID();
     const movie = { ...selected, customMotion: undefined, motion: "tilt", story: {
-      ...sharedMovie(), profile: { ...newProfile(locale), name: "Luna", species: "cat", memory: "favorite pillow" },
+      ...sharedMovie(), profile: { ...newProfile(locale), name: "Luna", species: "cat", memory: "favorite pillow", idea: "Find a tiny compass" },
     } };
     assert.equal((await solo(locale, { video: movie, species: "dog" })).status, 422);
     assert.equal((await solo(locale, { video: { ...movie, story: sharedMovie() } })).status, 422);
     assert.equal((await solo(locale, { video: movie })).status, 200);
     assert.equal(standalone.shift()!.subtotal_cents, 1999);
     assert.equal(markers.pop(), "video");
-    assert.doesNotMatch(JSON.stringify(sessions.shift()!), /Luna|favorite pillow|profile|warm|story-idea|sealed/);
+    assert.doesNotMatch(JSON.stringify(sessions.shift()!), /Luna|favorite pillow|tiny compass|profile|warm|story-idea|sealed/);
   }
   sku = "comic";
   checkoutTier = "basic";

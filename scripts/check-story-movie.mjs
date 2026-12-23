@@ -36,7 +36,8 @@ async function checkLength(browser, dispatch, origin, seconds) {
     assert.equal(request.headers()["x-pawstory-order"], undefined);
     const story = JSON.parse(form.get("story"));
     assert.equal(story.profile.name, "Milo");
-    assert.equal(story.profile.adventure, "space-explorer");
+    assert.equal(story.profile.adventure, narrated ? "space-explorer" : "original");
+    assert.equal(story.profile.idea, narrated ? "" : "Milo rettet einen kleinen Stern.");
     assert.equal(story.profile.locale, "de");
     assert.equal(story.subtitles, narrated);
     assert.equal(story.voice, narrated ? "deep" : "off");
@@ -61,7 +62,8 @@ async function checkLength(browser, dispatch, origin, seconds) {
     await page.goto(origin + "/de/pet-video-maker#admin=" + tier);
     await page.locator('.movie-upload input[type=file]').setInputFiles("public/art/milo-run.webp");
     await page.locator("[name=story-name]").fill("Milo");
-    await page.locator("[name=movie-adventure][value=space-explorer]").check();
+    if (narrated) await page.locator("[name=movie-adventure][value=space-explorer]").check();
+    else await page.locator("[name=story-idea]").fill("Milo rettet einen kleinen Stern.");
     await page.locator("[name=narrator]").selectOption(narrated ? "deep" : "off");
     if (!narrated) await page.locator("[name=subtitles]").uncheck();
     if (narrated) await page.locator(".movie-maker").screenshot({ path: "test-results/movie-settings-de.png" });

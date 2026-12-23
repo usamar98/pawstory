@@ -40,6 +40,7 @@ export async function checkAdminBundle(browser, dispatch, origin) {
     const request = route.request();
     const content = await new Response(request.postDataBuffer(), { headers: { "content-type": request.headers()["content-type"] } }).formData();
     const project = JSON.parse(content.get("project"));
+    assert.equal(project.idea, "Milo sends a message in a bottle");
     assert.equal(project.adventure, "letter");
     assert.equal(project.theme, "the-day-i-found-you");
     assert.equal(project.style, "cinematic");
@@ -111,13 +112,19 @@ export async function checkAdminBundle(browser, dispatch, origin) {
       await page.locator(".movie-options select").last().selectOption(length);
       await page.locator("input[name=story-name]").fill("Milo");
       await page.locator("input[name=movie-adventure][value=letter]").check();
+      await page.locator("[name=story-idea]").fill("Milo sends a message in a bottle");
       await page.locator("select[name=narrator]").selectOption("deep");
       await next.click();
       await page.locator(".movie-music select").selectOption("lofi");
       await next.click();
       await page.getByText(t("adminBundleSaved")).waitFor();
       assert.equal(await page.locator('input[name="pet-name"]').inputValue(), "Milo");
-      for (let i = 0; i < 3; i++) await page.locator(".studio-footer button[type=submit]").click();
+      const nextComic = page.locator(".studio-footer button[type=submit]");
+      await nextComic.click();
+      assert.equal(await page.locator("input[name=adventure]:checked").inputValue(), "letter");
+      assert.equal(await page.locator("[name=story-idea]").inputValue(), "Milo sends a message in a bottle");
+      await nextComic.click();
+      await nextComic.click();
       await review();
       const combined = page.getByRole("button", { name: t("adminBoth"), exact: true });
       await combined.click();
