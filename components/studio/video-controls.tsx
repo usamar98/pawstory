@@ -1,7 +1,9 @@
 "use client";
 
 import { ArrowUpFromLine, Dog, EyeClosed, Hand, Heart, Music4, PawPrint, PencilLine, RotateCw, Sunrise, Waves, Zap } from "lucide-react";
-import type { Tier } from "@/lib/core";
+import { StoryControls } from "./story-controls";
+import type { MovieChoice } from "@/lib/movie";
+import type { Locale, Tier } from "@/lib/core";
 import type { EditorText } from "@/lib/marketing/video-editor";
 import {
   availableRatios, filmSpec, includedDurations, motionLimit, motionText, videoDurations, videoMotions,
@@ -19,18 +21,20 @@ const tips = {
 
 type FilmLength = FilmChoice["duration"];
 type Props = {
-  t: EditorText; tier?: Tier; legacy?: boolean;
+  locale: Locale; story?: MovieChoice; setStory: (story?: MovieChoice) => void;
+  standalone?: boolean; species?: "dog" | "cat"; t: EditorText; tier?: Tier; legacy?: boolean;
   motion: VideoMotion; setMotion: (value: VideoMotion) => void;
   customMotion: string; setCustomMotion: (value: string) => void;
   ratio: VideoRatio; setRatio: (value: VideoRatio) => void;
   duration: FilmLength; setDuration: (value: FilmLength) => void;
 };
 
-export function VideoControls({ t, tier, legacy, motion, setMotion, customMotion, setCustomMotion,
+export function VideoControls({ locale, story, setStory, standalone, species, t, tier, legacy, motion, setMotion, customMotion, setCustomMotion,
   ratio, setRatio, duration, setDuration }: Props) {
   const custom = motion === "custom" && motionText(customMotion);
   return <>
-    <div className="movie-actions">
+    {!legacy && <StoryControls locale={locale} value={story} standalone={standalone} species={species} change={setStory} />}
+    {!story && <div className="movie-actions">
       <fieldset className="movie-looks">
         <legend>{t.motion}</legend>
         {videoMotions.map((action) => {
@@ -52,7 +56,7 @@ export function VideoControls({ t, tier, legacy, motion, setMotion, customMotion
         </div>
         <p id="motion-help">{customMotion && !custom ? t.badMotion : t.motionTip}</p>
       </div> : <p className="movie-tip" aria-live="polite">{t[tips[motion]]}</p>}
-    </div>
+    </div>}
     <div className="movie-options">
       <label className="movie-format">{t.format}
         <select value={ratio} onChange={(event) => setRatio(event.target.value as VideoRatio)}>

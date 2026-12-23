@@ -390,6 +390,7 @@
 .movie-frame[data-ratio="9:16"] { width: min(100%, 14rem); aspect-ratio: 9/16; }
 .movie-frame[data-ratio="16:9"] { width: min(100%, 23rem); aspect-ratio: 16/9; }
 .movie-ideas h2 { margin-bottom: 2rem; font-size: clamp(2.4rem, 4vw, 3.6rem); }
+.movie-ideas img { width: 100%; aspect-ratio: 1.55; height: auto; object-fit: cover; object-position: center 28%; border-radius: 1rem; margin-bottom: 1rem; }
 .movie-ideas h3 { font-weight: 700; font-size: 1.13rem; margin-block: .45rem; }
 .movie-ideas p { color: var(--muted); line-height: 1.6; font-size: .96rem; }
 .movie-ideas > a { margin-top: 1.25rem; }
@@ -417,4 +418,40 @@
   .movie-music { gap: .35rem; }
   .movie-listen { padding-inline: .5rem; font-size: .83rem; }
   .movie-looks:lang(de) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.story-modes { display: flex; flex-wrap: wrap; gap: .45rem; background: #f6ecdf; border-radius: .94rem; padding: .35rem; }
+.story-modes button { display: flex; flex: 1 1 9rem; align-items: center; justify-content: center; gap: .5rem; border-radius: .7rem; padding: .75rem .5rem; font-weight: 700; cursor: pointer; font-size: .87rem; }
+.story-modes button svg { flex-shrink: 0; }
+.story-modes button[aria-pressed=true] { color: #fffaf0; background: #40202f; box-shadow: 0 2px 6px #3a1b2426; }
+.story-controls, .story-field { display: grid; min-width: 0; gap: .85rem; }
+.story-controls > small { color: var(--muted); font-size: .78rem; }
+.story-field { gap: .35rem; margin-block: .35rem; font-weight: 700; }
+.story-field :is(input, textarea) { min-width: 0; width: 100%; padding: .7rem .8rem; font-size: 1rem; font-weight: 400; border: 1px solid #d9c6b4; border-radius: .65rem; background: white; }
+.story-personal summary { color: var(--accent-dark); cursor: pointer; font-size: .9rem; font-weight: 700; }
+.story-personal[open] summary { margin-bottom: .75rem; }
+.story-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 7.25rem),1fr)); gap: .55rem; }
+.story-grid legend { margin: .45rem 0 .65rem; }
+.story-grid label { position: relative; cursor: pointer; overflow: hidden; border-radius: .7rem; border: 1px solid var(--line); min-width: 0; background: #fffdf8; }
+.story-grid label:has(:checked) { outline: 2px solid var(--accent); background: #ffebdc; }
+.story-grid label:focus-within { outline: 3px solid var(--accent-dark); outline-offset: 2px; }
+.story-grid img { width: 100%; height: auto; aspect-ratio: 1.25; object-fit: cover; object-position: center 27%; }
+.story-grid label span { display: block; hyphens: auto; font-size: .79rem; line-height: 1.32; overflow-wrap: anywhere; padding: .5rem .55rem; }
+.story-grid input { position: absolute; top: .35rem; left: .35rem; width: 1rem; height: 1rem; accent-color: var(--accent); }
+.story-subtitles { display: flex; gap: .55rem; align-items: center; cursor: pointer; }
+.story-subtitles input { width: 1.08rem; height: 1.08rem; flex-shrink: 0; accent-color: var(--accent); }
+.story-teaser { line-height: 1.5; font-size: .9rem; padding: .8rem 1rem; background: #fff0df; border-radius: .75rem; }
+.story-poster { margin: 0; width: min(100%, 19rem); text-align: center; overflow-wrap: anywhere; }
+.story-poster > div { position: relative; background: #2f1424; border: .4rem solid #fff8e9; box-shadow: 0 .75rem 1.6rem #260d1e30; border-radius: .95rem; overflow: hidden; }
+.story-poster img { width: 100%; aspect-ratio: 4/5; height: auto; object-fit: cover; }
+.story-poster strong { position: absolute; inset: auto 0 0; padding: 4rem 1rem 1.55rem; background: linear-gradient(transparent, #281321ee 60%); color: #fff1d1; font-size: clamp(1.3rem, 2vw, 1.85rem); line-height: 1.1; letter-spacing: -.025em; }
+.story-poster figcaption { font-size: .92rem; margin: 1.25rem auto 0; }
+.story-poster b { display: block; margin-bottom: .25rem; }
+@media (min-width: 761px) {
+  .movie-maker:has(.story-grid) .movie-view { position: sticky; top: 5.5rem; align-self: start; }
+}
+@media (max-width: 520px) {
+  .story-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .story-poster { max-width: 14rem; }
+  .story-poster img { max-height: 13.5rem; }
 }

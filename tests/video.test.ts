@@ -3,7 +3,11 @@ import { randomUUID } from "node:crypto";
 import { test, type TestContext } from "node:test";
 import headers from "next/headers";
 import sharp from "sharp";
-import { includedDurations, motionLimit, videoMotions } from "../lib/video";
+import { newProfile, sharedMovie } from "../lib/movie";
+import { movieBudget } from "../lib/server/video-budget";
+import { voiceInput } from "../lib/server/movie-production";
+import { chapters } from "../lib/generation/story";
+import { filmSpec, includedDurations, motionLimit, videoMotions } from "../lib/video";
 import { adminPreviewOwner, tokenHash } from "../lib/server/security";
 import { createAdminCookie } from "../lib/server/admin";
 import { GET as adminPlans } from "../app/api/admin/video/route";
@@ -32,7 +36,7 @@ async function setup(t: TestContext) {
     ENABLE_VIDEOS: "", ENABLE_PREVIEWS: "true", DAILY_AI_CENTS: "15000", DAILY_VIDEO_CENTS: "100",
     VIDEO_SESSION_LIMIT: "2", VIDEO_IP_LIMIT: "3", PREVIEW_SESSION_LIMIT: "2", PREVIEW_IP_LIMIT: "8",
     ADMIN_EMAILS: founder.email, NEXT_PUBLIC_ENABLE_ULTIMATE: "false", ENABLE_CHECKOUT: "false",
-    CRON_SECRET: "fixture", OPENAI_API_KEY: "fixture", FAL_IMAGE_MODEL: "fixture",
+    CRON_SECRET: "fixture", OPENAI_API_KEY: "fixture", FAL_IMAGE_MODEL: "mock/fixture",
   };
   for (const [key, value] of Object.entries(environment)) {
     const old = process.env[key];
@@ -76,7 +80,7 @@ async function setup(t: TestContext) {
   }
   const calls = {
     emails: [] as Request[], locale: "en", emailFailed: false,
-    pets: 1, groupReads: 0,
+    pets: 1, groupReads: 0, frames: [] as number[], scripts: [] as string[],
     credential: { ...founder }, disabled: [] as string[], orderReads: 0,
     testOrders: [] as Record<string, unknown>[], testEmail: founder.email,
     tier: "premium", paidAt: "2026-12-01" as string | null, orderStatus: "completed", admin: false, deleted: false,
@@ -86,6 +90,8 @@ async function setup(t: TestContext) {
     books: 0, falCents: 10_000 as number | null, billingReads: 0, billingAuth: "",
   };
   const jobs = new Set<string>();
+  const providers = new Map<string, string>();
+  const itemId = randomUUID();
   const receipts = new Map<string, { id: number; event_name: string; created_at: string; properties?: { checked: number; startedAt: number; next: number } }>();
   let serial = 1;
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -127,6 +133,28 @@ async function setup(t: TestContext) {
         && endpoint.searchParams.get("expires_at")?.startsWith("gt.");
       return Response.json(valid ? [{ order_id: orderId }] : []);
     }
+    if (request.url === "https://api.openai.com/v1/responses") {
+      const body = await request.json();
+      assert.equal(body.store, false);
+      assert.equal(body.text.format.name, "pet_story_movie");
+      calls.scripts.push(JSON.stringify(body.input));
+      const shots = Array.from({ length: calls.tier === "basic" ? 6 : 12 }, (_, i) => ({
+        line: "Milo explores his garden in chapter " + (i + 1), scene: "A new garden, scene " + i,
+        action: "Milo explores patch " + i,
+      }));
+      return Response.json({ id: "resp_mock", object: "response", model: "test", status: "completed",
+        output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify({ shots }), annotations: [] }] }] });
+    }
+    if (endpoint.pathname === "/rest/v1/generated_pages") {
+      assert.equal(equals("order_item_id"), itemId);
+      return Response.json(Array.from({ length: calls.tier === "basic" ? 18 : 24 }, (_, i) =>
+        ({ number: i + 1, text: "Original story page " + (i + 1), dialogue: "" })));
+    }
+    if (endpoint.pathname.includes("/comics/" + itemId + "/page-")) {
+      assert.ok(endpoint.pathname.includes(id + "/comics/" + itemId));
+      calls.frames.push(Number(endpoint.pathname.match(/page-(\d+)-art.jpg$/)![1]));
+      return new Response(new Uint8Array(image));
+    }
     if (endpoint.pathname === "/rest/v1/orders") {
       calls.orderReads++;
       const selected = equals("id")!;
@@ -141,6 +169,7 @@ async function setup(t: TestContext) {
       }
       return Response.json([orderId, another].includes(selected) ? [{
         id: selected, locale: calls.locale, currency: "USD", total_cents: 3999, tier: calls.tier, status: calls.orderStatus, paid_at: calls.paidAt, project_id: id,
+        order_items: [{ id: itemId, title: "Milo and friends", pages: calls.tier === "basic" ? 18 : 24 }],
         is_admin_test: calls.admin, email: calls.admin ? calls.testEmail : "test@example.invalid",
       }] : []);
     }
@@ -212,12 +241,17 @@ async function setup(t: TestContext) {
       const job = randomUUID();
       const url = "https://queue.fal.run/fal-ai/wan/requests/" + job;
       jobs.add(url);
+      providers.set(url, endpoint.pathname);
       return Response.json({ request_id: job, status_url: url + "/status", response_url: url });
     }
     if (request.url.endsWith("/status") && jobs.has(request.url.slice(0, -7))) {
       calls.polls++;
       return Response.json({ status: calls.status, error: calls.failed ? "private provider error" : undefined });
     }
+    if (providers.get(request.url)?.includes("elevenlabs")) return Response.json({ audio: { url: "https://v3b.fal.media/files/test/speech.mp3" } });
+    if (providers.get(request.url) === "/mock/fixture") return Response.json({ images: [{ url: "https://v3b.fal.media/files/test/still.jpg" }] });
+    if (endpoint.pathname === "/files/test/speech.mp3") return new Response("fake-mp3", { headers: { "Content-Type": "audio/mpeg" } });
+    if (endpoint.pathname === "/files/test/still.jpg") return new Response(new Uint8Array(image), { headers: { "Content-Type": "image/jpeg" } });
     if (jobs.has(request.url)) return Response.json({ video: { url: calls.result } });
     if (request.url === "https://rest.fal.ai/storage/auth/token?storage_type=fal-cdn-v3") return Response.json({ token: "download-only" });
     calls.downloads.push(request);
@@ -1028,4 +1062,167 @@ test("uncertain submission never retries and expired video handles cannot be rep
   const { splitAiBudget } = await import("../lib/server/config");
   assert.deepEqual(splitAiBudget(15000), { dailyAi: 14900, dailyVideos: 10 });
   assert.deepEqual(splitAiBudget(555), { dailyAi: 505, dailyVideos: 5 });
+});
+
+test("all languages, story chapter boundaries, subtitle controls and plan budgets", () => {
+  for (const locale of locales) {
+    const line = { locale, lines: ["Once", "Together"], title: "Milo", ...sharedMovie() };
+    const speech = voiceInput(line, 0);
+    assert.equal(speech.language_code, locale.split("-")[0]);
+    assert.equal(speech.voice, "Rachel");
+    assert.equal(speech.next_text, "Together");
+    assert.equal(voiceInput({ ...line, voice: "deep" }, 1).voice, "Daniel");
+  }
+  for (const duration of ["60", "120"] as const) {
+    const { count, seconds, cents } = filmSpec(duration, true);
+    assert.equal(count, Number(duration) / 10);
+    assert.equal(seconds, 10);
+    assert.equal(count * cents, Number(duration) * 6);
+    const pages = Array.from({ length: count === 6 ? 18 : 24 }, (_, i) => ({ number: i + 1, text: String(i), dialogue: "" }));
+    const book = { pages, title: "Hello", locale: "en" as const };
+    const groups = chapters(book, count);
+    assert.deepEqual(groups.flatMap(g => g.pages), pages);
+    assert.equal(groups.at(-1)?.frame, pages.length);
+    assert.equal(groups[0].frame, 1);
+    assert.throws(() => chapters({ ...book, pages: pages.slice(1) }, count));
+    assert.ok(movieBudget(duration, "solo-voice").units > movieBudget(duration, "book-voice").units);
+    assert.ok(movieBudget(duration, "book-voice").units > movieBudget(duration).units);
+  }
+});
+
+test("premium bundle waits for the delivered comic, uses its original pages and protects all 12 voice clips", async t => {
+  const { id, orderId, calls, sessions, receipts, tick, poll, post } = await setup(t);
+  calls.orderStatus = "generating";
+  calls.pets = 5;
+  calls.locale = "de";
+  const owner = tokenHash(sessions.get("pawstory_session")!);
+  await recordOffer(orderId, "de", "premium", false, 5);
+  await bindBundleVideo(orderId, owner, "network", false, { ...selected(), id, motion: "tilt", customMotion: undefined, story: sharedMovie() });
+  await startBundleFilms();
+  assert.equal(calls.submissions.length, 0);
+  assert.equal(calls.scripts.length, 0);
+  assert.equal(await videoProgress(orderId), "scheduled");
+  calls.orderStatus = "completed";
+  receipts.get("video_setup:" + orderId)!.properties!.next = 0;
+  await Promise.all([startBundleFilms(), startBundleFilms()]);
+  assert.equal(calls.scripts.length, 1);
+  assert.match(calls.scripts[0], /Original story page 24/);
+  assert.match(calls.scripts[0], /de-DE/);
+  assert.equal(calls.groupReads, 0);
+  assert.deepEqual(calls.frames.sort((a,b) => a-b), [1,4,6,8,10,12,14,16,18,20,22,24]);
+  assert.equal(calls.submissions.length, 24);
+  const shots = calls.submissions.filter(r => r.url.includes("ltx-2.3"));
+  assert.equal(shots.length, 12);
+  const last = await shots[11].json();
+  assert.equal(last.duration, 10);
+  assert.match(last.prompt, /Milo explores patch 11/);
+  calls.status = "COMPLETED";
+  tick();
+  await sweepFilms();
+  const state = await (await poll()).json();
+  assert.equal(state.screenplay.title, "Milo and friends");
+  assert.equal(state.ready.length, 12);
+  assert.equal(state.screenplay.lines.length, 12);
+  assert.doesNotMatch(JSON.stringify(state), /fal\.media|queue\.fal|still.jpg/);
+  const audio = (index: number) => movie(new Request(origin, { headers: {
+    "x-pawstory-order": orderId, "x-pawstory-draft": id, "x-pawstory-scene": String(index), "x-pawstory-narration": "1",
+  } }));
+  assert.equal((await audio(11)).headers.get("content-type"), "audio/mpeg");
+  assert.equal((await audio(12)).status, 422);
+  assert.equal((await poll(id, undefined, 11)).headers.get("content-type"), "video/mp4");
+  assert.equal((await post({ motion: "tilt", duration: "120", story: JSON.stringify(sharedMovie()) }, origin, undefined, orderId, undefined, true)).status, 409);
+  sessions.clear();
+  assert.equal((await audio(11)).status, 403);
+});
+
+test("admin standalone movie renders its own illustrated shots once, without payments, mail or a customer allowance", async t => {
+  const { calls, sessions, post, id, poll, tick } = await setup(t);
+  calls.tier = "basic";
+  sessions.set("pawstory_admin_session", createAdminCookie(founder));
+  const { tests } = await (await adminPlans()).json();
+  const admin = tests[0].id;
+  const profile = { ...newProfile("pt-br"), name: "Milo", toy: "ball", adventure: "original", idea: "A ball rolls to the moon" };
+  const send = (story: object) => post({ motion: "tilt", story: JSON.stringify(story) }, origin, undefined, "", admin);
+  const settings = { voice: "off", subtitles: true, profile };
+  assert.equal((await send({ ...settings, voice: "cloned" })).status, 422);
+  assert.equal((await send({ ...settings, profile: { ...profile, idea: "" } })).status, 422);
+  assert.equal((await send({ ...settings, prompt: "replace" })).status, 422);
+  assert.equal(calls.submissions.length, 0);
+  assert.equal((await send(settings)).status, 202);
+  assert.match(calls.scripts[0], /A ball rolls to the moon/);
+  assert.match(calls.scripts[0], /pt-BR/);
+  assert.equal(calls.submissions.length, 6);
+  assert.ok(calls.submissions.every(r => r.url.endsWith("/fixture")));
+  assert.equal((await calls.submissions[0].json()).aspect_ratio, "9:16");
+  calls.status = "COMPLETED";
+  tick();
+  await Promise.all([poll(id, admin), sweepFilms()]);
+  assert.equal(calls.submissions.length, 12);
+  tick();
+  const film = await (await poll(id, admin)).json();
+  assert.equal(film.screenplay.voice, "off");
+  assert.deepEqual(film.ready, [0,1,2,3,4,5]);
+  assert.equal(calls.emails.length + calls.orderReads + calls.testOrders.length, 0);
+  assert.ok(![...calls.counters.keys()].some(k => /^video:(?:session|ip|daily)/.test(k)));
+  assert.equal((await send(settings)).status, 429);
+  assert.equal(calls.submissions.length, 12);
+});
+
+test("a deferred book movie enforces entitlements and accepts only the owned comic as its source", async t => {
+  const { post, calls, orderId, check } = await setup(t);
+  calls.tier = "basic";
+  calls.pets = 2;
+  await recordOffer(orderId, "en", "bundle", false, 2);
+  assert.equal((await (await check()).json()).bookReady, true);
+  const body = { motion: "tilt", story: JSON.stringify({ ...sharedMovie(), profile: { ...newProfile("en"), name: "Other" } }) };
+  assert.equal((await post(body, origin, undefined, orderId, undefined, true)).status, 422);
+  body.story = JSON.stringify({ voice: "off", subtitles: false });
+  assert.equal((await post(body)).status, 422);
+  assert.equal((await post(body, origin, undefined, orderId, undefined, true)).status, 202);
+  assert.equal(calls.submissions.length, 6);
+  assert.equal(calls.frames.length, 6);
+  assert.match(calls.scripts[0], /Original story page 18/);
+});
+
+test("paid movie waits for payment, keeps setup sealed, completes speech and animation once and sends a single notification", async t => {
+  const { calls, id, orderId, sessions, receipts, tick, poll } = await setup(t);
+  calls.tier = "basic";
+  calls.orderStatus = "awaiting_payment";
+  calls.paidAt = null;
+  calls.locale = "fr";
+  const profile = { ...newProfile("fr"), name: "Lune", memory: "a private memory" };
+  await recordOffer(orderId, "fr", "video");
+  await bindBundleVideo(orderId, tokenHash(sessions.get("pawstory_session")!), "net", false, {
+    ...selected(), id, duration: "60", ratio: "auto", motion: "tilt", customMotion: undefined,
+    story: { voice: "deep", subtitles: false, profile },
+  });
+  assert.doesNotMatch(JSON.stringify(receipts.get("video_setup:" + orderId)), /Lune|private memory|profile/);
+  await startBundleFilms();
+  assert.equal(calls.scripts.length + calls.submissions.length, 0);
+  calls.orderStatus = "paid";
+  calls.paidAt = "2026-12-01";
+  await Promise.all([startBundleFilms(), startBundleFilms()]);
+  assert.equal(calls.scripts.length, 1);
+  assert.equal(calls.submissions.length, 12);
+  assert.equal((await calls.submissions[0].json()).aspect_ratio, "9:16");
+  const voice = await calls.submissions.find(r => r.url.includes("elevenlabs"))!.json();
+  assert.deepEqual([voice.voice, voice.language_code, voice.enable_safety_checker], ["Daniel", "fr", true]);
+  assert.doesNotMatch(JSON.stringify(voice), /private memory/);
+  calls.status = "COMPLETED";
+  tick();
+  await sweepFilms();
+  assert.equal(calls.submissions.length, 18);
+  assert.equal(await videoProgress(orderId), "rendering");
+  assert.equal(calls.emails.length, 0);
+  tick();
+  await Promise.all([sweepFilms(), poll()]);
+  assert.equal(await videoProgress(orderId), "ready");
+  const { screenplay, ready } = await (await poll()).json();
+  assert.equal(screenplay.lines[0], voice.text);
+  assert.equal(screenplay.subtitles, false);
+  assert.equal(ready.length, 6);
+  await sweepFilms();
+  await sweepFilms();
+  assert.equal(calls.emails.length, 1);
+  assert.equal(calls.submissions.length, 18);
 });

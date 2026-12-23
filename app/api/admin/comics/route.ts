@@ -1,7 +1,8 @@
 import { adminSession } from "@/lib/server/admin";
 import { fulfillmentTier } from "@/lib/core";
 import { recordOffer } from "@/lib/server/order-offer";
-import { filmSpec } from "@/lib/video";
+import { movieBudget } from "@/lib/server/video-budget";
+import { videoCents as unitCents } from "@/lib/server/config";
 import { bindBundleVideo, validateBundleVideo } from "@/lib/server/bundle-video";
 import { prepareComicOrder } from "@/lib/server/comic-order";
 import { bookBudgetRpc } from "@/lib/server/ai-budget";
@@ -21,8 +22,8 @@ export async function POST(request: Request) {
     const { projectId, tier, video } = parsed.data;
     const offer = parsed.data.offer ?? (tier === "premium" ? "premium" : "bundle");
     if (fulfillmentTier(offer) !== tier || (offer === "comic" && video) || (video && video.id !== projectId)) throw new RequestError("invalid", 422);
-    const spec = video && filmSpec(video.duration);
-    const videoCents = spec ? spec.count * spec.cents : 0;
+    const mode = video?.story && (video.story.voice === "off" ? "book" : "book-voice");
+    const videoCents = video ? movieBudget(video.duration, mode).units * unitCents : 0;
     const { locale, market, items, controls, ownerHash, petCount } = await prepareComicOrder("admin-test", { ...parsed.data, offer }, videoCents);
     if (video) validateBundleVideo(video, tier, petCount);
     const order = await bookBudgetRpc<{ result: string; order_id?: string }>("create_admin_test_comic", {

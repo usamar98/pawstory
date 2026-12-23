@@ -17,8 +17,9 @@ function sourceHeaders(plan: Pick<VideoPlan, "orderId" | "adminTest">) {
   return headers;
 }
 
-export async function readCapacity(source: MovieSource, draft: string | undefined, signal: AbortSignal): Promise<VideoCapacity> {
+export async function readCapacity(source: MovieSource, draft: string | undefined, signal: AbortSignal, mode?: string): Promise<VideoCapacity> {
   const headers = sourceHeaders(source);
+  if (mode) headers.set("x-pawstory-format", mode);
   if (draft) headers.set("x-pawstory-draft", draft);
   const response = await fetch("/api/video/capacity", {
     headers, cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),
@@ -44,6 +45,7 @@ export async function startVideo(photo: File | undefined, plan: VideoPlan, signa
   if (anchor) form.set("anchor", anchor);
   form.set("id", plan.id);
   form.set("motion", plan.motion);
+  if (plan.story) form.set("story", JSON.stringify(plan.story));
   if (plan.motion === "custom" && plan.customMotion) form.set("customMotion", plan.customMotion);
   form.set("ratio", plan.ratio);
   form.set("duration", plan.duration);
@@ -52,7 +54,7 @@ export async function startVideo(photo: File | undefined, plan: VideoPlan, signa
   // A failed POST can still have reached the model. Never re-submit automatically.
   const response = await fetch("/api/video", {
     method: "POST", body: form, headers,
-    signal: AbortSignal.any([signal, AbortSignal.timeout(60_000)]),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(125_000)]),
   });
   const data = await response.json();
   if (response.status === 202 && typeof data.ticket === "string" && data.ticket) return data.ticket as string;
@@ -83,9 +85,10 @@ export function wait(ms: number, signal: AbortSignal) {
   });
 }
 
-async function filmResponse(source: MovieSource, signal: AbortSignal, id?: string, scene?: number) {
+async function filmResponse(source: MovieSource, signal: AbortSignal, id?: string, scene?: number, audio = false) {
   const headers = sourceHeaders(source);
   if (id) headers.set("x-pawstory-draft", id);
+  if (audio) headers.set("x-pawstory-narration", "1");
   if (scene !== undefined) headers.set("x-pawstory-scene", String(scene));
   for (let attempt = 0; ; attempt++) {
     try {
@@ -107,6 +110,12 @@ async function filmResponse(source: MovieSource, signal: AbortSignal, id?: strin
 
 export async function filmStatus(source: MovieSource, signal: AbortSignal, id?: string): Promise<FilmStatus> {
   return (await filmResponse(source, signal, id)).json();
+}
+
+export async function narrationClip(source: MovieSource, signal: AbortSignal, id: string, scene: number) {
+  const clip = await (await filmResponse(source, signal, id, scene, true)).blob();
+  if (!clip.size || !clip.type.startsWith("audio/")) throw new VideoError("failed");
+  return clip;
 }
 
 export async function filmClip(source: MovieSource, signal: AbortSignal, id: string, scene: number) {

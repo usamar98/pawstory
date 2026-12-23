@@ -1,10 +1,11 @@
 import "server-only";
 import { type Tier } from "@/lib/core";
 import { GenerationError } from "@/lib/generation/config";
-import { openFalMedia } from "@/lib/generation/fal";
+import { openFalMedia, readFalResult, privateFalAsset } from "@/lib/generation/fal";
 import type { QueueReceipt } from "@/lib/generation/schemas";
 import { checkShot, submitShot } from "@/lib/generation/video";
 import { filmSpec, type FilmStatus, type MovieSource, type VideoMusic, type VideoPlan } from "@/lib/video";
+import { checkSpeech, produce, submitBatch, type Production, type Shot } from "./movie-production";
 import { db } from "./db";
 import { sendFilmEmail } from "./email";
 import { claimScene, releaseScene } from "./paid-video";
@@ -13,7 +14,7 @@ import { reserveFilm } from "./video-budget";
 
 // Only service-role code can read this ledger. Keep temporary private references,
 // never the input photo, movement text, audio upload or a CDN access token.
-type Film = Omit<FilmStatus, "ready"> & { checked: number; shots: (QueueReceipt | string)[]; adminOrder?: true };
+type Film = Omit<FilmStatus, "ready"> & Production & { checked: number; animating?: boolean; adminOrder?: true };
 type Row = { id: number; order_id: string | null; event_name: string; properties: Film };
 const fields = "id,order_id,event_name,properties";
 const ledger = () => db().from("analytics_events");
@@ -33,7 +34,7 @@ async function claimTest(owner: string, test: string, id: string) {
 export async function beginFilm(owner: string, ip: string, plan: VideoPlan & MovieSource,
   tier: Tier, photo: Buffer, music: VideoMusic, adminOrder = false) {
   const { duration, id, motion, ratio } = plan;
-  const { count } = filmSpec(duration);
+  const { count } = filmSpec(duration, !!plan.story);
   const receipt = plan.orderId ? await claimScene(plan.orderId, 0) : await claimTest(owner, plan.adminTest!, id);
   try {
     await reserveFilm(owner, ip, plan, tier, adminOrder);
@@ -42,21 +43,14 @@ export async function beginFilm(owner: string, ip: string, plan: VideoPlan & Mov
     throw error;
   }
   const startedAt = Date.now();
-  // At most six queue requests. Only fal schedules GPU work. An uncertain
-  // submission must never be repeated automatically, even on reload.
-  const jobs = await Promise.allSettled(Array.from({ length: count }, (_, index) => submitShot(photo, { ...plan, index })));
-  const uncertain = jobs.find(job => job.status === "rejected" &&
-    (!(job.reason instanceof GenerationError) || job.reason.submissionUncertain));
-  if (uncertain) throw new GenerationError("image_submission_unconfirmed", false, true);
-  const shots: QueueReceipt[] = [];
-  for (const job of jobs) {
-    if (job.status === "rejected") {
-      await releaseScene(receipt);
-      throw job.reason;
-    }
-    shots.push(job.value);
+  let production: Production;
+  try {
+    production = await produce(plan, count, photo);
+  } catch (error) {
+    if (!(error instanceof GenerationError && error.submissionUncertain)) await releaseScene(receipt);
+    throw error;
   }
-  const properties: Film = { id, duration, motion, ratio, music, startedAt, checked: startedAt, shots,
+  const properties: Film = { id, duration, motion, ratio, music, startedAt, checked: startedAt, ...production,
     ...(adminOrder && { adminOrder: true }) };
   const { data, error } = await ledger().update({ event_name: "video_rendering", properties })
     .eq("id", receipt).eq("event_name", "video_pending").select("id").maybeSingle();
@@ -64,41 +58,83 @@ export async function beginFilm(owner: string, ip: string, plan: VideoPlan & Mov
   return { ticket: id, status: "queued" };
 }
 
-// The open editor and the minute cron share a lease. Only read provider
-// results, never re-enqueue work, and preserve the original timeline order.
+async function poll(shot: Shot, audio = false): Promise<Shot> {
+  if (typeof shot === "string") return shot;
+  try {
+    if ("still" in shot) {
+      if (typeof shot.still === "string") return shot;
+      const result = await readFalResult(shot.still);
+      if (result.state === "failed") return "failed";
+      if (result.state !== "complete") return shot;
+      const { images } = result.output as { images: { url: string }[] };
+      return { ...shot, still: privateFalAsset(images[0].url).href };
+    }
+    return await (audio ? checkSpeech(shot) : checkShot(shot)) ?? shot;
+  } catch (error) {
+    if (error instanceof GenerationError && error.retryable) return shot;
+    return "failed";
+  }
+}
+
+// The editor and cron share a lease. Persist a second, non-replayable
+// checkpoint immediately before converting standalone artwork to video.
 async function advance(row: Row) {
   const film = row.properties;
   const now = Date.now();
   if (row.event_name !== "video_rendering" || now - film.checked < 6000) return film;
-  const { data, error } = await ledger().update({ properties: { ...film, checked: now + 20_000 } })
+  const lease = now + (film.screenplay ? 60_000 : 20_000);
+  const { data, error } = await ledger().update({ properties: { ...film, checked: lease } })
     .eq("id", row.id).eq("event_name", "video_rendering")
     .eq("properties->>checked", String(film.checked)).select("id").maybeSingle();
   if (error) throw error;
   if (!data) return film;
-  const shots = await Promise.all(film.shots.map(async shot => {
-    if (typeof shot === "string") return shot;
-    try { return await checkShot(shot) ?? shot; }
-    catch (error) {
-      if (error instanceof GenerationError && error.retryable) return shot;
-      return "failed";
+  let shots: Shot[] = [];
+  let speech: (QueueReceipt | string)[] = [];
+  // An interrupted transition is never submitted twice, even after lease expiry.
+  if (film.animating) {
+    if (now - film.startedAt < 35 * 60_000) return film;
+    shots = ["failed"];
+  } else {
+    [shots, speech] = await Promise.all([
+      Promise.all(film.shots.map(shot => poll(shot))),
+      Promise.all((film.speech ?? []).map(clip => poll(clip, true))) as Promise<(QueueReceipt | string)[]>,
+    ]);
+  }
+  if (shots.length && !speech.includes("failed") && shots.every(s => typeof s !== "string" && "still" in s && typeof s.still === "string")) {
+    const frames = await Promise.all(shots.map(async shot => {
+      if (typeof shot === "string" || !("still" in shot) || typeof shot.still !== "string") throw new Error("Invalid artwork");
+      const stream = await openFalMedia(shot.still, "image");
+      return { bytes: Buffer.from(await new Response(stream).arrayBuffer()), action: shot.action };
+    }));
+    const marked = await ledger().update({ properties: { ...film, checked: lease, animating: true } })
+      .eq("id", row.id).eq("event_name", "video_rendering")
+      .eq("properties->>checked", String(lease)).select("id").maybeSingle();
+    if (marked.error) throw marked.error;
+    if (!marked.data) return film;
+    try {
+      shots = await submitBatch(frames.map(({ bytes, action }, index) =>
+        submitShot(bytes, { id: film.id, motion: film.motion, duration: film.duration, ratio: film.ratio, index }, action)));
+    } catch (error) {
+      if (error instanceof GenerationError && error.submissionUncertain) throw error;
+      shots = ["failed"];
     }
-  }));
-  const next = { ...film, checked: Date.now(), shots };
+  }
+  const next = { ...film, checked: Date.now(), shots, speech };
   const update = () => ledger().update({
-    properties: next, event_name: shots.every(shot => typeof shot === "string")
+    properties: next, event_name: [...shots, ...speech].every(shot => typeof shot === "string")
       ? (row.order_id && !film.adminOrder ? "video_ready" : "video_complete") : "video_rendering",
   });
-  const failed = shots.includes("failed");
+  const failed = shots.includes("failed") || speech.includes("failed");
   // A confirmed failure releases only this receipt. It cannot unlock any
   // later attempt, and already submitted shots still count against spend.
   const saved = await (failed ? ledger().delete() : update()).eq("id", row.id).eq("event_name", "video_rendering")
-    .eq("properties->>checked", String(now + 20_000)).select("id").maybeSingle();
+    .eq("properties->>checked", String(lease)).select("id").maybeSingle();
   if (saved.error) throw saved.error;
   if (failed) throw new RequestError("failed", 422);
   return saved.data ? next : film;
 }
 
-export async function fetchFilm(owner: string | undefined, source: MovieSource, id?: string, index?: number) {
+export async function fetchFilm(owner: string | undefined, source: MovieSource, id?: string, index?: number, audio = false) {
   if (source.adminTest && (!owner || !id)) throw new RequestError("notFound", 404);
   const key = source.orderId ? "video_scene:" + source.orderId + ":0" : adminKey(owner!, source.adminTest!, id!);
   const { data, error } = await ledger().select(fields).eq("dedupe_key", key).maybeSingle();
@@ -109,14 +145,16 @@ export async function fetchFilm(owner: string | undefined, source: MovieSource, 
     || (id && row.properties.id !== id)) throw new RequestError("notFound", 404);
   if (Date.now() - row.properties.startedAt >= lifetime) throw new RequestError("expired", 410);
   if (index !== undefined) {
-    const url = row.properties.shots[index];
+    const url = audio ? row.properties.speech?.[index] : row.properties.shots[index];
     if (!id || typeof url !== "string") throw new RequestError("notFound", 404);
-    return openFalMedia(url, "video");
+    return openFalMedia(url, audio ? "audio" : "video");
   }
   const film = await advance(row);
   return {
     id: film.id, duration: film.duration, motion: film.motion, ratio: film.ratio, music: film.music,
-    startedAt: film.startedAt, ready: film.shots.flatMap((shot, i) => typeof shot === "string" ? [i] : []),
+    startedAt: film.startedAt, ...(film.screenplay && { screenplay: film.screenplay }),
+    ready: film.shots.flatMap((shot, i) => typeof shot === "string" &&
+      (!film.speech?.length || typeof film.speech[i] === "string") ? [i] : []),
   } satisfies FilmStatus;
 }
 

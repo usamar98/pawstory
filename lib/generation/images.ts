@@ -11,7 +11,7 @@ type IllustrationInput = {
   prompt: string;
   referenceUrls: string[];
   quality: ArtQuality;
-  aspectRatio: "3:4" | "4:3";
+  aspectRatio: "3:4" | "4:3" | "16:9" | "9:16";
   sceneKey: string;
 };
 

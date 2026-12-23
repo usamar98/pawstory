@@ -10,7 +10,7 @@ function mp4(blob: Blob) {
 
 // Write bounded chunks to immutable storage. The muxer revisits the reserved
 // header when finalizing. Avoid holding the entire film in an ArrayBuffer.
-function movieFile() {
+export function movieFile() {
   let file = new Blob();
   const target = new StreamTarget(new WritableStream<StreamTargetChunk>({
     write({ position, data }) {

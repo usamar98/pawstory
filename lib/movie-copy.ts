@@ -1,0 +1,73 @@
+import { locales, type Locale } from "./core";
+import { themeName } from "./messages";
+import type { Adventure, MovieProfile } from "./movie";
+
+type Translations = [string, string, string, string, string];
+const words = {
+  story: ["Story movie","Abenteuerfilm","Film narratif","Filme com história","Película con historia"],
+  choose: ["Choose your adventure","Wähle dein Abenteuer","Choisis ton aventure","Escolha sua aventura","Elige tu aventura"],
+  classic: ["Simple movement","Einfache Bewegung","Mouvement simple","Movimento simples","Movimiento sencillo"],
+  real: ["Live-action look","Realfilm-Look","Rendu réaliste","Visual realista","Estilo realista"],
+  toy: ["Favorite toy","Lieblingsspielzeug","Jouet préféré","Brinquedo favorito","Juguete favorito"],
+  owner: ["Your first name","Dein Vorname","Ton prénom","Seu primeiro nome","Tu nombre"],
+  voice: ["AI narration","KI-Erzählstimme","Narration par IA","Narração por IA","Narración por IA"],
+  warm: ["Warm female voice","Warme Frauenstimme","Voix féminine chaleureuse","Voz feminina acolhedora","Voz femenina cálida"],
+  deep: ["Deep male voice","Tiefe Männerstimme","Voix masculine grave","Voz masculina grave","Voz masculina grave"],
+  off: ["No narration","Ohne Erzählstimme","Sans narration","Sem narração","Sin narración"],
+  subtitles: ["Include subtitles in the MP4","Untertitel im MP4 anzeigen","Incruster les sous-titres dans le MP4","Incluir legendas no MP4","Incluir subtítulos en el MP4"],
+  personal: ["Make it personal (optional)","Persönliche Details (optional)","Détails personnels (facultatif)","Detalhes pessoais (opcional)","Detalles personales (opcional)"],
+  shared: ["Your movie follows the same adventure, with the title and artwork from your comic. The book is created first.",
+    "Dein Film erzählt dieselbe Geschichte mit Titel und Bildern aus deinem Comic. Das Buch entsteht zuerst.",
+    "Le film reprend l’histoire, le titre et les illustrations de ta BD. Le livre est créé en premier.",
+    "O filme usa a história, o título e as ilustrações do seu quadrinho. O livro é criado primeiro.",
+    "La película usa la historia, el título y las ilustraciones de tu cómic. Primero se crea el libro."],
+  waiting: ["Your comic is still in production. Come back when it’s ready to turn its pages into a movie.",
+    "Dein Comic entsteht gerade. Sobald er fertig ist, kannst du ihn verfilmen.",
+    "Ta BD est en cours de création. Reviens quand elle sera prête pour en faire un film.",
+    "Seu quadrinho está em produção. Volte quando estiver pronto para criar o filme.",
+    "Tu cómic está en proceso. Vuelve cuando esté listo para crear la película."],
+  superhero: ["Secret superhero","Geheime Superkraft","Super-héros secret","Herói secreto","Héroe secreto"],
+  birthday: ["Birthday surprise","Geburtstagsfest","La surprise","Festa surpresa","Fiesta sorpresa"],
+  "secret-life": ["A secret life","Doppelleben","Une double vie","Vida secreta","Una vida secreta"],
+  royal: ["Ruler of the house","Ein Königreich zu Hause","Le royaume du salon","O trono da casa","El reino de la casa"],
+  world: ["Around the world","Einmal um die Welt","Le tour du monde","A volta ao mundo","La vuelta al mundo"],
+  letter: ["A letter from your pet","Ein Brief von deinem Tier","Une lettre de ton animal","Uma carta do seu pet","Una carta de tu mascota"],
+  original: ["Your own story","Deine eigene Geschichte","Ton histoire","Sua própria história","Tu propia historia"],
+  idea: ["What happens in your story?","Was passiert in deiner Geschichte?","Que se passe-t-il dans ton histoire ?","O que acontece na sua história?","¿Qué ocurre en tu historia?"],
+  end: ["The end","Ende","Fin","Fim","Fin"],
+  poster: ["Your movie concept","Deine Filmidee","Ton projet de film","Sua ideia de filme","Tu idea de película"],
+  credit: ["AI voice","KI-Stimme","Voix IA","Voz de IA","Voz de IA"],
+  saved: ["Your movie will use the art style you approve for the comic.", "Der Film übernimmt den gewählten Comicstil.", "Le film reprend le style choisi pour la BD.", "O filme usa o estilo escolhido para o gibi.", "La película usa el estilo que elijas para el cómic."],
+  format: ["Movie type","Filmtyp","Type de film","Tipo de filme","Tipo de película"],
+  browser: ["For movie export, use a recent browser with H.264 and AAC encoding, such as Chrome on desktop.",
+    "Nutze für den Filmexport einen aktuellen Browser mit H.264- und AAC-Kodierung, z. B. Chrome am Computer.",
+    "Pour exporter le film, utilise un navigateur récent avec encodage H.264 et AAC, comme Chrome sur ordinateur.",
+    "Para exportar o filme, use um navegador recente com codificação H.264 e AAC, como o Chrome no computador.",
+    "Para exportar usa un navegador reciente con codificación H.264 y AAC, como Chrome en una computadora."],
+} satisfies Record<string, Translations>;
+
+export function movieWord(locale: Locale, key: keyof typeof words) {
+  return words[key][locales.indexOf(locale)];
+}
+export function adventureName(locale: Locale, key: Adventure) {
+  return key === "world" || key === "letter" || key === "royal" || key === "original" || key === "superhero" || key === "birthday" || key === "secret-life"
+    ? movieWord(locale, key) : themeName(locale, key);
+}
+export function movieTitle(profile: MovieProfile) {
+  return [profile.name.trim(), adventureName(profile.locale, profile.adventure)].filter(Boolean).join(" · ");
+}
+
+const synopses: Record<Exclude<Adventure, "original">, Translations> = {
+  superhero: ["A tiny act of courage saves the neighborhood.","Eine kleine Mutprobe rettet das Viertel.","Un petit geste de courage sauve le quartier.","Um pequeno ato de coragem salva o bairro.","Un pequeño gesto de valor salva al barrio."],
+  "secret-life": ["A familiar habit gives away a double life.","Eine Gewohnheit verrät ein Doppelleben.","Une petite manie révèle une double vie.","Uma mania revela uma vida dupla.","Una costumbre revela una doble vida."],
+  birthday: ["One little slip nearly spoils a surprise party.","Fast fliegt die Überraschungsparty auf.","Une gaffe menace la fête surprise.","Um deslize quase estraga a festa surpresa.","Un despiste casi arruina la fiesta sorpresa."],
+  "space-explorer": ["A signal from a distant planet leads to a new friend.","Ein Signal aus dem All führt zu einem neuen Freund.","Un signal venu de loin mène à une belle amitié.","Um sinal de outro planeta leva a uma nova amizade.","Una señal de otro planeta lleva a una nueva amistad."],
+  "pirate-treasure": ["The last clue hides on a sunlit island.","Der letzte Hinweis wartet auf einer sonnigen Insel.","Le dernier indice se cache sur une île ensoleillée.","A última pista está numa ilha ensolarada.","La última pista se esconde en una isla soleada."],
+  "the-day-i-found-you": ["Your first meeting, through your pet’s eyes.","Euer erstes Treffen aus der Sicht deines Tieres.","Votre rencontre vue par ton animal.","O primeiro encontro pelos olhos do seu pet.","Su primer encuentro a través de sus ojos."],
+  royal: ["Who gets to sit on the softest throne?","Wer darf auf den weichsten Thron?","Qui aura le trône le plus douillet ?","Quem vai ficar com o trono mais macio?","¿Quién se quedará con el trono más cómodo?"],
+  world: ["Three stops, three clues and a surprise back home.","Drei Orte, drei Hinweise und eine Überraschung zu Hause.","Trois escales, trois indices et une surprise à la maison.","Três paradas, três pistas e uma surpresa em casa.","Tres destinos, tres pistas y una sorpresa en casa."],
+  letter: ["The little everyday things your pet would thank you for.","Wofür dir dein Tier jeden Tag danken würde.","Ces petits gestes pour lesquels ton animal te remercierait.","As pequenas coisas que seu pet agradeceria.","Las pequeñas cosas que tu mascota te agradecería."],
+};
+export function synopsis(profile: MovieProfile) {
+  return profile.adventure === "original" ? profile.idea : synopses[profile.adventure][locales.indexOf(profile.locale)];
+}

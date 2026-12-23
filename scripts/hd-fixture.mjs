@@ -1,8 +1,8 @@
 import { BufferTarget, EncodedPacket, EncodedVideoPacketSource, Mp4OutputFormat, Output } from "mediabunny";
 
-// A real 20-second H.264 stream, made offline. Repeat a one-second GOP
+// A real H.264 stream, made offline. Repeat a one-second GOP
 // with independently decodable keyframes. Never send test photos to fal.
-export async function hdFixture(browser) {
+export async function hdFixture(browser, seconds = 20) {
   const page = await browser.newPage();
   try {
     await page.route("**/*", route => route.fulfill({ contentType: "text/html", body: "<!doctype html>" }));
@@ -42,7 +42,7 @@ export async function hdFixture(browser) {
     output.addVideoTrack(source);
     await output.start();
     const decoderConfig = { codec: "avc1.640028", codedWidth: 1920, codedHeight: 1080, description: new Uint8Array(description) };
-    for (let second = 0; second < 20; second++) for (const chunk of chunks) {
+    for (let second = 0; second < seconds; second++) for (const chunk of chunks) {
       const packet = new EncodedPacket(new Uint8Array(chunk.data), chunk.type, second + chunk.seconds, 1 / 25);
       await source.add(packet, !packet.timestamp ? { decoderConfig } : undefined);
     }

@@ -86,6 +86,10 @@ export async function checkAdminVideo(browser, dispatch, origin) {
         assert.match(await page.locator(".movie-submit").innerText(), /1080p/);
         assert.equal(await page.locator('.movie-options option[value="1:1"]').count(), 0);
         assert.deepEqual(await lengths.locator("option").evaluateAll(options => options.map(o => o.value)), values);
+        assert.equal(await page.locator(".story-grid input").count(), 10);
+        assert.equal(await page.locator("select[name=narrator]").inputValue(), "warm");
+        assert.ok(await page.locator("input[name=subtitles]").isChecked());
+        await page.locator(".story-modes button").last().click();
         assert.equal(await page.getByRole("radio").count(), 12);
         assert.equal(await page.locator(".movie-music option").count(), 8);
         assert.ok(await page.locator(".movie-submit").isDisabled());
@@ -129,6 +133,7 @@ export async function checkAdminVideo(browser, dispatch, origin) {
     assert.equal(posts.length, 0);
     const url = origin + "/en/pet-video-maker";
     await page.goto(url + "#admin=basic");
+    await page.locator(".story-modes button").last().click();
     await page.locator('.movie-upload input[type="file"]').setInputFiles(path.resolve("public/art/milo-run.webp"));
     await page.locator(".movie-permission input").check();
     await page.locator(".movie-submit").click();
@@ -159,6 +164,7 @@ export async function checkAdminVideo(browser, dispatch, origin) {
     assert.equal(ordered.length, 0);
     assert.equal(await page.evaluate(() => sessionStorage.getItem("pawstory_video_order")), orderId);
     await page.goto(url + "#admin=premium");
+    await page.locator(".story-modes button").last().click();
     await lengths.waitFor();
     assert.equal(await lengths.inputValue(), "120");
     await page.locator('.movie-upload input[type="file"]').setInputFiles(path.resolve("public/art/milo-run.webp"));

@@ -15,13 +15,15 @@ export async function GET(request: Request) {
     else await requireVideoOrder(source.orderId);
     const draft = request.headers.get("x-pawstory-draft");
     const scene = request.headers.get("x-pawstory-scene");
-    if ((draft !== null && !isId(draft)) || (scene !== null && !/^[0-5]$/.test(scene))) {
+    const audio = request.headers.has("x-pawstory-narration");
+    if (audio && scene === null) throw new RequestError("invalid", 422);
+    if ((draft !== null && !isId(draft)) || (scene !== null && !/^(?:[0-9]|1[01])$/.test(scene))) {
       throw new RequestError("invalid", 422);
     }
-    const result = await fetchFilm(await session(), source, draft ?? undefined, scene === null ? undefined : Number(scene));
+    const result = await fetchFilm(await session(), source, draft ?? undefined, scene === null ? undefined : Number(scene), audio);
     if (!(result instanceof ReadableStream)) return noStore(result);
     return new Response(result, { headers: {
-      "Content-Type": "video/mp4", "Content-Disposition": "attachment",
+      "Content-Type": audio ? "audio/mpeg" : "video/mp4", "Content-Disposition": "attachment",
       "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, noarchive", "X-Content-Type-Options": "nosniff",
     } });
   } catch (error) {

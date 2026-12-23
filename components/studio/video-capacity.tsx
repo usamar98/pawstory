@@ -6,8 +6,8 @@ import { languageTags, type Locale } from "@/lib/core";
 import type { EditorText } from "@/lib/marketing/video-editor";
 import type { MovieSource, VideoCapacity } from "@/lib/video";
 
-export function useVideoCapacity({ locale, text: t, orderId, adminTest, draft, active, needed }: {
-  locale: Locale; text: EditorText; draft?: string; active: boolean; needed: number;
+export function useVideoCapacity({ locale, text: t, orderId, adminTest, draft, active, needed, mode }: {
+  locale: Locale; text: EditorText; draft?: string; active: boolean; needed: number; mode?: string;
 } & MovieSource) {
   const [revision, refresh] = useState(0);
   const [snapshot, setSnapshot] = useState<{
@@ -17,13 +17,13 @@ export function useVideoCapacity({ locale, text: t, orderId, adminTest, draft, a
     if (!active) return;
     const controller = new AbortController();
     const source = adminTest === undefined ? { orderId } : { adminTest };
-    readCapacity(source, draft, controller.signal).then(value => {
+    readCapacity(source, draft, controller.signal, mode).then(value => {
       if (!controller.signal.aborted) setSnapshot({ revision, draft, value });
     }).catch(error => {
       if (!controller.signal.aborted) setSnapshot({ revision, draft, error: error instanceof VideoError ? error.reason : undefined });
     });
     return () => controller.abort();
-  }, [active, draft, orderId, adminTest, revision]);
+  }, [active, draft, orderId, adminTest, revision, mode]);
 
   if (!active || snapshot?.draft !== draft || !snapshot) return {};
   const { value } = snapshot;

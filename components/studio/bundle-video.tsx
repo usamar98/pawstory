@@ -16,10 +16,13 @@ import { availableRatios, filmSpec, includedDurations, motionText } from "@/lib/
 import { compressPhoto, photoTypes } from "@/lib/client/photos";
 import { readSetup, saveSetup, type VideoSetup } from "@/lib/client/video-draft";
 import { MusicPicker, musicReady } from "./music-picker";
+import { newProfile, sharedMovie, validProfile } from "@/lib/movie";
+import { movieTitle, movieWord } from "@/lib/movie-copy";
+import { MoviePoster } from "./story-controls";
 import { VideoControls } from "./video-controls";
 
 export const initialSetup = (): VideoSetup => ({
-  duration: "60", motion: "tilt", customMotion: "", pet: 0, ratio: "auto", sound: { music: "playful" },
+  story: sharedMovie(), duration: "60", motion: "tilt", customMotion: "", pet: 0, ratio: "auto", sound: { music: "playful" },
 });
 
 export function fitSetup(setup: VideoSetup, tier: Tier): VideoSetup {
@@ -32,13 +35,14 @@ export function fitSetup(setup: VideoSetup, tier: Tier): VideoSetup {
 }
 
 export function validSetup(setup: VideoSetup) {
-  return musicReady(setup.sound) && (setup.motion !== "custom" || !!motionText(setup.customMotion));
+  return (!setup.story?.profile || validProfile(setup.story.profile)) && musicReady(setup.sound) && (setup.motion !== "custom" || !!motionText(setup.customMotion));
 }
 
 type SetupProps = { locale: Locale; value: VideoSetup; change: (value: VideoSetup) => void };
-function Controls({ locale, value, change, tier }: SetupProps & { tier?: Tier }) {
+function Controls({ locale, value, change, tier, species }: SetupProps & { tier?: Tier; species?: "dog" | "cat" }) {
   const t = editorText(locale);
-  return <VideoControls t={t} tier={tier} {...value}
+  return <VideoControls t={t} tier={tier} {...value} locale={locale} standalone={!tier} species={species}
+    setStory={story => change({ ...value, story, motion: "tilt", customMotion: "" })}
     setMotion={motion => change({ ...value, motion })}
     setCustomMotion={customMotion => change({ ...value, customMotion })}
     setDuration={duration => change(fitSetup({ ...value, duration }, tier ?? (duration === "60" ? "basic" : "premium")))}
@@ -52,7 +56,7 @@ export function VideoStarter({ locale, sample, admin = false, store }: { locale:
   const word = (key: PhraseKey) => phrase(locale, key);
   const [step, setStep] = useState(0);
   const [photo, setPhoto] = useState<{ file: File; url: string }>();
-  const [setup, change] = useState(initialSetup);
+  const [setup, change] = useState<VideoSetup>(() => ({ ...initialSetup(), story: { ...sharedMovie(), profile: newProfile(locale) } }));
   const [book, setBook] = useState(false);
   const [species, setSpecies] = useState<"cat" | "dog">("dog");
   const [email, setEmail] = useState("");
@@ -64,7 +68,9 @@ export function VideoStarter({ locale, sample, admin = false, store }: { locale:
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
-  const labels = [word("bundlePhotoStep"), word("bundleMotionStep"), word("bundleMusicStep")];
+  const labels = [word("bundlePhotoStep"), setup.story ? word("theme") : word("bundleMotionStep"), word("bundleMusicStep")];
+  const profile = setup.story?.profile;
+  const description = profile ? movieTitle(profile) + " · " + movieWord(locale, setup.story!.voice) : t[setup.motion];
   const tier = setup.duration === "60" ? "basic" : "premium";
   useEffect(() => {
     if (admin) return;
@@ -137,6 +143,7 @@ export function VideoStarter({ locale, sample, admin = false, store }: { locale:
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || !photo || !agreed) return;
+    if (step === 1 && profile && !validProfile(profile)) return setProblem(word("invalid"));
     if (step === 1 && setup.motion === "custom" && !motionText(setup.customMotion)) return setProblem(t.badMotion);
     if (step < 2) return move(step + 1);
     if (!validSetup(setup)) return setProblem(t.badMusic);
@@ -166,16 +173,20 @@ export function VideoStarter({ locale, sample, admin = false, store }: { locale:
         {labels.map((label, i) => <li key={label} aria-current={step === i ? "step" : undefined} data-past={step > i}>{i + 1} · {label}</li>)}
       </ol>
       <h2 className="ps-display" ref={heading} tabIndex={-1}>
-        {step === 0 ? word(admin ? "adminBundle" : "videoOrder") : step === 1 ? t.motion : word(step === 2 ? "bundleMusicTitle" : "bundleReview")}
+        {step === 0 ? word(admin ? "adminBundle" : "videoOrder") : step === 1 ? setup.story ? movieWord(locale, "story") : t.motion : word(step === 2 ? "bundleMusicTitle" : "bundleReview")}
       </h2>
       <fieldset disabled={busy}>
         {step === 0 && <>
           <p>{word(admin ? "adminBundleIntro" : "standaloneInfo")}</p>
-          {!admin && <label className="studio-field">{word("species")}
-            <select value={species} onChange={e => setSpecies(e.target.value === "cat" ? "cat" : "dog")}>
+          <label className="studio-field">{word("species")}
+            <select value={species} onChange={e => {
+              const next = e.target.value === "cat" ? "cat" : "dog";
+              setSpecies(next);
+              if (profile && setup.story) change({ ...setup, story: { ...setup.story, profile: { ...profile, species: next } } });
+            }}>
               <option value="dog">{word("dog")}</option><option value="cat">{word("cat")}</option>
             </select>
-          </label>}
+          </label>
           <label className="movie-upload bundle-picker">
             <input type="file" className="sr-only" accept={photoTypes.join(",")} aria-label={t.add} onChange={event => {
               const file = event.target.files?.[0];
@@ -189,16 +200,20 @@ export function VideoStarter({ locale, sample, admin = false, store }: { locale:
             </span>
           </label>
           <label className="movie-permission"><input type="checkbox" required checked={agreed} onChange={e => agree(e.target.checked)} />
-            <span>{word("permissions")} <Link className="underline" href={`/${locale}/legal/privacy`}>{word("privacy")}</Link></span>
+            <span>{t.permission} <Link className="underline" href={`/${locale}/legal/privacy`}>{word("privacy")}</Link></span>
           </label>
         </>}
         {step === 1 && <>
-          <Controls locale={locale} value={setup} change={change} />
+          <Controls locale={locale} species={species} value={setup} change={next => {
+            const story = next.story;
+            change(story?.profile ? { ...next, story: { ...story, profile: { ...story.profile, species } } } : next);
+          }} />
           {!admin && <p className="bundle-summary">{offerName(locale, tier === "premium" ? "premium" : "video")} · {formatPrice(locale, tier === "premium" ? "premium" : "video")}</p>}
         </>}
         {step === 2 && <>
-          <p className="bundle-summary">{t[setup.motion]} · {t[setup.duration]} · {filmSpec(setup.duration).resolution} · {t[setup.ratio]}</p>
+          <p className="bundle-summary">{description} · {t[setup.duration]} · {filmSpec(setup.duration).resolution} · {t[setup.ratio]}</p>
           <MusicPicker t={t} value={setup.sound} duration={Number(setup.duration)} change={sound => change({ ...setup, sound })} />
+          {!solo && profile && <p className="studio-note">{movieWord(locale, "saved")}</p>}
           {admin ? <p>{word("bundlePhoto")}</p> : tier === "premium" ?
             <p className="bundle-summary">{offerName(locale, "premium")} · {formatPrice(locale, "premium")} · {word("bundlePhoto")}</p> :
             <fieldset className="video-choices">
@@ -213,7 +228,7 @@ export function VideoStarter({ locale, sample, admin = false, store }: { locale:
         {step === 3 && solo && <>
           <div className="bundle-summary">
             <strong>{offerName(locale, "video")} · {formatPrice(locale, "video")} · {word("payOnce")}</strong>
-            <p>{word("videoShort")} · {t[setup.motion]} · {t[setup.sound.music]}</p>
+            <p>{word("videoShort")} · {description} · {t[setup.sound.music]}</p>
           </div>
           <label className="studio-field">{word("email")}
             <input type="email" required autoComplete="email" maxLength={254} value={email}
@@ -242,7 +257,7 @@ export function VideoStarter({ locale, sample, admin = false, store }: { locale:
         <Link className="bundle-recover" href={`/${locale}/recover`}>{word("videoRecover")}</Link>}
     </div>
     <div className="movie-view">
-      {photo ? <><div className="movie-screen movie-frame" data-ratio={setup.ratio}>
+      {photo && profile && step > 0 ? <MoviePoster profile={profile} photo={photo.url} /> : photo ? <><div className="movie-screen movie-frame" data-ratio={setup.ratio}>
         <Image src={photo.url} width={720} height={900} unoptimized alt={t.preview} />
       </div><span>{t.preview}</span></> : sample}
     </div>
@@ -264,17 +279,17 @@ export function BundleVideo({ locale, value, change, tier, enabled, toggle, proj
         {word(mode ? admin ? "adminNow" : "bundleNow" : "bundleLater")}
       </label>)}
     </div>
-    {pets.length > 1 && <p className="studio-note">{word("groupVideo")}</p>}
+    {!value.story && pets.length > 1 && <p className="studio-note">{word("groupVideo")}</p>}
     {!enabled ? <p className="studio-note">{word(admin ? "adminDeferred" : "bundleDeferred")}</p> :
       <div className="bundle-grid">
         <div>
           <div className="bundle-pets">
             <figure>
-              <Image src={`/api/preview/${project}?${pets.length > 1 ? "cover" : "videoPhoto=0"}`} alt="" width={300} height={300} unoptimized />
+              <Image src={`/api/preview/${project}?${value.story || pets.length > 1 ? "cover" : "videoPhoto=0"}`} alt="" width={300} height={300} unoptimized />
               <figcaption>{pets.join(" · ")}</figcaption>
             </figure>
           </div>
-          {pets.length === 1 && <p className="studio-note">{word("bundlePhoto")}</p>}
+          {!value.story && pets.length === 1 && <p className="studio-note">{word("bundlePhoto")}</p>}
         </div>
         <div className="movie-controls">
           <Controls locale={locale} value={value} tier={tier} change={change} />

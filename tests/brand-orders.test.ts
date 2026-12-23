@@ -1,3 +1,4 @@
+import { newProfile, sharedMovie } from "../lib/movie";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -117,7 +118,7 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
           }
           assert.equal(draft.event_name, scheduled ? "video_scheduled" : "video_later");
           if (scheduled) assert.ok(draft.properties.sealed);
-          assert.doesNotMatch(JSON.stringify(draft), /Milo dances/);
+          assert.doesNotMatch(JSON.stringify(draft), /Milo dances|favorite pillow|voice|subtitles/);
           assert.equal(draft.order_id, activeOrder);
           return new Response(null, { status: 201 });
         }
@@ -274,6 +275,20 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     assert.equal(entry.cancel_url, siteUrl + "/" + locale + "/pet-video-maker#resume=" + selected.id);
     assert.doesNotMatch(JSON.stringify(entry), /Milo dances|customMotion|gentle|sealed/);
     assert.equal(initialized.length, 0);
+  }
+  // Exercise the full checkout adapter in each language with a private
+  // movie profile. The story belongs in the sealed setup, never in Stripe.
+  for (const locale of locales) {
+    selected.id = randomUUID();
+    const movie = { ...selected, customMotion: undefined, motion: "tilt", story: {
+      ...sharedMovie(), profile: { ...newProfile(locale), name: "Luna", species: "cat", memory: "favorite pillow" },
+    } };
+    assert.equal((await solo(locale, { video: movie, species: "dog" })).status, 422);
+    assert.equal((await solo(locale, { video: { ...movie, story: sharedMovie() } })).status, 422);
+    assert.equal((await solo(locale, { video: movie })).status, 200);
+    assert.equal(standalone.shift()!.subtotal_cents, 1999);
+    assert.equal(markers.pop(), "video");
+    assert.doesNotMatch(JSON.stringify(sessions.shift()!), /Luna|favorite pillow|profile|warm|story-idea|sealed/);
   }
   sku = "comic";
   checkoutTier = "basic";

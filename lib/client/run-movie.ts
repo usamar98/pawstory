@@ -1,8 +1,8 @@
 import { type FilmStatus, filmSpec, needsAnchor, sceneCount, videoScores, type MovieSource, type VideoMusic, type VideoPlan } from "../video";
 import { prepareMusic, type CustomTrack } from "./custom-music";
-import { filmClip, filmStatus, wait, receiveVideo, startVideo, VideoError, type VideoProgress } from "./pet-video";
+import { narrationClip, filmClip, filmStatus, wait, receiveVideo, startVideo, VideoError, type VideoProgress } from "./pet-video";
 import { sceneFrame } from "./scene-frame";
-import { discardDraft, draftKey, loadDraft, readMusic, readScene, readSetup, saveDraft, withDraftLock, type VideoDraft } from "./video-draft";
+import { discardDraft, draftKey, loadDraft, readMusic, readVoice, readScene, readSetup, saveDraft, withDraftLock, type VideoDraft } from "./video-draft";
 
 export type MovieStage = VideoProgress | "preparing" | "mixing" | "submitting" | "assembling";
 type MusicChoice = { music: VideoMusic; upload?: CustomTrack };
@@ -46,6 +46,10 @@ async function exportMovie(draft: VideoDraft, { progress, signal }: Controls, pr
       if (!response.ok) throw new Error("Music unavailable");
       music = await response.blob();
     }
+    if (draft.screenplay) {
+      const { assembleStory } = await import("./assemble-story");
+      return await assembleStory(draft.screenplay, count, index => readScene(key, index), index => readVoice(key, index), music, signal);
+    }
     return await assembleVideo(count, index => readScene(key, index), music, signal, draft.batch ? filmSpec(draft.plan.duration).seconds : 5);
   } catch (error) {
     if (error instanceof VideoError) throw error;
@@ -56,7 +60,7 @@ async function exportMovie(draft: VideoDraft, { progress, signal }: Controls, pr
 async function finishFilm(initial: VideoDraft, controls: Controls, recovered?: FilmStatus) {
   const { progress, update, source, signal } = controls;
   let draft = initial;
-  const { count } = filmSpec(draft.plan.duration);
+  const { count } = filmSpec(draft.plan.duration, !!(draft.plan.story || draft.screenplay));
   const id = draft.plan.id;
   while (draft.plan.index < count) {
     signal.throwIfAborted();
@@ -65,7 +69,9 @@ async function finishFilm(initial: VideoDraft, controls: Controls, recovered?: F
     const state = recovered ?? await filmStatus(source, signal, id);
     recovered = undefined;
     if (state.id !== id || state.duration !== draft.plan.duration) throw new VideoError("expired");
-    draft = { ...draft, rendered: state.ready.length, startedAt: state.startedAt };
+    if (!!state.screenplay !== !!(draft.screenplay || draft.plan.story) ||
+      (state.screenplay && state.screenplay.lines.length !== count)) throw new VideoError("failed");
+    draft = { ...draft, screenplay: state.screenplay, rendered: state.ready.length, startedAt: state.startedAt };
     update(draft);
     // Only commit a contiguous prefix. A partial download, refresh or a
     // provider finishing out of order cannot scramble the final timeline.
@@ -73,11 +79,14 @@ async function finishFilm(initial: VideoDraft, controls: Controls, recovered?: F
       progress("receiving");
       const index = draft.plan.index;
       const indices = state.ready.includes(index + 1) ? [index, index + 1] : [index];
-      const pair = await Promise.all(indices.map(i => filmClip(source, signal, id, i)));
-      for (const clip of pair) {
+      const narrated = state.screenplay && state.screenplay.voice !== "off";
+      const pair = await Promise.all(indices.map(i => Promise.all([
+        filmClip(source, signal, id, i), narrated ? narrationClip(source, signal, id, i) : undefined,
+      ])));
+      for (const [clip, voice] of pair) {
         signal.throwIfAborted();
         draft = { ...draft, updated: Date.now(), plan: { ...draft.plan, index: draft.plan.index + 1 } };
-        await saveDraft(draft, clip);
+        await saveDraft(draft, clip, undefined, voice);
         update(draft);
       }
     }
@@ -124,7 +133,7 @@ export function runMovie(action: MovieAction, controls: Controls) {
         // device export silent footage first and allow a local remix.
         const local = music === "upload" ? (await readSetup(id))?.prepared : undefined;
         draft = { plan: { ...controls.source, id, motion, ratio, duration, index: 0 },
-          music: music === "upload" && !local ? "silent" : music, updated: Date.now(), batch: true, startedAt };
+          screenplay: recovered.screenplay, music: music === "upload" && !local ? "silent" : music, updated: Date.now(), batch: true, startedAt };
         await saveDraft(draft, undefined, local);
       }
       if (!draft) return;

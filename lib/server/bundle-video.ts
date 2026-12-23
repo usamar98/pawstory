@@ -35,6 +35,8 @@ function unseal(orderId: string, value: string) {
 export function validateBundleVideo(video: FilmChoice, tier: Tier, petCount: number, legacy = false) {
   if (video.pet >= petCount || (!legacy && video.pet !== 0) || !includedDurations(tier, legacy).includes(video.duration) ||
     !availableRatios(tier, legacy).includes(video.ratio)) throw new RequestError("invalid", 422);
+  if (video.story && (!process.env.OPENAI_API_KEY?.trim() || (video.story.profile && !process.env.FAL_IMAGE_MODEL?.trim())))
+    throw new RequestError("unavailable", 503);
   if (!videoEnabled()) throw new RequestError("unavailable", 503);
 }
 
@@ -104,10 +106,13 @@ async function launch(task: Task) {
     const count = project.input.pets.length;
     validateBundleVideo(video, tier, count, terms.legacy);
     if (!terms.legacy && terms.petCount !== count) throw new RequestError("invalid", 422);
+    if (video.story && (!!video.story.profile !== (terms.offer === "video") || terms.legacy)) throw new RequestError("invalid", 422);
+    const adaptation = video.story && !video.story.profile;
+    if (adaptation && order.status !== "completed") throw new RequestError("unavailable", 503);
     const groupSize = !terms.legacy && count > 1 ? count : undefined;
-    const photo = await readPrivate(groupSize ? groupArtwork(order.project_id) : await videoReference(order.project_id, video.pet));
+    const photo = adaptation ? Buffer.alloc(0) : await readPrivate(groupSize ? groupArtwork(order.project_id) : await videoReference(order.project_id, video.pet));
     const { id: filmId, motion, duration, ratio, customMotion, music } = video;
-    await beginFilm(owner, ip, { id: filmId, orderId, motion, duration, ratio, customMotion, groupSize, index: 0 },
+    await beginFilm(owner, ip, { id: filmId, orderId, motion, duration, ratio, customMotion, story: video.story, groupSize, index: 0 },
       tier, Buffer.from(photo), music, adminOrder);
   } catch (error) {
     // Only retry admission. Once a job may have reached fal the fulfillment
@@ -138,7 +143,7 @@ async function startBatch(admin: boolean) {
   const query = ledger().select("id,order_id,properties,orders!inner(id)")
     .eq("event_name", "video_scheduled").eq("orders.is_admin_test", admin)
     .in("orders.status", ["paid", "generating", "completed", "generation_failed"])
-    .lte("properties->>next", String(Date.now())).order("created_at");
+    .lte("properties->>next", String(Date.now())).order("properties->>next").order("created_at");
   const { data, error } = await (admin ? query.is("orders.paid_at", null) : query.not("orders.paid_at", "is", null))
     .limit(admin ? 1 : 3);
   if (error) throw error;

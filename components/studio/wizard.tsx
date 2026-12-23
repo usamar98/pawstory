@@ -14,6 +14,9 @@ import { BookIntro, BookSpread, Hardcover } from "@/components/book";
 import { AdventureCover } from "@/components/adventure-cover";
 import { BookPreview } from "@/components/book-preview";
 import { PhotoDeletion } from "./photo-deletion";
+import { adventures, baseTheme, type Adventure } from "@/lib/movie";
+import { adventureName, movieWord } from "@/lib/movie-copy";
+import { conceptArt, IdeaField } from "./story-controls";
 import { BundleVideo, fitSetup, initialSetup, validSetup } from "./bundle-video";
 import { clearSetup, readSetup, saveSetup } from "@/lib/client/video-draft";
 import { editorText } from "@/lib/marketing/video-editor";
@@ -67,6 +70,8 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
   const [pets, setPets] = useState<PetDraft[]>([emptyPet()]);
   const [permission, setPermission] = useState(false);
   const [theme, setTheme] = useState<ActiveTheme | undefined>(themes[0]);
+  const [variant, setVariant] = useState<Adventure>();
+  const [idea, setIdea] = useState("");
   const [style, setStyle] = useState<Style>("classic");
   const [offer, setOffer] = useState<BookOffer>("comic");
   const [project, setProject] = useState<string>();
@@ -169,13 +174,24 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
           if (!mounted.current) return;
           const url = URL.createObjectURL(prepared.file);
           draftUrls.current.add(url);
-          setPets([{ ...emptyPet(), species: data.species ?? "dog", photos: [{ ...prepared, url, pinned: true }] }]);
+          const profile = data.setup.story?.profile;
+          if (profile) {
+            setTheme(baseTheme(profile.adventure));
+            setVariant(profile.adventure);
+            setIdea(profile.idea);
+            setStyle(profile.style === "realistic" ? "cinematic" : profile.style);
+          }
+          setPets([{ ...emptyPet(), species: data.species ?? "dog", ...(profile && {
+            name: profile.name, habits: profile.personality, toy: profile.toy, memory: profile.memory,
+            owner: profile.owner,
+          }), photos: [{ ...prepared, url, pinned: true }] }]);
           setPermission(true);
           setHandoff(key);
           setStep(1);
           if (!testing) track("photo_uploaded", locale);
         }
-        setSetup(data.setup);
+        const { story } = data.setup;
+        setSetup({ ...data.setup, story: story && { voice: story.voice, subtitles: story.subtitles } });
         setWithVideo(selected !== "comic" && data.enabled);
       }).catch(() => { if (!saved && mounted.current) setError("photoInvalid"); })
         .finally(() => { if (mounted.current) setRestoringVideo(false); });
@@ -315,6 +331,8 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
     setError("");
     setConsent(false);
     setSetup(initialSetup());
+    setVariant(undefined);
+    setIdea("");
     setHandoff(undefined);
     setOffer(testRequested ? "bundle" : "comic");
     selectVideo(testRequested);
@@ -333,13 +351,14 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
     if (step === 0 && pets.some((pet) => !pet.photos.length)) { setError("photoMissing"); return; }
     if (step === 1 && pets.some((pet) => !pet.name.trim())) { setError("invalid"); return; }
     if (step >= 2 && !theme) { setError("chooseStory"); return; }
+    if (step >= 2 && variant === "original" && idea.trim().length < 5) { setError("invalid"); return; }
     if (step < 3) { move(step + 1); return; }
     if (!enabled || !theme) return;
     setError("");
     setSubmitting(true);
     try {
       const selectedPets = pets.map((pet, index) => ({ ...pet, photos: picks[index] }));
-      const input: ProjectInput = { locale, theme, style, pets: selectedPets.map(({ photos, ...pet }) => ({ ...pet, photoCount: photos.length })) };
+      const input: ProjectInput = { locale, theme, style, adventure: variant, idea: variant === "original" ? idea : undefined, pets: selectedPets.map(({ photos, ...pet }) => ({ ...pet, photoCount: photos.length })) };
       const form = new FormData();
       requestId.current ??= crypto.randomUUID();
       form.append("id", requestId.current);
@@ -513,7 +532,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
           <strong>{offerName(locale, selectedOffer)}{!adminTest && <> · {formatPrice(locale, selectedOffer)} · {t("payOnce")}</>}</strong>
           <p>{t("bundleBook")} · {comicFeatures(locale, selectedTier).pages}</p>
           {hasVideo && <p>{t("bundleVideo")} · {startVideo
-            ? [t(adminTest ? "adminNow" : "bundleSummary"), choices[settings.duration], choices[settings.motion], choices[settings.sound.music]].join(" · ")
+            ? [t(adminTest ? "adminNow" : "bundleSummary"), choices[settings.duration], settings.story ? movieWord(locale, settings.story.voice) : choices[settings.motion], choices[settings.sound.music]].join(" · ")
             : t("bundleLater")}</p>}
           {!adminTest && <>
             <p>{t("digitalFormat")}</p>
@@ -624,13 +643,13 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
           {t("petNumber").replace("{n}", String(index + 1))}
         </h2>}
         <div className="studio-fields">
-          <label className="studio-field"><span>{t("name")}</span><input value={pet.name} required maxLength={35} onChange={(event) => updatePet(index, { name: event.target.value })} /></label>
+          <label className="studio-field"><span>{t("name")}</span><input name="pet-name" value={pet.name} required maxLength={35} onChange={(event) => updatePet(index, { name: event.target.value })} /></label>
           <label className="studio-field"><span>{t("species")}</span><select value={pet.species} onChange={(event) => updatePet(index, { species: event.target.value as PetInput["species"] })}><option value="dog">{t("dog")}</option><option value="cat">{t("cat")}</option></select></label>
           <PetExtras group={pets.length > 1} label={t("profileExtras")}>
-            {(["breed","gender","age","activity","food","habits","memory"] as const).map((field) => <label key={field} className={`studio-field${field === "habits" || field === "memory" ? " wide" : ""}`}>
-              <span>{t(field)} <small>({t("optional")})</small></span>
+            {(["breed","gender","age","activity","food","toy","owner","habits","memory"] as const).map((field) => <label key={field} className={`studio-field${field === "habits" || field === "memory" ? " wide" : ""}`}>
+              <span>{field === "toy" || field === "owner" ? movieWord(locale, field) : t(field)} <small>({t("optional")})</small></span>
               {field === "habits" || field === "memory" ? <textarea rows={2} maxLength={field === "habits" ? 240 : 300} value={pet[field] ?? ""} onChange={(event) => updatePet(index, { [field]: event.target.value })}/>
-                : <input maxLength={{ breed: 55, gender: 40, age: 30, activity: 100, food: 70 }[field]} value={pet[field] ?? ""} onChange={(event) => updatePet(index, { [field]: event.target.value })}/>}
+                : <input maxLength={{ breed: 55, gender: 40, age: 30, activity: 100, food: 70, toy: 60, owner: 35 }[field]} value={pet[field] ?? ""} onChange={(event) => updatePet(index, { [field]: event.target.value })}/>}
             </label>)}
             <fieldset className="studio-traits">
               <legend>{t("personality")}</legend><small className="studio-note">{t("traitHelp")}</small>
@@ -645,12 +664,17 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
       </section>)}
       {(step === 2 || step === 3) && <fieldset className="studio-options">
         <legend className="sr-only">{t(stepLabels[step])}</legend>
-        {step === 2 ? themes.map((choice) => <ArtOption key={choice} choice={choice} label={themeName(locale, choice)} note={t("example")} name="adventure" selected={theme === choice} onSelect={() => {
-          setTheme(choice); requestId.current = undefined; if (!testRequested) track("theme_selected", locale, { theme: choice });
-        }}><AdventureCover theme={choice} locale={locale} compact /></ArtOption>) : styles.map((choice) => <ArtOption key={choice} choice={choice} label={styleName(locale, choice)} note={t("example")} name="art-style" selected={style === choice} onSelect={() => {
+        {step === 2 ? adventures.map((choice) => <ArtOption key={choice} choice={choice} label={choice === baseTheme(choice) ? themeName(locale, baseTheme(choice)) : adventureName(locale, choice)} note={t("example")} name="adventure" selected={(variant ?? theme) === choice} onSelect={() => {
+          setVariant(choice); setTheme(baseTheme(choice)); requestId.current = undefined; if (!testRequested) track("theme_selected", locale, { theme: baseTheme(choice) });
+        }}>{choice === baseTheme(choice) ? <AdventureCover theme={baseTheme(choice)} locale={locale} compact /> :
+          <span className="ps-theme-image" aria-hidden="true"><Hardcover>
+            <Image src={conceptArt(choice)} alt="" fill sizes="(max-width: 640px) 27vw, 168px" />
+            <span className="ps-book-title">{adventureName(locale, choice)}</span>
+          </Hardcover></span>}</ArtOption>) : styles.map((choice) => <ArtOption key={choice} choice={choice} label={styleName(locale, choice)} note={t("example")} name="art-style" selected={style === choice} onSelect={() => {
           setStyle(choice); requestId.current = undefined;
         }} />)}
       </fieldset>}
+      {step === 2 && variant === "original" && <IdeaField locale={locale} value={idea} change={s => { setIdea(s); requestId.current = undefined; }} />}
       {step === 3 && !enabled && <p className="studio-error">{t("unavailable")}</p>}
       {feedback}
       <div className="studio-footer">

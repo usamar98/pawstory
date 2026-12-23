@@ -8,14 +8,14 @@ import { readPrivate } from "@/lib/server/db";
 import { beginFilm } from "@/lib/server/film";
 import { videoEnabled } from "@/lib/server/config";
 import { claimScene, deliverScene, releaseScene, requireVideoOrder, videoScheduled } from "@/lib/server/paid-video";
-import { maxPhotoBytes, normalizePhoto, parseUpload } from "@/lib/server/input";
+import { movieChoiceSchema, maxPhotoBytes, normalizePhoto, parseUpload } from "@/lib/server/input";
 import { assertOrigin, errorResponse, ipHash, noStore, rateLimit, RequestError, session } from "@/lib/server/security";
 import { nextScene, verifyContinuation, videoForTicket, videoTicket } from "@/lib/server/video";
 import { movieSource, reserveVideo } from "@/lib/server/video-budget";
 import { availableRatios, includedDurations, legacyDurations, motionLimit, motionText, needsAnchor, sceneCount, videoMusic, videoMotions, videoRatios } from "@/lib/video";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const submission = z.strictObject({
   id: z.uuid().toLowerCase(), permission: z.literal("yes"), photo: z.instanceof(File).optional(),
@@ -23,6 +23,10 @@ const submission = z.strictObject({
   index: z.string().regex(/^(0|[1-9]\d?)$/).default("0").transform(Number),
   motion: z.enum(videoMotions), ratio: z.enum(videoRatios),
   customMotion: z.string().optional(),
+  story: z.string().max(4096).transform((raw, ctx) => {
+    try { return JSON.parse(raw) as unknown; }
+    catch { ctx.addIssue({ code: "custom", message: "Invalid movie" }); return z.NEVER; }
+  }).pipe(movieChoiceSchema).optional(),
 });
 
 export async function POST(request: Request) {
@@ -32,18 +36,21 @@ export async function POST(request: Request) {
     if (!videoEnabled()) throw new RequestError("unavailable", 503);
     const ip = ipHash(request);
     const continuation = request.headers.get("x-pawstory-next");
-    const { tier, adminOrder, legacy, groupSize, projectId } = source.adminTest === undefined ? await requireVideoOrder(source.orderId)
-      : { tier: await requireAdminVideo(source.adminTest), adminOrder: false, legacy: false, groupSize: undefined, projectId: undefined };
+    const { tier, adminOrder, legacy, groupSize, projectId, book, bookReady } = source.adminTest === undefined ? await requireVideoOrder(source.orderId)
+      : { tier: await requireAdminVideo(source.adminTest), adminOrder: false, legacy: false, book: false, bookReady: false, groupSize: undefined, projectId: undefined };
     if (source.orderId && !adminOrder) {
       if (continuation) await rateLimit("video:continuation:" + ip, 45, 300, "burstLimit");
       else await rateLimit("video:ingress:" + ip, 12, 300, "burstLimit");
     }
     const form = await parseUpload(request, maxPhotoBytes * 2 + 16_384);
     const input = submission.safeParse(Object.fromEntries(form));
-    if (!input.success || form.getAll("photo").length !== (groupSize ? 0 : 1) || form.getAll("motion").length !== 1) {
+    if (!input.success || form.getAll("photo").length !== (groupSize || (input.data.story && book) ? 0 : 1) || form.getAll("motion").length !== 1) {
       throw new RequestError("invalid", 422);
     }
-    const { id, photo, motion, ratio, duration, index, anchor } = input.data;
+    const { id, photo, motion, ratio, duration, index, anchor, story } = input.data;
+    if (story && (legacy || !!story.profile === book || motion !== "tilt" || index || continuation || form.getAll("story").length !== 1))
+      throw new RequestError("invalid", 422);
+    if (story && book && !bookReady) throw new RequestError("unavailable", 503);
     if ((adminOrder || groupSize) && (index || continuation)) throw new RequestError("invalid", 422);
     // An existing signed continuation can finish a legacy movie. All starts
     // must use the current paid plan, even if the browser sends old fields.
@@ -54,13 +61,13 @@ export async function POST(request: Request) {
       form.getAll("customMotion").length !== (motion === "custom" ? 1 : 0) || (motion === "custom" && !customMotion)) {
       throw new RequestError("badMotion", 422);
     }
-    const plan = { ...source, id, motion, ratio, duration, index, groupSize, ...(customMotion && { customMotion }) };
+    const plan = { ...source, id, motion, ratio, duration, index, groupSize, story, ...(customMotion && { customMotion }) };
     if (index >= sceneCount(duration) || !!anchor !== needsAnchor(plan) || form.getAll("anchor").length > 1) {
       throw new RequestError("invalid", 422);
     }
     const owner = (await session(true))!;
     verifyContinuation(owner, plan, continuation);
-    const jpeg = groupSize && projectId
+    const jpeg = story && book ? Buffer.alloc(0) : groupSize && projectId
       ? Buffer.from(await readPrivate(groupArtwork(projectId)))
       : await normalizePhoto(photo!, !index && duration !== "30" ? 1920 : 1200);
     if (!index && source.orderId && await videoScheduled(source.orderId)) throw new RequestError("videoUsed", 409);

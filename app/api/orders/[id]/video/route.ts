@@ -8,13 +8,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   try {
     if (!privateServicesReady()) throw new RequestError("unavailable", 503);
     const id = (await params).id.toLowerCase();
-    const { tier, adminOrder, groupSize, legacy, projectId } = await requireVideoOrder(id);
+    const { tier, adminOrder, groupSize, legacy, projectId, book, bookReady } = await requireVideoOrder(id);
     if (new URL(request.url).searchParams.has("art")) {
-      if (!groupSize) throw new RequestError("notFound", 404);
+      if (!groupSize && !book) throw new RequestError("notFound", 404);
       return privateRedirect(await signPrivate(groupArtwork(projectId)));
     }
     const progress = await videoProgress(id);
-    return noStore({ tier, legacy, groupSize, started: progress !== "included" && progress !== "retry",
+    return noStore({ tier, legacy, groupSize, ...(book && ["included", "retry"].includes(progress) && { book, bookReady }), started: progress !== "included" && progress !== "retry",
       ...(adminOrder && { adminOrder: true }), ...(progress === "scheduled" && { scheduled: true }) });
   } catch (error) { return errorResponse(error); }
 }

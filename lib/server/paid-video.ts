@@ -25,7 +25,8 @@ export async function requireVideoOrder(orderId: string) {
   const order = await getOwnedOrder(orderId);
   const tier = paidVideoTier(order) ?? testVideoTier(order);
   if (!tier || !order) throw new RequestError("orderRequired", 403);
-  return { tier, adminOrder: order.is_admin_test === true, legacy: order.legacy,
+  return { tier, book: !order.legacy && order.offer !== "video", bookReady: order.status === "completed",
+    adminOrder: order.is_admin_test === true, legacy: order.legacy,
     groupSize: order.petCount > 1 ? order.petCount : undefined, projectId: order.project_id };
 }
 

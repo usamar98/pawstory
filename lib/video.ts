@@ -1,3 +1,4 @@
+import type { MovieChoice, Screenplay } from "./movie";
 import type { Tier } from "./core";
 
 export const videoMotions = [
@@ -21,15 +22,15 @@ export function includedDurations(tier: Tier, legacy = false): FilmChoice["durat
   if (legacy) return tier === "basic" ? ["30"] : ["60", "120"];
   return tier === "basic" ? ["60"] : ["120"];
 }
-export function filmSpec(duration: VideoDuration) {
+export function filmSpec(duration: VideoDuration, story = false) {
   if (!supportedFilms.some(value => value === duration)) throw new Error("Unsupported film length");
   const hd = duration !== "30";
-  const seconds = hd ? 20 : 5;
-  return { seconds, count: Number(duration) / seconds, resolution: hd ? "1080p" : "720p", cents: hd ? 120 : 10 } as const;
+  const seconds = hd ? story ? 10 : 20 : 5;
+  return { seconds, count: Number(duration) / seconds, resolution: hd ? "1080p" : "720p", cents: hd ? seconds * 6 : 10 } as const;
 }
 export type FilmStatus = {
   id: string; duration: VideoDuration; ratio: VideoRatio; motion: VideoMotion; music: VideoMusic;
-  ready: number[]; startedAt: number;
+  screenplay?: Screenplay; ready: number[]; startedAt: number;
 };
 export function availableRatios(tier: Tier, legacy = false) {
   return videoRatios.filter(ratio => (legacy && tier === "basic") || ratio !== "1:1");
@@ -40,7 +41,7 @@ export type VideoDuration = (typeof legacyDurations)[number];
 export type VideoMusic = (typeof videoMusic)[number];
 export type FilmChoice = {
   id: string; duration: (typeof supportedFilms)[number]; ratio: VideoRatio; motion: VideoMotion;
-  customMotion?: string; pet: number; music: VideoMusic; permission: true;
+  story?: MovieChoice; customMotion?: string; pet: number; music: VideoMusic; permission: true;
 };
 export type BundleProgress = "included" | "scheduled" | "rendering" | "ready" | "expired" | "retry";
 export const sceneSeconds = 5;
@@ -56,7 +57,7 @@ export type VideoCapacity = {
 };
 export type VideoPlan = {
   id: string; motion: VideoMotion; customMotion?: string; ratio: VideoRatio; duration: VideoDuration; index: number;
-  orderId?: string; adminTest?: string; groupSize?: number;
+  orderId?: string; adminTest?: string; groupSize?: number; story?: MovieChoice;
 };
 export function needsAnchor(plan: VideoPlan) {
   return (plan.index + 1) % 6 === 0 && plan.index + 1 < sceneCount(plan.duration);

@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { marketPricing, styles, themes } from "@/lib/core";
+import { baseTheme } from "@/lib/movie";
 import { validateBundleVideo } from "./bundle-video";
 import { offerAvailability } from "./config";
 import { db, putPrivate, runtimeSettings } from "./db";
@@ -30,6 +31,7 @@ export async function videoOrder(request: Request, owner: string) {
   }
   const photo = await normalizePhoto(image, 1920);
   const id = video.id;
+  const profile = video.story?.profile;
   const fingerprint = keyedHash("solo-video", JSON.stringify([locale, email, video, species,
     createHash("sha256").update(photo).digest("hex")]));
   const marketing = /(?:^|;\s*)pawstory_consent=marketing(?:;|$)/.test(request.headers.get("cookie") ?? "");
@@ -43,7 +45,8 @@ export async function videoOrder(request: Request, owner: string) {
   // discriminator keeps these projects out of the comic workflow.
   const { error: createError } = await db().from("story_projects").insert({
     id, session_hash: owner, ip_hash: ip, request_hash: fingerprint, locale, attribution,
-    theme: themes[0], style: styles[0], input: { product: offer, locale, pets: [{ species, photoCount: 1 }] },
+    theme: profile ? baseTheme(profile.adventure) : themes[0],
+    style: profile && profile.style !== "realistic" ? profile.style : styles[0], input: { product: offer, locale, pets: [{ species, photoCount: 1 }] },
   });
   if (createError) {
     if (createError.code !== "23505") throw createError;
@@ -71,7 +74,7 @@ export async function videoOrder(request: Request, owner: string) {
     // The project hash binds all retry writes to the same normalized image.
     const path = id + "/photos/0-0.jpg";
     const { error: petError } = await db().from("pets").upsert({
-      project_id: id, pet_index: 0, name: "Pet", species, details: { product: offer },
+      project_id: id, pet_index: 0, name: profile?.name ?? "Pet", species, details: { product: offer },
     }, { onConflict: "project_id,pet_index", ignoreDuplicates: true });
     if (petError) throw petError;
     const { error: imageError } = await db().from("pet_images").upsert({

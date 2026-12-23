@@ -1,4 +1,6 @@
 import "server-only";
+import { imageEstimateCents, llmEstimateCents } from "@/lib/generation/config";
+import { storyCost } from "@/lib/movie";
 import type { Tier } from "@/lib/core";
 import { filmSpec, includedDurations, sceneCount, type MovieSource, type VideoCapacity, type VideoPlan } from "@/lib/video";
 import { adminVideoPrefix, budgetSnapshot, paidVideoPrefix, utcDay, windowHits, withSpendLock } from "./ai-budget";
@@ -42,15 +44,21 @@ async function availableScenes(limits: Limits, day: string) {
   return Math.floor((await budgetSnapshot(limits, day)).remaining / videoCents);
 }
 
-// Only call after verifying the paid order or the current founder session.
-// Capacity is advisory. Every submission checks eligibility again.
+export function movieBudget(duration: VideoPlan["duration"], mode?: string) {
+  const { count, cents } = filmSpec(duration, !!mode);
+  const extra = mode ? storyCost(count, mode.endsWith("voice"), mode.startsWith("solo"), imageEstimateCents("standard"), llmEstimateCents("comic")) : 0;
+  const units = Math.ceil((count * cents + extra) / videoCents);
+  return { count, units, scene: units * videoCents / count };
+}
+
+// The requested mode is advisory. Admission derives it again from the validated plan.
 export async function videoCapacity(owner: string | undefined, ip: string, source: MovieSource,
-  tier: Tier, draft?: string, adminOrder = false, legacy = false): Promise<VideoCapacity> {
+  tier: Tier, draft?: string, adminOrder = false, legacy = false, mode?: string): Promise<VideoCapacity> {
   const limits = await runtimeSettings();
   const day = utcDay();
   if (limits.paused) return { remaining: 0, reserved: 0, blocked: "paused" };
-  const cents = draft ? videoCents : filmSpec(includedDurations(tier, legacy)[0]).cents;
-  const units = cents / videoCents;
+  const estimate = draft ? { count: 1, units: 1, scene: videoCents } : movieBudget(includedDurations(tier, legacy)[0], legacy ? undefined : mode);
+  const toScenes = (available: number) => Math.floor(available * estimate.count / estimate.units);
   const test = adminOrder ? source.orderId : source.adminTest;
   if (test) {
     if (limits.disabledTiers.includes(tier)) return { remaining: 0, reserved: 0, blocked: "planDisabled" };
@@ -59,11 +67,11 @@ export async function videoCapacity(owner: string | undefined, ip: string, sourc
       owner && draft ? windowHits(filmKey(owner, test, draft), day) : 0,
       falBalanceCents(),
     ]);
-    return { remaining: Math.floor(remaining / units), reserved: Math.floor(reserved / units), sceneCents: cents, falCents };
+    return { remaining: toScenes(remaining), reserved: toScenes(reserved), sceneCents: estimate.scene, falCents };
   }
   const quota = await customerCapacity(owner, ip, limits, !!draft, day);
   if (draft || quota.blocked) return quota;
-  return { ...quota, remaining: Math.floor(await paidFilmUnits(limits, day) / units) };
+  return { ...quota, remaining: toScenes(await paidFilmUnits(limits, day)) };
 }
 
 // Counters are 10-cent units so the old five-second reservations, books and
@@ -79,8 +87,8 @@ async function paidFilmUnits(limits: Limits, day: string) {
 export async function reserveFilm(owner: string, ip: string, plan: VideoPlan, tier: Tier, adminOrder = false) {
   const limits = await runtimeSettings();
   if (limits.paused) throw new RequestError("paused", 503);
-  const { count, cents } = filmSpec(plan.duration);
-  const needed = count * cents / videoCents;
+  const mode = plan.story && ((plan.story.profile ? "solo" : "book") + (plan.story.voice === "off" ? "" : "-voice"));
+  const needed = movieBudget(plan.duration, mode).units;
   const day = utcDay();
   const admin = adminOrder ? plan.orderId : plan.adminTest;
   if (admin && limits.disabledTiers.includes(tier)) throw new RequestError("planDisabled", 503);

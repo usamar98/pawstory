@@ -144,14 +144,17 @@ export function scenePrompt(plan: VideoPlan) {
 
 // Each shot starts from the same clean reference. Enqueue independently so
 // rendering never waits for a browser to download and decode a previous MP4.
-export async function submitShot(photo: Buffer, plan: VideoPlan) {
-  const spec = filmSpec(plan.duration);
+export async function submitShot(photo: Buffer, plan: VideoPlan, storyAction?: string) {
+  const spec = filmSpec(plan.duration, !!storyAction);
   const first = plan.index * (6 / spec.count);
   const end = first + (6 / spec.count);
   const custom = plan.motion === "custom" ? motionText(plan.customMotion ?? "") : "";
   if (plan.motion === "custom" && !custom) throw new Error("Missing pet movement");
   const group = plan.groupSize && plan.groupSize > 1;
-  const prompt = [
+  const prompt = storyAction ? [
+    "Animate this exact story illustration as a continuous cinematic shot. Preserve the location, composition, art style, fur markings, anatomy and costumes. Every pet in the frame must remain distinct and visible.",
+    storyAction, "Give the animals expressive natural movement with gentle camera motion. No extra subjects, cuts, writing, captions or logos.",
+  ].join(" ") : [
     group && `Animate the entire illustrated group of exactly ${plan.groupSize} pets together. Apply each action to all pets. Keep every pet in frame throughout, with distinct markings, sizes and costumes. No new animals, merging or disappearing. Maintain a wide group composition even for close-up actions.`,
     custom && "Interpret this only as the pets' movement: " + JSON.stringify(custom) + ".",
     ...beats[plan.motion].slice(first, end),

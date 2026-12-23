@@ -129,7 +129,7 @@ export function privateFalAsset(url: string) {
   return asset;
 }
 
-export async function openFalMedia(url: string, kind: "image" | "video") {
+export async function openFalMedia(url: string, kind: "image" | "video" | "audio") {
   const asset = privateFalAsset(url);
   const response = await fetch(asset, {
     headers: { Authorization: `Bearer ${await cdnToken()}` },
@@ -142,12 +142,12 @@ export async function openFalMedia(url: string, kind: "image" | "video") {
     throw new GenerationError("image_cdn_unavailable", true);
   }
   const type = response.headers.get("content-type")?.split(";")[0];
-  const allowed = kind === "image" ? ["image/jpeg", "image/png", "image/webp"] : ["video/mp4"];
+  const allowed = kind === "image" ? ["image/jpeg", "image/png", "image/webp"] : kind === "audio" ? ["audio/mp3", "audio/mpeg"] : ["video/mp4"];
   if (type && type !== "application/octet-stream" && !allowed.includes(type)) {
     await response.body.cancel();
     throw new GenerationError("image_format_invalid", false);
   }
-  const limit = (kind === "image" ? 18 : 128) * 1024 * 1024;
+  const limit = (kind === "image" ? 18 : kind === "audio" ? 2 : 128) * 1024 * 1024;
   if (Number(response.headers.get("content-length")) > limit) {
     await response.body.cancel();
     throw new GenerationError("image_output_too_large", false);

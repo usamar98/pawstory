@@ -28,7 +28,7 @@ export function GET() {
     "## AI pet videos",
     "",
     videoCopy.en.description,
-    "Choose from 11 pet movements or describe a custom movement. Use six original soundtracks, silence or your own music. Audio stays in the browser.",
+    "Create a personal pet story with optional AI narration and subtitles. Bundle movies adapt the purchased comic and its artwork. Simple and custom movements remain available. Use six original soundtracks, silence or your own music. Audio stays in the browser.",
     "The standalone video and the standard bundle include one minute at 1080p. The Premium bundle includes two minutes at 1080p. For multiple pets, the video animates the group artwork from the approved comic preview.",
     "For either bundle, customize the video and book before one checkout. Confirm video settings to start both after payment or create the included video later using your private order link. Daily limits apply. Scenes render in the background. Return within 24 hours of starting to download the MP4.",
     "",

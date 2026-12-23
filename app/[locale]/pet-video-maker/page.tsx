@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, ChevronRight, Dog, EyeClosed, PawPrint, Plus } from "lucide-react";
+import { ArrowRight, ChevronRight, Plus } from "lucide-react";
 import { SampleVideo } from "@/components/marketing/sample-video";
 import { StructuredData } from "@/components/marketing/structured-data";
 import { VideoAccess } from "@/components/studio/video-access";
@@ -11,7 +12,7 @@ import { offerPath } from "@/lib/marketing/landing-paths";
 import { storefrontMethods } from "@/lib/server/checkout-payments";
 import { offerAvailability, setting } from "@/lib/server/config";
 import { breadcrumbSchema, marketingMetadata, pageSchema, publicUrl, publisherId } from "@/lib/marketing/seo";
-import { moviePath, sampleDate, sampleMovie, samplePoster, videoCopy } from "@/lib/marketing/video-copy";
+import { ideaThemes, moviePath, sampleDate, sampleMovie, samplePoster, videoCopy } from "@/lib/marketing/video-copy";
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -49,7 +50,7 @@ export default async function MoviePage({ params }: Props) {
         const features = comicFeatures(locale, fulfillmentTier(id), id);
         return {
           "@type": "Offer", name: offerName(locale, id), url: publicUrl(offerPath(locale, id)),
-          description: [features.lengths, features.pets, id !== "video" && features.pages].filter(Boolean).join(" · "),
+          description: [features.lengths, phrase(locale, "videoExtras"), features.pets, id !== "video" && features.pages].filter(Boolean).join(" · "),
           price: (market[id] / 100).toFixed(2), priceCurrency: "USD",
         };
       }),
@@ -70,9 +71,8 @@ export default async function MoviePage({ params }: Props) {
       <h2 className="ps-display" id="ideas-heading">{copy.heading}</h2>
       <div className="ps-three-col">
         {copy.ideas.map(([title, detail], index) => {
-          const Icon = [Dog, PawPrint, EyeClosed][index];
           return <article key={title}>
-            <Icon size={25} aria-hidden="true" />
+            <Image src={`/art/${ideaThemes[index]}.webp`} alt="" width={520} height={310} sizes="(max-width: 760px) 92vw, 370px" />
             <h3>{title}</h3><p>{detail}</p>
           </article>;
         })}

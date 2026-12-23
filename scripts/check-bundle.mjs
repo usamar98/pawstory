@@ -24,6 +24,7 @@ export async function checkBundle(browser, dispatch, origin) {
     return route.fulfill({ status: 202, json: { projectId } });
   });
   await page.route("**/api/preview/**", route => {
+    if (route.request().url().includes("?cover")) return route.fulfill({ path: "public/art/superhero.webp", contentType: "image/webp" });
     if (route.request().url().includes("?videoPhoto=")) return route.fulfill({ path: "public/art/milo-run.webp", contentType: "image/webp" });
     return route.fulfill({ json: {
       status: "completed", title: "Milo", petCount: 1, pets: [{ name: "Milo" }], theme: "superhero", style: "classic",
@@ -48,7 +49,7 @@ export async function checkBundle(browser, dispatch, origin) {
   const fit = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), page.url());
   const next = page.locator(".movie-starter button[type=submit]");
   const duration = page.locator(".movie-options select").last();
-  const videoConsent = page.locator(".bundle-editor input[type=checkbox]");
+  const videoConsent = page.locator(".bundle-editor .studio-checkbox input[type=checkbox]");
   const fillOrder = async () => {
     await page.locator(".studio-card input[type=email]").fill("test@example.invalid");
     await page.locator(".studio-card input[type=checkbox]").last().check();
@@ -71,7 +72,14 @@ export async function checkBundle(browser, dispatch, origin) {
       await page.locator(".movie-starter input[type=checkbox]").check();
       await next.click();
       assert.equal(await duration.inputValue(), "60");
+      await page.locator("input[name=story-name]").fill("Milo");
+      await page.locator("input[name=movie-adventure][value=original]").check();
+      await page.locator("[name=story-idea]").fill("Milo finds a lost kite");
+      await page.locator("[name=narrator]").selectOption("deep");
+      await page.locator("[name=subtitles]").uncheck();
+      await fit();
       await next.click();
+      assert.match(await page.locator(".story-poster").innerText(), /Milo finds a lost kite/);
       assert.equal(await page.locator('input[name=product]:checked').inputValue(), "video");
       await next.click();
       await page.locator(".movie-starter input[type=email]").fill("test@example.invalid");
@@ -86,7 +94,10 @@ export async function checkBundle(browser, dispatch, origin) {
       const standalone = checkouts.at(-1);
       assert.match(standalone.video.id, /^[a-f0-9-]{36}$/);
       assert.deepEqual(standalone, { offer: "video", type: "image/jpeg", species: "cat", email: "test@example.invalid", consent: true, locale,
-        video: { id: standalone.video.id, duration: "60", motion: "tilt", permission: true, music: "playful", ratio: "auto", pet: 0 } });
+        video: { id: standalone.video.id, story: { voice: "deep", subtitles: false, profile: {
+          locale, name: "Milo", species: "cat", adventure: "original", style: "cinematic", idea: "Milo finds a lost kite",
+          personality: "", toy: "", memory: "", owner: "",
+        } }, duration: "60", motion: "tilt", permission: true, music: "playful", ratio: "auto", pet: 0 } });
       assert.equal(uploads.length, before);
       await page.goto(url + "/pet-video-maker#resume=" + standalone.video.id);
       await confirmations.first().waitFor();
@@ -98,6 +109,7 @@ export async function checkBundle(browser, dispatch, origin) {
       await page.locator(".movie-starter input[type=checkbox]").check();
       await next.click();
       await duration.selectOption(length);
+      await page.locator(".story-modes button").last().click();
       await page.locator(".movie-looks input[value=run]").evaluate(node => node.click());
       await fit();
       await next.click();
@@ -110,7 +122,7 @@ export async function checkBundle(browser, dispatch, origin) {
       await fit();
       if (length === "60") await page.locator("input[name=product][value=bundle]").check();
       await next.click();
-      await page.locator("input[maxlength='35']").fill("Milo");
+      await page.locator("input[name='pet-name']").fill("Milo");
       for (let i = 0; i < 3; i++) await page.locator(".studio-footer button[type=submit]").click();
       await videoConsent.waitFor();
       assert.deepEqual(uploads.at(-1), ["Milo", "yes", "image/jpeg"]);
@@ -203,6 +215,7 @@ export async function checkBundle(browser, dispatch, origin) {
       await page.waitForURL(origin + "/checkout-fixture");
       assert.equal(checkouts.at(-1).video.id, projectId);
       assert.equal(checkouts.at(-1).video.duration, "120");
+      assert.deepEqual(checkouts.at(-1).video.story, { voice: "warm", subtitles: true });
       assert.deepEqual(errors, []);
       assert.deepEqual(renders, []);
     }

@@ -36,11 +36,19 @@ export async function checkAdminBundle(browser, dispatch, origin) {
   });
   const tests = [{ tier: "basic", id: "b".repeat(43) }, { tier: "premium", id: "p".repeat(43) }];
   await page.route("**/api/admin/video", route => route.fulfill({ json: { tests: signedIn ? tests : [] } }));
-  await page.route("**/api/preview", route => {
+  await page.route("**/api/preview", async route => {
+    const request = route.request();
+    const content = await new Response(request.postDataBuffer(), { headers: { "content-type": request.headers()["content-type"] } }).formData();
+    const project = JSON.parse(content.get("project"));
+    assert.equal(project.adventure, "letter");
+    assert.equal(project.theme, "the-day-i-found-you");
+    assert.equal(project.style, "cinematic");
+    assert.equal(project.pets[0].name, "Milo");
     assert.equal(route.request().headers()["x-pawstory-admin-preview"], "1");
     return route.fulfill({ status: 202, json: { projectId } });
   });
   await page.route("**/api/preview/*", route => {
+    if (route.request().url().includes("?cover")) return route.fulfill({ path: "public/art/superhero.webp", contentType: "image/webp" });
     if (route.request().url().includes("?videoPhoto=")) return route.fulfill({ path: "public/art/milo-run.webp", contentType: "image/webp" });
     return route.fulfill({ json: {
       title: "Milo", status: "completed", style: "classic", theme: "superhero", cover: "/art/superhero.webp",
@@ -101,17 +109,19 @@ export async function checkAdminBundle(browser, dispatch, origin) {
       const length = ["60","120","60","120","60"][i];
       const tier = length === "60" ? "basic" : "premium";
       await page.locator(".movie-options select").last().selectOption(length);
-      await page.locator(".movie-looks input[value=wave]").check();
+      await page.locator("input[name=story-name]").fill("Milo");
+      await page.locator("input[name=movie-adventure][value=letter]").check();
+      await page.locator("select[name=narrator]").selectOption("deep");
       await next.click();
       await page.locator(".movie-music select").selectOption("lofi");
       await next.click();
       await page.getByText(t("adminBundleSaved")).waitFor();
-      await page.locator('input[maxlength="35"]').fill("Milo");
+      assert.equal(await page.locator('input[name="pet-name"]').inputValue(), "Milo");
       for (let i = 0; i < 3; i++) await page.locator(".studio-footer button[type=submit]").click();
       await review();
       const combined = page.getByRole("button", { name: t("adminBoth"), exact: true });
       await combined.click();
-      const confirm = page.locator(".bundle-editor input[type=checkbox]");
+      const confirm = page.locator(".bundle-editor .studio-checkbox input[type=checkbox]");
       assert.equal(await confirm.evaluate(node => node.validity.valueMissing), true);
       assert.equal(orders.length, i * 2);
       await confirm.check();
@@ -120,7 +130,7 @@ export async function checkAdminBundle(browser, dispatch, origin) {
       await combined.click();
       await openOrder();
       assert.deepEqual(orders.at(-1), { projectId, offer: tier === "basic" ? "bundle" : "premium", tier, dedication: "",
-        video: { id: projectId, duration: length, motion: "wave", music: "lofi", ratio: "auto", permission: true, pet: 0 } });
+        video: { id: projectId, duration: length, motion: "tilt", story: { voice: "deep", subtitles: true }, music: "lofi", ratio: "auto", permission: true, pet: 0 } });
       if (progress === "rendering") await page.getByText(t("adminRendering")).waitFor();
       if (progress === "retry") await page.getByText(t("adminRetry")).waitFor();
       if (i < 2) await page.screenshot({ path: "test-results/admin-bundle-order-" + code + ".png" });

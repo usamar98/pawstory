@@ -6,6 +6,9 @@ import type { Locale, Tier } from "@/lib/core";
 import { useVideoCapacity } from "./video-capacity";
 import Image from "next/image";
 import { Check, Download, Film, ImagePlus, LoaderCircle, LockKeyhole, Music2, X } from "lucide-react";
+import { movieWord } from "@/lib/movie-copy";
+import { newProfile, sharedMovie, validProfile, type MovieChoice } from "@/lib/movie";
+import { MoviePoster } from "./story-controls";
 import { VideoControls } from "./video-controls";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { MusicPicker, musicReady, type Soundtrack } from "./music-picker";
@@ -21,13 +24,16 @@ import {
 
 type Photo = { file: File; url: string };
 
-export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, started, adminOrder, legacy, groupSize }: {
-  locale: Locale; text: EditorText; sample: ReactNode; tier: Tier; started: boolean; adminOrder?: boolean; legacy?: boolean; groupSize?: number;
+export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, started, adminOrder, legacy, groupSize, book, bookReady }: {
+  locale: Locale; text: EditorText; sample: ReactNode; tier: Tier; started: boolean; adminOrder?: boolean; legacy?: boolean; groupSize?: number; book?: boolean; bookReady?: boolean;
 } & MovieSource) {
   const [restoring, setRestoring] = useState(true);
   const [used, setUsed] = useState(started);
   const [deleted, setDeleted] = useState(false);
   const [photo, setPhoto] = useState<Photo>();
+  const [story, setStory] = useState<MovieChoice | undefined>(() => legacy || started || (groupSize && !book) ? undefined :
+    { ...sharedMovie(), profile: book ? undefined : newProfile(locale) });
+  const useBook = !!story && !!book;
   const [motion, setMotion] = useState<VideoMotion>("tilt");
   const [ratio, setRatio] = useState<VideoRatio>("auto");
   const [duration, setDuration] = useState<FilmChoice["duration"]>(includedDurations(tier, legacy)[0]);
@@ -35,7 +41,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
   const [sound, setSound] = useState<Soundtrack>({ music: "playful" });
   const [editing, setEditing] = useState(false);
   const custom = motion === "custom" ? motionText(customMotion) : undefined;
-  const ready = (motion !== "custom" || !!custom) && musicReady(sound);
+  const ready = (!useBook || bookReady) && (!story?.profile || validProfile(story.profile)) && (motion !== "custom" || !!custom) && musicReady(sound);
   const [permission, setPermission] = useState(false);
   const [stage, setStage] = useState<MovieStage>();
   const [draft, setDraft] = useState<VideoDraft>();
@@ -49,7 +55,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
   const locked = restoring || used || !!stage || !!result || !!draft || problem === "busy";
   const done = draft?.plan.index ?? 0;
   const spec = draft && !draft.batch ? { count: sceneCount(draft.plan.duration), seconds: 5, resolution: "720p" }
-    : filmSpec(draft?.plan.duration ?? duration);
+    : filmSpec(draft?.plan.duration ?? duration, draft ? !!(draft.plan.story || draft.screenplay) : !!story);
   const total = spec.count;
   const displayDuration = draft?.plan.duration ?? duration;
   const lengthLabel = displayDuration === "30" || displayDuration === "60" || displayDuration === "120"
@@ -68,6 +74,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
   const { blocked, panel } = useVideoCapacity({
     locale, text: t, ...(adminTest === undefined ? { orderId } : { adminTest }),
     active: !generating && !restoring && !editing && partial && !draft?.batch && !draft?.ticket && (!used || !!draft),
+    mode: story && ((story.profile ? "solo" : "book") + (story.voice === "off" ? "" : "-voice")),
     draft: draft?.plan.id, needed: total - done,
   });
 
@@ -160,9 +167,9 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
 
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (task.current || !permission || (!photo && !groupSize) || locked || !ready || blocked) return;
-    const plan = { id: crypto.randomUUID(), duration, motion, ratio, index: 0, customMotion: custom };
-    void run({ kind: "new", photo: photo?.file, plan, ...sound });
+    if (task.current || !permission || (!photo && !groupSize && !useBook) || locked || !ready || blocked) return;
+    const plan = { id: crypto.randomUUID(), duration, motion, story, ratio, index: 0, customMotion: custom };
+    void run({ kind: "new", photo: useBook ? undefined : photo?.file, plan, ...sound });
   }
 
   const reset = draft && <button type="button" className="movie-link"
@@ -207,7 +214,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
       </div> : <>
         {!generating && !draft && <fieldset disabled={locked}>
           <legend className="sr-only">{t.create}</legend>
-          {groupSize ? <p className="movie-hint">{phrase(locale, "groupVideo")}</p> : <div className="movie-upload" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+          {useBook ? !bookReady && <p className="movie-hint" role="status">{movieWord(locale, "waiting")}</p> : groupSize ? <p className="movie-hint">{phrase(locale, "groupVideo")}</p> : <div className="movie-upload" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
             event.preventDefault();
             void choose(Array.from(event.dataTransfer.files));
           }}>
@@ -224,7 +231,9 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
             </button>
             {photo && <button type="button" className="movie-delete" aria-label={t.remove} onClick={clearPhoto}><X size={18} /></button>}
           </div>}
-          <VideoControls {...{ t, tier, legacy, motion, setMotion, customMotion, setCustomMotion, ratio, setRatio, duration, setDuration }} />
+          <VideoControls locale={locale} story={story} standalone={!book && !groupSize}
+            setStory={next => { setMotion("tilt"); setCustomMotion(""); setStory(next); }}
+            {...{ t, tier, legacy, motion, setMotion, customMotion, setCustomMotion, ratio, setRatio, duration, setDuration }} />
           {panel}
           <MusicPicker t={t} value={sound} change={setSound} duration={Number(duration)} />
           {(adminTest || adminOrder || total > 1) && <p className="movie-hint">{adminTest || adminOrder ? t.adminHold : total + " " + t.scenes + " · " + t.notice}</p>}
@@ -250,7 +259,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
               onClick={() => void run({ kind: "partial", id: draft.plan.id })}>{t.partial} · {done * spec.seconds} s</button>}
             {reset}
           </>}
-        </div> : <button className="site-button movie-submit" type="submit" disabled={locked || (!photo && !groupSize) || !permission || !ready || !!blocked}>
+        </div> : <button className="site-button movie-submit" type="submit" disabled={locked || (!photo && !groupSize && !useBook) || !permission || !ready || !!blocked}>
           <Film size={18} aria-hidden="true" />{t.create} · {spec.resolution}
         </button>}
         <p className="movie-private"><LockKeyhole size={15} aria-hidden="true" />{adminTest || adminOrder ? t.adminPrivacy : t.privacy}</p>
@@ -258,9 +267,10 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
     </div>
     <div className="movie-view">
       {result ? <video className="movie-screen" src={result} controls playsInline aria-label={t.yourMovie} />
-        : photo || groupSize ? <>
+        : photo && story?.profile && !draft ? <MoviePoster profile={story.profile} photo={photo.url} />
+        : photo || groupSize || useBook ? <>
           <div className="movie-screen movie-frame" data-ratio={ratio}>
-            <Image src={photo?.url ?? `/api/orders/${orderId}/video?art`} width={720} height={900} alt={t.preview} unoptimized />
+            <Image src={(!useBook && photo?.url) || `/api/orders/${orderId}/video?art`} width={720} height={900} alt={t.preview} unoptimized />
           </div>
           <span>{t.preview}</span>
         </> : generating || draft ? <Film size={50} aria-hidden="true" /> : sample}

@@ -32,6 +32,8 @@ export const traits = ["brave", "lazy", "playful", "mischievous", "curious", "lo
 export type PetInput = {
   name: string;
   species: "cat" | "dog";
+  owner?: string;
+  toy?: string;
   breed?: string;
   gender?: string;
   age?: string;
@@ -44,6 +46,8 @@ export type PetInput = {
 };
 
 export type ProjectInput = {
+  adventure?: import("./movie").Adventure;
+  idea?: string;
   locale: Locale;
   theme: Theme;
   style: Style;

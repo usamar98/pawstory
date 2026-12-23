@@ -9,6 +9,7 @@ export type VideoDraft = {
   music: VideoMusic;
   updated: number;
   batch?: boolean;
+  screenplay?: import("../movie").Screenplay;
   rendered?: number;
   startedAt?: number;
   next?: string;
@@ -93,10 +94,11 @@ export async function loadDraft(key: string): Promise<VideoDraft | undefined> {
   return draft;
 }
 
-export async function saveDraft(draft: VideoDraft, clip?: Blob, soundtrack?: Blob) {
+export async function saveDraft(draft: VideoDraft, clip?: Blob, soundtrack?: Blob, narration?: Blob) {
   // Atomically advance the continuation only after its clip has been stored.
   await store(draftKey(draft.plan), "readwrite", (data) => {
     if (clip) data.put(clip, draft.plan.index - 1);
+    if (narration) data.put(narration, "voice-" + (draft.plan.index - 1));
     if (soundtrack) data.put(soundtrack, "music");
     else if (draft.music !== "upload") data.delete("music");
     return data.put(draft, "meta");
@@ -107,6 +109,12 @@ export async function readScene(key: string, index: number): Promise<Blob> {
   const clip = await store(key, "readonly", (data) => data.get(index));
   if (!(clip instanceof Blob)) throw new VideoError("storage");
   return clip;
+}
+
+export async function readVoice(key: string, index: number): Promise<Blob> {
+  const voice = await store(key, "readonly", data => data.get("voice-" + index));
+  if (!(voice instanceof Blob)) throw new VideoError("storage");
+  return voice;
 }
 
 export async function readMusic(key: string): Promise<Blob> {

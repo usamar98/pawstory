@@ -1,0 +1,109 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { ALL_FORMATS, FilePathSource, Input } from "mediabunny";
+import { hdFixture } from "./hd-fixture.mjs";
+
+// Real offline AVC encode and audio mix through the production editor. Use
+// our own five-second instrumental in place of a paid provider voice sample.
+export async function checkStoryMovie(browser, dispatch, origin) {
+  await checkLength(browser, dispatch, origin, 60);
+  await checkLength(browser, dispatch, origin, 120);
+}
+
+async function checkLength(browser, dispatch, origin, seconds) {
+  const tier = seconds === 60 ? "basic" : "premium";
+  const count = seconds / 10;
+  const narrated = seconds === 60;
+  const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
+  await context.route("**/*", dispatch);
+  await context.addCookies([{ name: "pawstory_consent", value: "essential", url: origin }]);
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", e => errors.push(e.message));
+  const film = await hdFixture(browser, 10);
+  const audio = await readFile("public/music/gentle-short.m4a");
+  const admin = "t".repeat(43);
+  const title = "Milo · Mission im All";
+  let submitted = 0, voices = 0, scenes = 0, id;
+  const lines = Array.from({ length: count }, (_, i) => "Kapitel " + (i + 1) + " – Milo fliegt durch die Sterne und findet seinen Freund.");
+  await page.route("**/api/admin/video", r => r.fulfill({ json: { tests: [{ tier, id: admin }] } }));
+  await page.route("**/api/video/capacity", r => r.fulfill({ json: { remaining: 100, reserved: 0, sceneCents: 70 } }));
+  await page.route("**/api/video", async route => {
+    submitted++;
+    const request = route.request();
+    const form = await new Response(request.postDataBuffer(), { headers: { "content-type": request.headers()["content-type"] } }).formData();
+    assert.equal(request.headers()["x-pawstory-admin-video"], admin);
+    assert.equal(request.headers()["x-pawstory-order"], undefined);
+    const story = JSON.parse(form.get("story"));
+    assert.equal(story.profile.name, "Milo");
+    assert.equal(story.profile.adventure, "space-explorer");
+    assert.equal(story.profile.locale, "de");
+    assert.equal(story.subtitles, narrated);
+    assert.equal(story.voice, narrated ? "deep" : "off");
+    id = form.get("id");
+    await route.fulfill({ status: 202, json: { ticket: id } });
+  });
+  await page.route("**/api/video/film", async route => {
+    const headers = route.request().headers();
+    assert.equal(headers["x-pawstory-draft"], id);
+    if (headers["x-pawstory-narration"]) {
+      voices++;
+      return route.fulfill({ body: audio, contentType: "audio/mp4" });
+    }
+    if (headers["x-pawstory-scene"]) {
+      scenes++;
+      return route.fulfill({ body: film, contentType: "video/mp4" });
+    }
+    return route.fulfill({ json: { id, startedAt: Date.now(), duration: String(seconds), ready: lines.map((_, i) => i),
+      screenplay: { title, lines, locale: "de", voice: narrated ? "deep" : "off", subtitles: narrated } } });
+  });
+  try {
+    await page.goto(origin + "/de/pet-video-maker#admin=" + tier);
+    await page.locator('.movie-upload input[type=file]').setInputFiles("public/art/milo-run.webp");
+    await page.locator("[name=story-name]").fill("Milo");
+    await page.locator("[name=movie-adventure][value=space-explorer]").check();
+    await page.locator("[name=narrator]").selectOption(narrated ? "deep" : "off");
+    if (!narrated) await page.locator("[name=subtitles]").uncheck();
+    if (narrated) await page.locator(".movie-maker").screenshot({ path: "test-results/movie-settings-de.png" });
+    await page.locator(".movie-permission input").check();
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    await page.locator(".movie-submit").click();
+    const download = page.locator(".movie-result a[download]");
+    await download.or(page.locator(".movie-maker .studio-error")).first().waitFor({ timeout: 180_000 });
+    assert.ok(await download.isVisible(), (await page.locator(".movie-maker").innerText()).slice(-550));
+    assert.equal(submitted, 1);
+    assert.equal(voices, narrated ? count : 0);
+    assert.equal(scenes, count);
+    const save = page.waitForEvent("download");
+    await download.click();
+    const target = await (await save).path();
+    const result = new Input({ formats: ALL_FORMATS, source: new FilePathSource(target) });
+    try {
+      const video = await result.getPrimaryVideoTrack();
+      assert.equal(await video.getCodec(), "avc");
+      assert.equal(await video.getDisplayHeight(), 1080);
+      assert.equal(await video.getDisplayWidth(), 1920);
+      assert.equal(await (await result.getPrimaryAudioTrack()).getCodec(), "aac");
+      assert.ok(Math.abs(await result.computeDuration() - seconds) < .1);
+    } finally { result.dispose(); }
+    // Source fixture has a solid dark background in both text areas.
+    const pixels = await page.locator("video.movie-screen").evaluate(async (video, seconds) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1920;
+      canvas.height = 1080;
+      const ctx = canvas.getContext("2d");
+      const check = async (time, y) => {
+        await new Promise(resolve => { video.onseeked = resolve; video.currentTime = time; });
+        ctx.drawImage(video, 0, 0);
+        const frame = ctx.getImageData(0, y, 1920, 220).data;
+        let n = 0;
+        for (let i = 0; i < frame.length; i += 4) if (frame[i] > 185 && frame[i + 1] > 160) n++;
+        return n;
+      };
+      return [await check(1, 75), await check(1, 780), await check(8, 780), await check(seconds - 1, 75)];
+    }, seconds);
+    assert.ok(pixels[0] > 100 && (narrated ? pixels[1] > 100 : pixels[1] === 0) && pixels[2] === 0 && pixels[3] > 100, pixels.join(","));
+    assert.deepEqual(errors, []);
+    console.log("Verified offline story movie", { seconds, narrated, scenes, voices, pixels });
+  } finally { await context.close(); }
+}

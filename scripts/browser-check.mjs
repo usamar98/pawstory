@@ -10,6 +10,7 @@ import { checkPhotoSelection } from "./check-photo-selection.mjs";
 import { checkPayments } from "./check-payments.mjs";
 import { checkBookDownloads } from "./check-book-downloads.mjs";
 import { hdFixture } from "./hd-fixture.mjs";
+import { checkStoryMovie } from "./check-story-movie.mjs";
 import { checkAdminVideo } from "./check-admin-video.mjs";
 import { checkAdminBundle } from "./check-admin-bundle.mjs";
 import { checkBundle } from "./check-bundle.mjs";
@@ -239,12 +240,16 @@ try {
   const { siteUrl } = await tsImport("../lib/brand.ts", import.meta.url);
   const { formatPrice } = await tsImport("../lib/core.ts", import.meta.url);
   const { comicFeatures } = await tsImport("../lib/messages.ts", import.meta.url);
+  if (process.env.PAWSTORY_BROWSER_SUITE === "story") {
+    await checkStoryMovie(browser, dispatch, origin);
+  } else {
   await checkPixel(browser, route => serveBuild(route, siteUrl), siteUrl);
   await checkFounderRecovery(browser, siteUrl);
   await checkPhotoSelection(browser, dispatch, origin);
   await checkPayments(browser, dispatch, origin);
   await checkBookDownloads(browser, dispatch, origin);
   await checkAdminVideo(browser, dispatch, origin);
+  await checkStoryMovie(browser, dispatch, origin);
   await checkAdminBundle(browser, dispatch, origin);
   await checkBundle(browser, dispatch, origin);
   await checkFunnel(browser, dispatch, origin);
@@ -363,6 +368,11 @@ try {
     assert.equal(await page.locator(".movie-entitlement a").getAttribute("href"), `/${locale}/orders/${selectedOrder}`);
     assert.match(await page.locator(".movie-entitlement").innerText(), selectedOrder === basicOrder ? /1 [mM]in.*1080p/ : /2 [mM]in.*1080p/);
     assert.equal(await page.locator('input[type="file"][multiple]').count(), 0);
+    if (selectedOrder !== ultimateOrder) {
+      assert.equal(await page.locator(".story-grid label").count(), 10);
+      await checkFit(page);
+      await page.locator(".story-modes button").last().click();
+    }
     assert.equal(await page.getByRole("radio").count(), 12);
     assert.equal(await page.getByRole("radio").last().getAttribute("value"), "custom");
     const lengths = selectedOrder === basicOrder ? ["60"] : selectedOrder === ultimateOrder ? ["60", "120"] : ["120"];
@@ -513,8 +523,8 @@ try {
   await phone.getByRole("button", { name: "Playful" }).click();
   await phone.getByRole("button", { name: "Continue" }).click();
   assert.equal(await phone.getByRole("radio", { name: /my pet is a superhero/i }).isChecked(), true);
-  assert.equal(await phone.getByRole("radio").count(), 6);
-  assert.equal(await phone.locator(".studio-option .book-jacket").count(), 6);
+  assert.equal(await phone.getByRole("radio").count(), 10);
+  assert.equal(await phone.locator(".studio-option .book-jacket").count(), 10);
   for (const theme of adventures) {
     await phone.locator(`input[name="adventure"][value="${theme}"]`).check();
   }
@@ -600,7 +610,7 @@ try {
     assert.equal(await basic.locator("input").isDisabled(), true);
     assert.equal(await bundle.locator("input").isDisabled(), count > 2);
     assert.equal(await (count === 2 ? bundle : premium).locator("input").isChecked(), true);
-    await phone.getByText(/animate all your pets together/).waitFor();
+    await phone.getByText(/Your movie follows the same adventure/).waitFor();
     const group = phone.locator(".bundle-pets figcaption");
     await group.waitFor();
     assert.match(await group.innerText(), new RegExp("Milo " + count));
@@ -629,6 +639,7 @@ try {
   await page.evaluate(id => sessionStorage.setItem("pawstory_video_order", id), oneMinuteOrder);
   await page.reload();
   await page.locator(".movie-options select").first().waitFor();
+  await page.locator(".story-modes button").last().click();
   const pic = path.join(root, "public/art/milo-run.webp");
   await page.locator('input[type="file"]').setInputFiles(pic);
   await page.getByRole("img", { name: "Starting photo" }).waitFor();
@@ -832,6 +843,7 @@ try {
   await groupPage.close();
   assert.deepEqual(browserErrors, []);
   console.log("Passed offline storefront, books, locales, SEO, wizard, admin, checkout, AI video submission, resume, playback and download.");
+  }
 } finally {
   await browser.close();
 }
