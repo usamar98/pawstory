@@ -8,6 +8,7 @@ export function ClipPlayer({ src, poster, label, soundOn, soundOff }: {
 }) {
   const [muted, setMuted] = useState(true);
   const player = useRef<HTMLVideoElement>(null);
+  const heardStory = useRef(false);
   useEffect(() => {
     const video = player.current;
     if (!video || !window.IntersectionObserver || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -28,11 +29,16 @@ export function ClipPlayer({ src, poster, label, soundOn, soundOff }: {
 
   return <>
     <video ref={player} width={720} height={1280} controls muted={muted} loop playsInline preload="none"
-      onVolumeChange={(event) => setMuted(event.currentTarget.muted)}
+      onVolumeChange={({ currentTarget }) => {
+        setMuted(currentTarget.muted);
+        if (!currentTarget.muted) heardStory.current = true;
+      }}
       poster={poster} src={src} aria-label={label} aria-describedby="sample-description" />
     <button type="button" className="movie-sound" onClick={() => {
       const video = player.current;
       if (!video) return;
+      // A muted preview can be halfway through when the visitor asks to hear the story.
+      if (video.muted && !heardStory.current && video.currentTime > 0) video.currentTime = 0;
       video.muted = !video.muted;
       if (!video.muted && video.paused) void video.play().catch(() => {});
     }}>

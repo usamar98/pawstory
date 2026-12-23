@@ -94,15 +94,36 @@ async function checkLength(browser, dispatch, origin, seconds) {
       canvas.width = 1920;
       canvas.height = 1080;
       const ctx = canvas.getContext("2d");
-      const check = async (time, y) => {
-        await new Promise(resolve => { video.onseeked = resolve; video.currentTime = time; });
+      video.pause();
+      // A seek can finish before Chrome has presented the new frame to the canvas.
+      const seek = async time => {
+        await new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error(`No decoded frame at ${time}s`)), 12000);
+          const presented = (_, frame) => {
+            if (Math.abs(frame.mediaTime - time) > .08) {
+              video.requestVideoFrameCallback(presented);
+              return;
+            }
+            clearTimeout(timer);
+            resolve();
+          };
+          video.requestVideoFrameCallback(presented);
+          video.currentTime = time;
+        });
         ctx.drawImage(video, 0, 0);
+      };
+      const countText = y => {
         const frame = ctx.getImageData(0, y, 1920, 220).data;
         let n = 0;
         for (let i = 0; i < frame.length; i += 4) if (frame[i] > 185 && frame[i + 1] > 160) n++;
         return n;
       };
-      return [await check(1, 75), await check(1, 780), await check(8, 780), await check(seconds - 1, 75)];
+      await seek(1);
+      const opening = [countText(75), countText(780)];
+      await seek(8);
+      const afterSpeech = countText(780);
+      await seek(seconds - 1);
+      return [...opening, afterSpeech, countText(75)];
     }, seconds);
     assert.ok(pixels[0] > 100 && (narrated ? pixels[1] > 100 : pixels[1] === 0) && pixels[2] === 0 && pixels[3] > 100, pixels.join(","));
     assert.deepEqual(errors, []);

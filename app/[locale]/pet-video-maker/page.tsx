@@ -12,7 +12,7 @@ import { offerPath } from "@/lib/marketing/landing-paths";
 import { storefrontMethods } from "@/lib/server/checkout-payments";
 import { offerAvailability, setting } from "@/lib/server/config";
 import { breadcrumbSchema, marketingMetadata, pageSchema, publicUrl, publisherId } from "@/lib/marketing/seo";
-import { ideaThemes, moviePath, sampleDate, sampleMovie, samplePoster, videoCopy } from "@/lib/marketing/video-copy";
+import { ideaThemes, moviePath, sampleDate, sampleMovie, samplePoster, sampleSeconds, videoCopy } from "@/lib/marketing/video-copy";
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -56,8 +56,9 @@ export default async function MoviePage({ params }: Props) {
       }),
       video: {
         "@type": "VideoObject", "@id": url + "#milo", publisher: { "@id": publisherId },
-        name: copy.sample, description: copy.transcript, thumbnailUrl: publicUrl(samplePoster),
-        contentUrl: publicUrl(sampleMovie), uploadDate: sampleDate, duration: "PT30S",
+        name: copy.sample, description: copy.sampleSummary, thumbnailUrl: publicUrl(samplePoster),
+        inLanguage: languageTags[locale], transcript: copy.transcript,
+        contentUrl: publicUrl(sampleMovie(locale)), uploadDate: sampleDate, duration: `PT${sampleSeconds}S`,
         width: 720, height: 1280,
       },
     }} />

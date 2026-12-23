@@ -55,6 +55,15 @@ async function serveBuild(route, allowedOrigin) {
     if (path.relative(root, file).startsWith("..")) continue;
     try {
       const body = await readFile(file);
+      // Chrome needs range responses to seek through the MP4 as it would on the CDN.
+      const range = path.extname(file) === ".mp4" && route.request().headers().range?.match(/^bytes=(\d+)-(\d*)$/);
+      if (range) {
+        const start = Number(range[1]);
+        const end = Math.min(range[2] ? Number(range[2]) : body.length - 1, body.length - 1);
+        if (start > end) return route.fulfill({ status: 416, headers: { "Content-Range": `bytes */${body.length}` } });
+        return route.fulfill({ status: 206, contentType: "video/mp4", body: body.subarray(start, end + 1),
+          headers: { "Accept-Ranges": "bytes", "Content-Range": `bytes ${start}-${end}/${body.length}` } });
+      }
       await route.fulfill({ status: 200, body, contentType: types[path.extname(file)] ?? "application/octet-stream" });
       return;
     } catch (error) {
@@ -81,6 +90,7 @@ async function checkShowcase(page, locale, width) {
   }));
   const at = `${locale} at ${width}px`;
   assert.equal(movie.link, `/${locale}/pet-video-maker`);
+  assert.equal(await section.locator(".movie-example video").getAttribute("src"), `/video/milo-story-${locale}.mp4`);
   assert.equal(comic.link, `/${locale}/create`);
   assert.ok(movie.fits && comic.fits && Math.abs(movie.width - comic.width) <= 1, at);
   if (width > 880) {
@@ -354,9 +364,13 @@ try {
     const schemas = await page.locator('script[type="application/ld+json"]').evaluateAll((nodes) => nodes.map((node) => JSON.parse(node.textContent)));
     const webApp = schemas.find((schema) => schema["@type"] === "WebApplication");
     assert.equal(webApp.inLanguage, lang);
-    assert.equal(webApp.video.duration, "PT30S");
-    assert.ok(webApp.video.contentUrl.endsWith("/video/milo-30.mp4"));
-    assert.ok(webApp.video.thumbnailUrl.endsWith("/art/milo-movie.webp"));
+    assert.equal(webApp.video.duration, "PT60S");
+    assert.equal(webApp.video.inLanguage, lang);
+    const localizedMovie = `/video/milo-story-${locale}.mp4`;
+    assert.ok(webApp.video.contentUrl.endsWith(localizedMovie));
+    assert.equal(await page.locator(".movie-example video").getAttribute("src"), localizedMovie);
+    assert.equal(await page.locator("#sample-description").textContent(), webApp.video.transcript);
+    assert.ok(webApp.video.thumbnailUrl.endsWith("/art/milo-story.webp"));
     assert.equal(webApp.isAccessibleForFree, false);
     assert.equal(webApp.offers.length, Math.max(0, comicLinks.length - 1));
     assert.ok(webApp.offers.every(offer => Number(offer.price) > 0));
@@ -408,8 +422,8 @@ try {
   await showcase.scrollIntoViewIfNeeded();
   await showcase.locator("img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
   await showcase.screenshot({ path: path.join(output, "pawstory-video-home.png") });
-  await showcase.getByRole("button", { name: "Play music" }).click();
-  await showcase.getByRole("button", { name: "Mute music" }).click();
+  await showcase.getByRole("button", { name: "Hear the story" }).click();
+  await showcase.getByRole("button", { name: "Mute sound" }).click();
   const reader = showcase.locator(".comic-spotlight > .milo-reader");
   const zoom = showcase.locator(".milo-dialog");
   await reader.getByLabel("Next page").click();
@@ -632,17 +646,32 @@ try {
   assert.deepEqual(browserErrors, []);
   const sampleClip = path.join(root, "public/video/milo.mp4");
   await checkMovie(sampleClip, 720, 1280, 5, false);
-  await checkMovie(path.join(root, "public/video/milo-30.mp4"), 720, 1280, 30, true);
+  for (const locale of Object.keys(languages)) {
+    await checkMovie(path.join(root, `public/video/milo-story-${locale}.mp4`), 720, 1280, 60, true);
+  }
   await page.goto(`${origin}/en/pet-video-maker`);
   await page.evaluate(() => document.fonts.ready);
   const example = page.locator(".movie-example video");
   await example.scrollIntoViewIfNeeded();
   await page.waitForFunction(() => document.querySelector(".movie-example video")?.currentTime > .1);
   await page.screenshot({ path: path.join(output, "pawstory-video-desktop.png") });
-  await page.getByRole("button", { name: "Play music" }).click();
-  await page.getByRole("button", { name: "Mute music" }).waitFor();
+  const seekSample = time => example.evaluate(async (v, target) => {
+    await new Promise(resolve => {
+      v.addEventListener("seeked", resolve, { once: true });
+      v.currentTime = target;
+    });
+    return v.currentTime;
+  }, time);
+  assert.ok(await seekSample(12) >= 12);
+  await page.getByRole("button", { name: "Hear the story" }).click();
+  await page.getByRole("button", { name: "Mute sound" }).waitFor();
   assert.equal(await example.evaluate(v => v.muted), false);
-  await page.getByRole("button", { name: "Mute music" }).click();
+  assert.ok(await example.evaluate(v => v.currentTime < 3));
+  await page.getByRole("button", { name: "Mute sound" }).click();
+  assert.ok(await seekSample(18) >= 18);
+  await page.getByRole("button", { name: "Hear the story" }).click();
+  assert.ok(await example.evaluate(v => !v.muted && v.currentTime >= 18));
+  await example.evaluate(v => v.pause());
   const oneMinuteOrder = crypto.randomUUID();
   videoOrders.set(oneMinuteOrder, "basic");
   await page.evaluate(id => sessionStorage.setItem("pawstory_video_order", id), oneMinuteOrder);

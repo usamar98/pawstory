@@ -2,9 +2,10 @@ import { adventures } from "../adventures";
 import type { Locale } from "@/lib/core";
 
 export const moviePath = (locale: Locale) => `/${locale}/pet-video-maker`;
-export const sampleMovie = "/video/milo-30.mp4";
-export const samplePoster = "/art/milo-movie.webp";
-export const sampleDate = "2026-12-20T16:43:38Z";
+export const sampleMovie = (locale: Locale) => `/video/milo-story-${locale}.mp4`;
+export const sampleSeconds = 60;
+export const samplePoster = "/art/milo-story.webp";
+export const sampleDate = "2026-12-23T20:04:00Z";
 
 type VideoPage = {
   title: string;
@@ -17,6 +18,7 @@ type VideoPage = {
   sample: string;
   soundOn: string;
   soundOff: string;
+  sampleSummary: string;
   transcript: string;
   heading: string;
   ideas: [string, string][];
@@ -37,13 +39,14 @@ export const videoCopy: Record<Locale, VideoPage> = {
     title: "AI Pet Video Generator from a Dog or Cat Photo",
     description: "Create a 1-minute 1080p pet movie with AI narration, subtitles and music for $19.99. Add an 18-page comic for $10 or choose Premium for 2 minutes and 24 pages.",
     headline: "Give your pet a starring role",
-    sampleTitle: "Simple movement example",
-    shortCaption: "Milo’s run · 30 s",
+    sampleTitle: "Milo’s slowest race",
+    shortCaption: "Story movie · 1 min",
     pitch: "Turn a photo and a favorite memory into a short film with AI narration, subtitles and music. Add a comic to tell the same story on the page.",
     cta: "Make an AI video",
-    sample: "Milo’s run · 30 seconds · Simple movement",
-    soundOn: "Play music", soundOff: "Mute music",
-    transcript: "Milo, a corgi in a red bandana, runs through a sunny meadow, bounds toward the camera and slows to a stop. A lively instrumental plays throughout.",
+    sample: "Milo’s slowest race · 1 min",
+    soundOn: "Hear the story", soundOff: "Mute sound",
+    sampleSummary: "Milo, a corgi in a red bandana, helps a lost duckling find the pond. A one-minute AI story with English narration, subtitles and music.",
+    transcript: "Milo always won the race across the meadow. Until one morning, he heard a tiny peep. A little duckling had lost its family. The pond? I know a shortcut! Off he flew, straight through the daisies. Past the oak. Over the hill. Milo glanced back. Where was that little peep? He raced all the way back to the start. His new friend had only made it three steps. So Milo made up a brand new race. One big paw. Two little feet. Side by side, they reached the pond. There was Mama! For once, Milo came last. And he loved it.",
     heading: "Which story suits your pet?",
     ideas: storyIdeas("en"),
     questions: "Making and saving your AI pet video",
@@ -60,13 +63,14 @@ export const videoCopy: Record<Locale, VideoPage> = {
     title: "KI-Tiervideo aus einem Hunde- oder Katzenfoto erstellen",
     description: "Erstelle einen einminütigen Tierfilm in 1080p mit KI-Stimme, Untertiteln und Musik für 19,99 USD. Für 10 USD mehr gibt es 18 Comicseiten dazu. Premium bietet 2 Minuten und 24 Seiten.",
     headline: "Dein Tier spielt die Hauptrolle",
-    sampleTitle: "Beispiel einer einfachen Bewegung",
-    shortCaption: "Milos Lauf · 30 s",
+    sampleTitle: "Milos langsamstes Rennen",
+    shortCaption: "Kurzfilm · 1 Min.",
     pitch: "Aus einem Foto und deiner Lieblingserinnerung entsteht ein Kurzfilm mit KI-Stimme, Untertiteln und Musik. Im Paket erzählt der Comic dieselbe Geschichte.",
     cta: "KI-Video erstellen",
-    sample: "Milos Lauf · 30 Sekunden · Einfache Bewegung",
-    soundOn: "Musik an", soundOff: "Musik aus",
-    transcript: "Corgi Milo mit rotem Halstuch läuft über eine sonnige Wiese, springt auf die Kamera zu und bleibt stehen. Dazu spielt fröhliche Instrumentalmusik.",
+    sample: "Milos langsamstes Rennen · 1 Min.",
+    soundOn: "Geschichte hören", soundOff: "Ton aus",
+    sampleSummary: "Milo, ein Corgi mit rotem Halstuch, hilft einem verirrten Entenküken zurück zum Teich. Ein einminütiger KI-Film mit deutscher Erzählstimme, Untertiteln und Musik.",
+    transcript: "Milo war der Schnellste auf der Wiese. Bis er eines Morgens ein leises Piepsen hörte. Ein Entenküken hatte seine Familie verloren. Zum Teich? Ich kenne eine Abkürzung! Schon sauste er durch die Gänseblümchen. An der Eiche vorbei, über den Hügel. Milo sah sich um. Wo war das Piepsen geblieben? So schnell er konnte, lief er zurück zum Start. Sein kleiner Freund war erst drei Schritte weit gekommen. Da dachte sich Milo ein neues Rennen aus. Eine große Pfote. Zwei kleine Füße. Seite an Seite kamen sie zum Teich. Da war die Entenmama! Zum ersten Mal war Milo Letzter. Und er strahlte.",
     heading: "Welche Geschichte passt zu deinem Tier?",
     ideas: storyIdeas("de"),
     questions: "Dein KI-Tiervideo erstellen und speichern",
@@ -83,13 +87,14 @@ export const videoCopy: Record<Locale, VideoPage> = {
     title: "Générateur de vidéos IA pour chien ou chat à partir d’une photo",
     description: "Créez un film de 1 minute en 1080p avec narration IA, sous-titres et musique pour 19,99 USD. Ajoutez une BD de 18 pages pour 10 USD. Le pack Premium offre 2 minutes et 24 pages.",
     headline: "Votre animal joue le premier rôle",
-    sampleTitle: "Exemple de mouvement simple",
-    shortCaption: "La course de Milo · 30 s",
+    sampleTitle: "La course la plus lente de Milo",
+    shortCaption: "Court métrage · 1 min",
     pitch: "Une photo et un souvenir deviennent un court métrage avec narration IA, sous-titres et musique. En pack, la BD raconte la même histoire.",
     cta: "Créer ma vidéo IA",
-    sample: "La course de Milo · 30 secondes · Mouvement simple",
-    soundOn: "Activer la musique", soundOff: "Couper la musique",
-    transcript: "Milo, un corgi au foulard rouge, traverse un pré ensoleillé, bondit vers la caméra et s’arrête sur une musique instrumentale enjouée.",
+    sample: "La course la plus lente de Milo · 1 min",
+    soundOn: "Écouter l’histoire", soundOff: "Couper le son",
+    sampleSummary: "Milo, un corgi au foulard rouge, aide un caneton perdu à retrouver la mare. Un film d’une minute créé avec l’IA, avec narration en français, sous-titres et musique.",
+    transcript: "Dans le pré, Milo gagnait toutes les courses. Mais un matin, il entendit un tout petit cri. Un petit caneton avait perdu sa famille. La mare ? Je connais un raccourci ! Et le voilà parti à travers les marguerites. Il longea le chêne et franchit la colline. Milo se retourna. Et le petit cri ? Il repartit en courant jusqu’au départ. Son nouvel ami n’avait fait que trois pas. Alors Milo inventa une nouvelle course. Une grosse patte. Deux petits pieds. Côte à côte, ils arrivèrent à la mare. Maman était là ! Pour une fois, Milo arriva dernier. Quel bonheur !",
     heading: "Quel récit pour votre animal ?",
     ideas: storyIdeas("fr"),
     questions: "Créer et enregistrer votre vidéo IA",
@@ -106,13 +111,14 @@ export const videoCopy: Record<Locale, VideoPage> = {
     title: "Gerador de vídeo com IA a partir de uma foto do seu pet",
     description: "Crie um filme de 1 minuto em 1080p com narração por IA, legendas e música por US$ 19,99. Adicione um gibi de 18 páginas por US$ 10. O Premium inclui 2 minutos e 24 páginas.",
     headline: "Seu pet é a estrela do filme",
-    sampleTitle: "Exemplo de movimento simples",
-    shortCaption: "A corrida do Milo · 30 s",
+    sampleTitle: "A corrida mais lenta do Milo",
+    shortCaption: "Curta · 1 min",
     pitch: "Transforme uma foto e uma lembrança em um curta com narração por IA, legendas e música. No pacote, o gibi conta a mesma história.",
     cta: "Criar vídeo com IA",
-    sample: "A corrida do Milo · 30 segundos · Movimento simples",
-    soundOn: "Ativar música", soundOff: "Silenciar música",
-    transcript: "Milo, um corgi de bandana vermelha, corre por um campo ensolarado, salta em direção à câmera e para ao som de uma música instrumental alegre.",
+    sample: "A corrida mais lenta do Milo · 1 min",
+    soundOn: "Ouvir a história", soundOff: "Silenciar",
+    sampleSummary: "Milo, um corgi de bandana vermelha, ajuda um patinho perdido a voltar ao lago. Um filme de um minuto feito com IA, com narração em português, legendas e música.",
+    transcript: "Milo sempre ganhava as corridas pelo campo. Até que, certa manhã, ouviu um piado baixinho. Um patinho tinha se perdido da família. O lago? Eu conheço um atalho! E lá foi ele, voando entre as margaridas. Passou pelo carvalho e subiu o morro. Milo olhou para trás. Cadê aquele piadinho? Ele correu de volta até o começo. O amiguinho só tinha dado três passos. Então Milo inventou uma corrida diferente. Uma pata grande. Dois pezinhos. Lado a lado, chegaram ao lago. Olha a mamãe! Milo chegou em último. E adorou!",
     heading: "Que história combina com seu pet?",
     ideas: storyIdeas("pt-br"),
     questions: "Criar e salvar o vídeo do seu pet",
@@ -129,13 +135,14 @@ export const videoCopy: Record<Locale, VideoPage> = {
     title: "Generador de videos con IA a partir de una foto de tu mascota",
     description: "Crea una película de 1 minuto en 1080p con narración por IA, subtítulos y música por 19.99 USD. Añade un cómic de 18 páginas por 10 USD. El paquete Premium incluye 2 minutos y 24 páginas.",
     headline: "Tu mascota protagoniza su película",
-    sampleTitle: "Ejemplo de movimiento sencillo",
-    shortCaption: "La carrera de Milo · 30 s",
+    sampleTitle: "La carrera más lenta de Milo",
+    shortCaption: "Cortometraje · 1 min",
     pitch: "Convierte una foto y un recuerdo en un corto con narración por IA, subtítulos y música. En el paquete, el cómic cuenta la misma historia.",
     cta: "Crear video con IA",
-    sample: "La carrera de Milo · 30 segundos · Movimiento sencillo",
-    soundOn: "Activar música", soundOff: "Silenciar música",
-    transcript: "Milo, un corgi con pañuelo rojo, corre por un campo soleado, salta hacia la cámara y se detiene al ritmo de una alegre melodía instrumental.",
+    sample: "La carrera más lenta de Milo · 1 min",
+    soundOn: "Oír la historia", soundOff: "Silenciar",
+    sampleSummary: "Milo, un corgi con un pañuelo rojo, ayuda a un patito perdido a volver al estanque. Una historia de un minuto creada con IA, con narración en español, subtítulos y música.",
+    transcript: "Milo siempre ganaba las carreras por el prado. Hasta que una mañana oyó un pequeño pío. Un patito se había perdido de su familia. ¿Al estanque? ¡Conozco un atajo! Y salió disparado entre las margaritas. Pasó el roble y subió la colina. Milo miró hacia atrás. ¿Y ese pequeño pío? Corrió de vuelta al punto de partida. Su amiguito apenas había dado tres pasos. Entonces Milo inventó una nueva carrera. Una pata grande. Dos patitas. Juntos llegaron al estanque. ¡Ahí estaba mamá! Milo llegó en último lugar. ¡Y le encantó!",
     heading: "¿Qué historia va con tu mascota?",
     ideas: storyIdeas("es"),
     questions: "Cómo crear y guardar tu video con IA",

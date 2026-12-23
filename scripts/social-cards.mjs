@@ -24,16 +24,13 @@ try {
   h1{font:700 73px/1.025 DM;letter-spacing:-3px;margin:36px 0 49px;text-wrap:balance}
   p{display:flex;align-items:center;width:max-content;gap:16px;color:#401f2d;background:#fff8e6;padding:19px 27px;border-radius:14px;margin:0;}
   i{width:0;height:0;border:12px solid transparent;border-left:19px solid #ae3434;border-right:0;}
-  img,video{position:absolute;box-shadow:6px 18px 29px #26081358}
+  img{position:absolute;box-shadow:6px 18px 29px #26081358}
   .side{width:220px;border:10px solid #fff8ee;border-bottom-width:39px}
   .one{left:609px;transform:rotate(-14deg)}.two{left:916px;transform:rotate(14deg)}
   .main{left:728px;width:284px;height:505px;object-fit:cover;border-radius:30px;border:6px solid #271a1e;}
   </style><body><section><header>${brandName}</header><h1></h1><p><i></i><span></span></p></section>
-  <img class="side one" src="${await art("real-pet")}"/><img class="side two" src="${await art("milo-coast")}"/><video class="main" muted playsinline src="${await inline("public/video/milo-30.mp4","video/mp4")}"></video></body></html>`);
-  await page.evaluate(async () => {
-    const sample=document.querySelector('video');
-    await new Promise(res=>{sample.onseeked=res;sample.currentTime=2.15;});
-  });
+  <img class="side one" src="${await art("real-pet")}"/><img class="side two" src="${await art("milo-coast")}"/><img class="main" src="${await art("milo-story")}"/></body></html>`);
+  await page.evaluate(() => Promise.all([...document.images].map(img => img.decode())));
   for(const [locale,copy] of Object.entries(videoCopy)){
     await page.evaluate(async ({headline,cta})=>{
       const h = document.querySelector("h1");
@@ -46,6 +43,12 @@ try {
     await page.screenshot({path:"public/art/video-"+locale+".jpg",type:"jpeg",quality:88});
   }
 
+  if (!process.argv.includes("--video-only")) await renderPublisherCards(page);
+} finally {
+  await browser.close();
+}
+
+async function renderPublisherCards(page) {
   // Keep all the existing artwork visible, including the whole book or portrait.
   const paw = renderToStaticMarkup(createElement(PawPrint, { size: 68, strokeWidth: 2.1 }));
   const family = await inline("node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2","font/woff2");
@@ -74,6 +77,4 @@ try {
   await page.setViewportSize({width:256, height:256});
   await page.addStyleTag({content:"header {font-size:0!important;gap:0} img{display:none} span{scale:2} body{background:#fffcf5!important}"});
   await page.screenshot({path:"public/art/publisher.png"});
-} finally {
-  await browser.close();
 }

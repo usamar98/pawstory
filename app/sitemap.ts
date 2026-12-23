@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { locales, styles, themes } from "../lib/core";
-import { moviePath, sampleDate, sampleMovie, samplePoster, videoCopy } from "../lib/marketing/video-copy";
+import { moviePath, sampleDate, sampleMovie, samplePoster, sampleSeconds, videoCopy } from "../lib/marketing/video-copy";
 import { landingArt, landingIntents, landingPath } from "../lib/marketing/landings";
 import { legalPages } from "../lib/marketing/legal";
 import { languageAlternates, publicUrl } from "../lib/marketing/seo";
@@ -23,9 +23,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     url: publicUrl(path(locale)),
     alternates: { languages: languageAlternates(path) },
     ...(path === moviePath && { videos: [{
-      title: videoCopy[locale].sample, description: videoCopy[locale].transcript,
-      thumbnail_loc: publicUrl(samplePoster), content_loc: publicUrl(sampleMovie),
-      duration: 30, publication_date: sampleDate,
+      title: videoCopy[locale].sample, description: videoCopy[locale].sampleSummary,
+      thumbnail_loc: publicUrl(samplePoster), content_loc: publicUrl(sampleMovie(locale)),
+      duration: sampleSeconds, publication_date: sampleDate,
     }] }),
     ...details,
   })));

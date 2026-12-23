@@ -141,7 +141,7 @@ for (const [,loc] of sitemap.matchAll(/<(?:loc|image:loc|video:content_loc|video
 const xmlPages = new Map([...sitemap.matchAll(/<url>\s*<loc>([^<]+)<\/loc>([\s\S]*?)<\/url>/g)].map(([,loc,xml]) => [loc,xml]));
 assert.equal(xmlPages.size, 55);
 assert.equal((sitemap.match(/<loc>/g) ?? []).length, 55);
-assert.equal((sitemap.match(/<video:duration>30<\/video:duration>/g) ?? []).length, 5);
+assert.equal((sitemap.match(/<video:duration>60<\/video:duration>/g) ?? []).length, 5);
 for (const [,link] of guide.matchAll(/\]\(([^)]+)\)/g)) assert.ok(xmlPages.has(link.split("#")[0]), link);
 const linkedPages = new Set();
 const social = new Set();
@@ -220,17 +220,23 @@ for (const row of paths) {
       assert.equal(web.publisher["@id"], org["@id"]);
       assert.equal(org.name, brandName);
       assert.equal(org.logo, host + "/art/publisher.png");
+      const sample = one(tags(html, /<video [^>]*>/g), path + " movie");
+      assert.equal(sample.src, `/video/milo-story-${locales[i]}.mp4`);
+      assert.equal(sample.poster, "/art/milo-story.webp");
     } else {
       assert.equal(data.find(item => item["@type"] === "BreadcrumbList").itemListElement.at(-1).item, url);
     }
+    // VideoAccess displays the editor sample after resolving the visitor's order in the browser.
     if (row === paths[1]) {
       const editor = data.find(item => item["@type"] === "WebApplication");
       assert.equal(editor.isAccessibleForFree, false);
       assert.ok(editor.offers.every((offer, index) => offer.priceCurrency === "USD" &&
         Number(offer.price) === [19.99, 29.99, 39.99][index] && offer.description.includes("1080p") && offer.description.startsWith(index === 2 ? "2 " : "1 ")));
       const movie = editor.video;
-      assert.equal(movie.duration, "PT30S");
-      assert.equal(movie.contentUrl, host + "/video/milo-30.mp4");
+      assert.equal(movie.duration, "PT60S");
+      assert.equal(movie.inLanguage, languages[i]);
+      assert.ok(movie.transcript.length > 200);
+      assert.equal(movie.contentUrl, `${host}/video/milo-story-${locales[i]}.mp4`);
       assert.ok(xml.includes(movie.contentUrl));
     }
   }));
@@ -304,7 +310,7 @@ if (live) {
     const html = await response.text();
     if (path.startsWith("/de")) assert.ok(html.includes('rel="canonical" href="' + host + path.split("?")[0] + '"'));
   }
-  for (const file of ["/art/publisher.png", "/art/milo-movie.webp", "/video/milo-30.mp4"]) {
+  for (const file of ["/art/publisher.png", "/art/milo-story.webp", ...locales.map(locale => `/video/milo-story-${locale}.mp4`)]) {
     const response = await request(file, 200, { method: "HEAD" });
     assert.match(response.headers.get("content-type"), /^(image|video)\//);
   }

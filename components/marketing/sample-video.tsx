@@ -5,7 +5,7 @@ import { ClipPlayer } from "./clip-player";
 export function SampleVideo({ locale, compact = false }: { locale: Locale; compact?: boolean }) {
   const copy = videoCopy[locale];
   return <figure className="movie-example">
-    <ClipPlayer label={copy.sample} soundOn={copy.soundOn} soundOff={copy.soundOff} poster={samplePoster} src={sampleMovie} />
+    <ClipPlayer key={locale} label={copy.sample} soundOn={copy.soundOn} soundOff={copy.soundOff} poster={samplePoster} src={sampleMovie(locale)} />
     <figcaption>{compact ? copy.shortCaption : copy.sample}<span className="sr-only" id="sample-description">{copy.transcript}</span></figcaption>
   </figure>;
 }

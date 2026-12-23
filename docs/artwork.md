@@ -45,7 +45,7 @@ Bottom right: A sweet comic hero portrait. Happy Milo sitting proudly on the rug
 
 ## Pet movie example
 
-These two fictional shots were made with the built-in ImageGen tool using `public/art/real-pet.webp` as reference, with this shared prompt and the two scenes below. The running portrait is the sole starting frame for the sample clip.
+These two fictional shots were made with the built-in ImageGen tool using `public/art/real-pet.webp` as reference, with this shared prompt and the two scenes below. The running portrait is the starting frame for the original running clip and the reference for Milo in the story movie.
 
 Photorealistic pet photography for a fictional photo-movie example, vertical 4:5. Use the provided public fictional pet portrait for character reference only. Match exactly the same red and white Pembroke Welsh corgi Milo including slim white blaze, dark amber eyes, white chest, red bandana. New location and pose. No people, no other animals, no text, logos, labels, or watermarks, no frame.
 
@@ -57,9 +57,15 @@ Bright outdoor editorial action photo in a summer garden, the corgi joyfully run
 
 Golden hour lifestyle photograph beside the sea. The corgi sits on a sandy beach, in three-quarter profile with head turned over its shoulder back to camera, relaxed smiling face, ears up, glowing rim light on fur, bandana clearly visible. Foamy wave behind, small green headland and expansive sunset peach and pink sky. Beautiful analog film texture, shallow depth of field. The face is the main subject and close to image center.
 
+### public/video/milo-story-{en,de,fr,pt-br,es}.mp4
+
+*Milo’s slowest race* is the one-minute homepage and video maker example. Two ten-second [HappyWan](https://fal.ai/create/video?model=happy-wan) clips use the fictional `public/art/milo-run.webp` as the reference for Milo meeting a lost duckling in the meadow and reuniting it with its mother at the pond. The edit combines these 480p shots with the original 720p running footage and two animated trail maps. `public/art/milo-story.webp` is a frame from the meadow scene.
+
+Each localized film is a fast-start 720 × 1280 H.264 MP4 at 24 fps with stereo AAC audio. The mix uses the original Playful and Gentle music, scene ambience and offline speech from [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) and [Thorsten](https://huggingface.co/Thorsten-Voice/Piper-Thorsten-CC0) for German. Fifteen captions are embedded in the picture. Keep the corresponding transcripts and sample paths in `lib/marketing/video-copy.ts` aligned with each export. Regenerate the five social cards with `node scripts/social-cards.mjs --video-only` after updating the poster.
+
 ### public/video/milo-30.mp4
 
-Generated from `public/art/milo-run.webp` using the live MyPawStory endpoint, [fal Wan 2.2 Turbo](https://fal.ai/models/fal-ai/wan/v2.2-a14b/image-to-video/turbo/api), the playful run preset and 9:16 framing at 720p. Six successive renders use the last frame of each previous scene. The web copy is compressed at 720p for the homepage. Its frame at 2.15 seconds supplies the poster in `public/art/milo-movie.webp` and the center of the localized social cards. The earlier five-second silent render, `public/video/milo.mp4`, remains a test fixture.
+Generated from `public/art/milo-run.webp` using the live MyPawStory endpoint, [fal Wan 2.2 Turbo](https://fal.ai/models/fal-ai/wan/v2.2-a14b/image-to-video/turbo/api), the playful run preset and 9:16 framing at 720p. Six successive renders use the last frame of each previous scene. This earlier homepage film and its poster `public/art/milo-movie.webp` remain available for existing links. The earlier five-second silent render, `public/video/milo.mp4`, remains a test fixture.
 
 ### public/music/
 

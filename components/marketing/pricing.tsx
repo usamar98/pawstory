@@ -8,7 +8,7 @@ import { bundleSavings, formatPrice, formatUSD, fulfillmentTier, offers, type Lo
 import { offerPath } from "@/lib/marketing/landing-paths";
 import { homeCopy } from "@/lib/marketing/home-copy";
 import { miloPage } from "@/lib/marketing/milo";
-import { videoCopy } from "@/lib/marketing/video-copy";
+import { samplePoster, videoCopy } from "@/lib/marketing/video-copy";
 import { comicFeatures, offerName, phrase } from "@/lib/messages";
 import { previewEnabled, offerAvailability } from "@/lib/server/config";
 import { storefrontMethods } from "@/lib/server/checkout-payments";
@@ -17,15 +17,17 @@ import { PaymentOptions } from "@/components/payment-options";
 // These are decorative moments from the same sample, independent of the page and video allowances.
 const frames = {
   comic: [1, 2, 6],
-  video: ["real-pet", "milo-movie", "milo-coast"],
-  bundle: [1, 4, "milo-movie"],
+  video: ["real-pet", "milo-movie", "milo-story"],
+  bundle: [1, 4, "milo-story"],
   premium: [3, 5, "milo-run"],
 };
 
 function Filmstrip({ locale, pages }: { locale: Locale; pages: (number | string)[] }) {
   return <div className="ps-filmstrip" aria-hidden="true">
     {pages.map(page => <span key={page}>
-      <Image src={typeof page === "number" ? miloPage(locale, page) : `/art/${page}.webp`} alt="" width={900} height={1200} sizes="180px" />
+      {page === "milo-story"
+        ? <Image className="ps-story-frame" src={samplePoster} alt="" width={720} height={1280} sizes="180px" />
+        : <Image src={typeof page === "number" ? miloPage(locale, page) : `/art/${page}.webp`} alt="" width={900} height={1200} sizes="180px" />}
     </span>)}
   </div>;
 }
@@ -37,7 +39,7 @@ function PackageContents({ locale }: { locale: Locale }) {
     <ul>
       <li>
         <a href="#video" className="ps-perk-art ps-perk-clip" aria-label={videoCopy[locale].sample}>
-          <Image src="/art/milo-movie.webp" alt="" fill sizes="164px" />
+          <Image src={samplePoster} alt="" fill sizes="164px" />
           <span><Play size={18} fill="currentColor" aria-hidden="true" /></span>
         </a>
         <h4>{shared.video}</h4>

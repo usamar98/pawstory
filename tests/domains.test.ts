@@ -89,6 +89,7 @@ test("robots matches private paths and leaves all 55 localized pages and share a
   }
   assert.ok(rules[0].allow?.includes("/api/share/"));
   assert.equal(denies("/video/milo-30.mp4"), false);
+  for (const locale of locales) assert.equal(denies(`/video/milo-story-${locale}.mp4`), false);
 });
 
 test("language changes retain every localized topic and safe public choices", () => {
