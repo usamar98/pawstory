@@ -1,3 +1,4 @@
+import { plans } from "@/lib/core";
 import { z } from "zod";
 
 const characterSchema = z.object({
@@ -10,7 +11,7 @@ const characterSchema = z.object({
   comicWardrobe: z.string(),
 });
 
-export const characterListSchema = z.array(characterSchema).min(1).max(2);
+export const characterListSchema = z.array(characterSchema).min(1).max(plans.premium.maxPets);
 
 export const previewSchema = z.object({
   characters: characterListSchema,
@@ -34,7 +35,7 @@ export const storySchema = z.object({
   dedication: z.string().max(240),
   coverScene: z.string().min(1).max(850),
   characters: characterListSchema,
-  pages: z.array(panelSchema).min(1).max(12),
+  pages: z.array(panelSchema).min(1).max(plans.premium.pages),
 });
 
 export const queueReceiptSchema = z.object({

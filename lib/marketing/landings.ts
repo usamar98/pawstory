@@ -26,7 +26,7 @@ export const landingCopy: Record<Locale, Record<LandingIntent, Landing>> = {
       headline: "What does your cat do when you’re out?",
       description: "Turn one photo and a little quirk into a comic about your cat’s secret life.",
       details: [{ title: "The cat you know, down to the whiskers", body: "Start with a clear face photo, then add a second angle if your cat has an unusual patch or a distinctive tail. Tell us about the box they won’t leave, the tap they insist on drinking from, or the chair nobody else is allowed to sit in. Those details give the story its character." }, { title: "Give their secret life a plot", body: "Choose The Secret Life of My Pet for a kitchen caper or an undercover mission to recover the missing treats. The free illustrated cover is your chance to see your cat in the starring role before deciding to buy the full digital comic." }],
-      question: { title: "Can I make a comic about two cats?", body: "Premium can feature up to two pets. Include individual photos so the illustrations have a clear reference for each cat, especially if they’re the same color." },
+      question: { title: "Can I make a comic about two cats?", body: "The standard bundle includes up to two pets and Premium includes up to five. Include individual photos so the illustrations have a clear reference for each cat, especially if they’re the same color." },
     },
     dog: {
       title: "Personalized Dog Comic",
@@ -56,7 +56,7 @@ export const landingCopy: Record<Locale, Record<LandingIntent, Landing>> = {
       headline: "Was macht deine Katze, wenn du nicht da bist?",
       description: "Mach aus einem Foto und den kleinen Eigenheiten deiner Katze einen Comic über ihr geheimes Leben.",
       details: [{ title: "Woran würdest du sie sofort erkennen?", body: "Ein Fleck an der Nase oder ein besonders buschiger Schwanz kann im Bild den Unterschied machen. Nimm ein scharfes Porträt und bei Bedarf ein zweites Foto aus einem anderen Winkel. Erzähl uns vom Lieblingskarton oder dem Fensterplatz, den deine Katze jeden Tag verteidigt." }, { title: "Was passiert, wenn niemand zusieht?", body: "Vielleicht führt deine Katze ein Doppelleben und der Küchenschrank ist ihr geheimes Hauptquartier. In der kostenlosen Vorschau triffst du deine Katze als Comicfigur, bevor du dich für die ganze Geschichte entscheidest." }],
-      question: { title: "Passen zwei Katzen in dieselbe Geschichte?", body: "Im Premium-Paket haben bis zu zwei Tiere Platz. Wähle für jede Katze ein eigenes, gut belichtetes Foto, besonders wenn sie sich ähnlich sehen." },
+      question: { title: "Passen zwei Katzen in dieselbe Geschichte?", body: "Im Kombipaket haben bis zu zwei Tiere Platz, bei Premium bis zu fünf. Wähle für jede Katze ein eigenes, gut belichtetes Foto, besonders wenn sie sich ähnlich sehen." },
     },
     dog: {
       title: "Personalisierter Hunde-Comic",
@@ -86,7 +86,7 @@ export const landingCopy: Record<Locale, Record<LandingIntent, Landing>> = {
       headline: "Que fait votre chat en votre absence ?",
       description: "Une photo et une petite manie suffisent pour raconter la vie secrète de votre chat en BD.",
       details: [{ title: "Un personnage reconnaissable au premier coup d’œil", body: "Une tache sous le menton, une queue en panache, une oreille légèrement pliée. Choisissez d’abord un portrait net. Une photo de profil peut compléter le portrait. Racontez aussi quelle boîte en carton votre chat a adoptée ou quelle place du canapé lui appartient." }, { title: "Que fait-il quand vous avez le dos tourné ?", body: "Dans La vie secrète de mon animal, la cuisine peut devenir le décor d’un casse de croquettes. Découvrez la couverture gratuitement, avec votre chat en vedette, avant de choisir la BD numérique complète." }],
-      question: { title: "Deux chats peuvent-ils partager le premier rôle ?", body: "La formule Premium accueille jusqu’à deux animaux. Fournissez une photo bien distincte pour chacun afin de montrer les différences de pelage." },
+      question: { title: "Deux chats peuvent-ils partager le premier rôle ?", body: "Le pack standard accueille jusqu’à deux animaux et le pack Premium jusqu’à cinq. Fournissez une photo bien distincte pour chacun afin de montrer les différences de pelage." },
     },
     dog: {
       title: "BD personnalisée pour votre chien",
@@ -116,7 +116,7 @@ export const landingCopy: Record<Locale, Record<LandingIntent, Landing>> = {
       headline: "O que seu gato faz quando você sai?",
       description: "Uma foto e uma mania do seu gato viram um gibi sobre a vida secreta dele.",
       details: [{ title: "Os detalhes que todo mundo reconhece", body: "A manchinha no focinho, a orelha dobrada e o amor inexplicável pela caixa de papelão podem aparecer no gibi. Escolha uma foto nítida e conte uma coisa engraçada que o gato faz. Se for um presente, confirme que você tem permissão para usar as imagens." }, { title: "Deixe o mistério por conta do gato", body: "Escolha A Vida Secreta do Meu Pet para descobrir o que acontece quando ninguém está olhando. A capa é grátis para conferir. Após a compra, você recebe o gibi digital, que dá para enviar ou imprimir por conta própria." }],
-      question: { title: "Dá para colocar dois gatos na história?", body: "Sim, o Premium inclui até dois pets. Envie fotos separadas para mostrar bem as diferenças entre eles." },
+      question: { title: "Dá para colocar dois gatos na história?", body: "Sim, o pacote padrão inclui até dois pets e o Premium até cinco. Envie fotos separadas para mostrar bem as diferenças entre eles." },
     },
     dog: {
       title: "Quadrinhos personalizados para pet",
@@ -146,7 +146,7 @@ export const landingCopy: Record<Locale, Record<LandingIntent, Landing>> = {
       headline: "¿Qué hace tu gato cuando sales?",
       description: "Convierte una foto y una costumbre de tu gato en un cómic sobre su vida secreta.",
       details: [{ title: "Los detalles que siempre te hacen pensar en él", body: "Tal vez es un gato que reclama la caja cada vez que llega un paquete, o un perro que busca la misma pelota desde hace años. Además de una foto clara, cuéntanos una de esas costumbres. Los pequeños detalles pueden convertirse en parte de la trama." }, { title: "Averigua qué hace cuando nadie lo ve", body: "En La Vida Secreta de Mi Mascota, un tazón vacío puede dar pie a una misión de alto secreto. Escoge el estilo que más le quede y revisa la portada ilustrada. La historia completa llega en formato digital si decides comprarla." }],
-      question: { title: "¿Solo funciona con gatos?", body: "Puedes crear un cómic con un perro o un gato. Premium permite que dos mascotas compartan la aventura, aunque sean de especies diferentes." },
+      question: { title: "¿Solo funciona con gatos?", body: "Puedes crear un cómic con un perro o un gato. El paquete estándar admite hasta dos mascotas y el Premium hasta cinco, aunque sean de especies diferentes." },
     },
     dog: {
       title: "Regalo personalizado para alguien que ama a los perros",

@@ -55,7 +55,7 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
   const standalone: Record<string, unknown>[] = [];
   const markers: string[] = [];
   let scheduled = false;
-  const initialized: { p_tier: string; p_currency: string; p_subtotal_cents: number }[] = [];
+  const initialized: { p_items: { pages: number; offer: string }[]; p_tier: string; p_currency: string; p_subtotal_cents: number }[] = [];
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const req = new Request(input, init);
     const url = new URL(req.url);
@@ -197,8 +197,8 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     "payment_method_configuration", "payment_method_types", "allowed_payment_method_types", "excluded_payment_method_types"]) {
     assert.equal((await purchase(siteUrl, { [field]: 1 })).status, 422);
   }
-  const selected = { id: projectId, pet: 0, motion: "custom", customMotion: "Milo dances", duration: "30", ratio: "auto", music: "gentle", permission: true };
-  for (const forbidden of [{ id: randomUUID() }, { pet: 1 }, { permission: false }, { duration: "120" }, { music: "invalid" }]) {
+  const selected = { id: projectId, pet: 0, motion: "custom", customMotion: "Milo dances", duration: "60", ratio: "auto", music: "gentle", permission: true };
+  for (const forbidden of [{ id: randomUUID() }, { pet: 1 }, { permission: false }, { duration: "120" }, { duration: "30" }, { music: "invalid" }]) {
     assert.equal((await purchase(siteUrl, { video: { ...selected, ...forbidden } })).status, 422);
   }
   for (const extra of [{ offer: "comic", video: selected }, { offer: "video" }, { offer: "premium" }, { offer: undefined }]) {
@@ -216,11 +216,13 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     const market = marketPricing[locale];
     const origin = locale === "en" && tier === "basic" ? previousOrigin : siteUrl;
     scheduled = product !== "comic";
-    const result = await purchase(origin, scheduled ? { video: { ...selected, duration: tier === "basic" ? "30" : "120" } } : {});
+    const result = await purchase(origin, scheduled ? { video: { ...selected, duration: tier === "basic" ? "60" : "120" } } : {});
     assert.equal(result.status, 200, locale + "/" + tier);
     const saved = initialized.shift()!;
     const session = sessions.shift()!;
     assert.equal(saved.p_tier, tier);
+    assert.equal(saved.p_items[0].pages, product === "premium" ? 24 : 18);
+    assert.equal(saved.p_items[0].offer, product);
     assert.equal(markers.pop(), product);
     assert.equal(saved.p_subtotal_cents, market[product]);
     assert.equal(saved.p_subtotal_cents, { comic: 1999, bundle: 2999, premium: 3999 }[product]);

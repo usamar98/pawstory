@@ -16,7 +16,7 @@ type DeliveredItem = {
   pages: ComicPage[]; share?: string;
 };
 type Snapshot = {
-  offer?: Offer; videoTier?: Tier; videoProgress?: BundleProgress;
+  offer?: Offer; legacy?: boolean; videoTier?: Tier; videoProgress?: BundleProgress;
   status: string; progress?: number; stage?: string; removalRequested: boolean; projectId: string; items?: DeliveredItem[];
 };
 const stages = ["pending","character","story","illustrations","composing","pdf"] as const;
@@ -59,7 +59,7 @@ export function Order({ locale, id, initialStatus, adminTest, initialOffer }: { 
   const waiting = status === "awaiting_payment" || status === "checkout_pending";
   const producing = status === "paid" || status === "generating";
   const finished = status === "completed";
-  const video = snapshot?.videoTier && comicFeatures(locale, snapshot.videoTier);
+  const video = snapshot?.videoTier && comicFeatures(locale, snapshot.videoTier, undefined, snapshot.legacy);
   const film = snapshot?.videoProgress ?? "included";
   const offer = snapshot?.offer ?? initialOffer;
   const standalone = offer === "video";

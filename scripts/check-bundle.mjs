@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { tsImport } from "tsx/esm/api";
+import { hdFixture } from "./hd-fixture.mjs";
 
 export async function checkBundle(browser, dispatch, origin) {
   const { locales } = await tsImport("../lib/core.ts", import.meta.url);
@@ -56,10 +57,10 @@ export async function checkBundle(browser, dispatch, origin) {
     for (const [index, locale] of locales.entries()) {
       projectId = randomUUID();
       const url = origin + "/" + locale;
-      const length = ["120", "30", "60", "120", "30"][index];
-      const tier = length === "30" ? "basic" : "premium";
+      const length = ["120", "60", "120", "120", "60"][index];
+      const tier = length === "60" ? "basic" : "premium";
       const pay = page.getByRole("button", { name: phrase(locale, "goCheckout") });
-      const offer = length === "30" ? "bundle" : "premium";
+      const offer = length === "60" ? "bundle" : "premium";
       await page.setViewportSize({ width: [1366, 320, 390, 768, 360][index], height: 860 });
       // The standalone product never creates a cover, consumes a preview or starts an unpaid render.
       const before = uploads.length;
@@ -69,7 +70,7 @@ export async function checkBundle(browser, dispatch, origin) {
       await page.locator(".movie-starter .movie-pick img").waitFor();
       await page.locator(".movie-starter input[type=checkbox]").check();
       await next.click();
-      assert.equal(await duration.inputValue(), "30");
+      assert.equal(await duration.inputValue(), "60");
       await next.click();
       assert.equal(await page.locator('input[name=product]:checked').inputValue(), "video");
       await next.click();
@@ -85,7 +86,7 @@ export async function checkBundle(browser, dispatch, origin) {
       const standalone = checkouts.at(-1);
       assert.match(standalone.video.id, /^[a-f0-9-]{36}$/);
       assert.deepEqual(standalone, { offer: "video", type: "image/jpeg", species: "cat", email: "test@example.invalid", consent: true, locale,
-        video: { id: standalone.video.id, duration: "30", motion: "tilt", permission: true, music: "playful", ratio: "auto", pet: 0 } });
+        video: { id: standalone.video.id, duration: "60", motion: "tilt", permission: true, music: "playful", ratio: "auto", pet: 0 } });
       assert.equal(uploads.length, before);
       await page.goto(url + "/pet-video-maker#resume=" + standalone.video.id);
       await confirmations.first().waitFor();
@@ -107,7 +108,7 @@ export async function checkBundle(browser, dispatch, origin) {
         await page.locator(".movie-audio-file span").waitFor();
       }
       await fit();
-      if (length === "30") await page.locator("input[name=product][value=bundle]").check();
+      if (length === "60") await page.locator("input[name=product][value=bundle]").check();
       await next.click();
       await page.locator("input[maxlength='35']").fill("Milo");
       for (let i = 0; i < 3; i++) await page.locator(".studio-footer button[type=submit]").click();
@@ -140,6 +141,7 @@ export async function checkBundle(browser, dispatch, origin) {
       assert.equal(await page.locator(".movie-music select").inputValue(), music);
       if (music === "upload") {
         const orderId = randomUUID();
+        const hd = await hdFixture(browser);
         let reads = 0;
         const clips = [];
         await page.route("**/api/orders/" + orderId + "/video", route =>
@@ -149,11 +151,11 @@ export async function checkBundle(browser, dispatch, origin) {
           assert.equal(headers["x-pawstory-order"], orderId);
           const index = headers["x-pawstory-scene"];
           if (index === undefined) return route.fulfill({ json: {
-            id: projectId, motion: "run", duration: "30", ratio: "auto", music, ready: [0,1,2,3,4,5], startedAt: Date.now(),
+            id: projectId, motion: "run", duration: "60", ratio: "auto", music, ready: [0,1,2], startedAt: Date.now(),
           } });
           assert.equal(headers["x-pawstory-draft"], projectId);
           clips.push(Number(index));
-          return route.fulfill({ path: "public/video/milo.mp4", contentType: "video/mp4" });
+          return route.fulfill({ body: hd, contentType: "video/mp4" });
         });
         const cancel = page.url();
         await page.goto(url + "/pet-video-maker#order=" + orderId);
@@ -163,7 +165,7 @@ export async function checkBundle(browser, dispatch, origin) {
         const saved = page.waitForEvent("download");
         await download.click();
         assert.equal((await saved).suggestedFilename(), "MyPawStory.mp4");
-        assert.deepEqual(clips.sort(), [0,1,2,3,4,5]);
+        assert.deepEqual(clips.sort(), [0,1,2]);
         assert.ok(await download.evaluate(async link =>
           new TextDecoder().decode(await (await fetch(link.href)).arrayBuffer()).includes("mp4a")));
         await page.getByRole("button", { name: phrase(locale, "bundleStartOver") }).click();
@@ -190,17 +192,17 @@ export async function checkBundle(browser, dispatch, origin) {
       assert.equal(await page.locator("input[name=package]:checked").inputValue(), "bundle");
       assert.equal(await page.locator("input[name=video-when]").first().isChecked(), true);
       await page.locator("input[name=video-when]").first().check();
-      assert.equal(await duration.inputValue(), "30");
+      assert.equal(await duration.inputValue(), "60");
       await videoConsent.check();
       await page.locator("input[name=package][value=premium]").evaluate(node => node.click());
       assert.equal(await videoConsent.isChecked(), false);
-      assert.equal(await duration.inputValue(), "60");
+      assert.equal(await duration.inputValue(), "120");
       await fillOrder();
       await videoConsent.check();
       await pay.click();
       await page.waitForURL(origin + "/checkout-fixture");
       assert.equal(checkouts.at(-1).video.id, projectId);
-      assert.equal(checkouts.at(-1).video.duration, "60");
+      assert.equal(checkouts.at(-1).video.duration, "120");
       assert.deepEqual(errors, []);
       assert.deepEqual(renders, []);
     }

@@ -1,5 +1,6 @@
 "use client";
 
+import { phrase } from "@/lib/messages";
 import { brandName } from "@/lib/brand";
 import type { Locale, Tier } from "@/lib/core";
 import { useVideoCapacity } from "./video-capacity";
@@ -20,8 +21,8 @@ import {
 
 type Photo = { file: File; url: string };
 
-export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, started, adminOrder }: {
-  locale: Locale; text: EditorText; sample: ReactNode; tier: Tier; started: boolean; adminOrder?: boolean;
+export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, started, adminOrder, legacy, groupSize }: {
+  locale: Locale; text: EditorText; sample: ReactNode; tier: Tier; started: boolean; adminOrder?: boolean; legacy?: boolean; groupSize?: number;
 } & MovieSource) {
   const [restoring, setRestoring] = useState(true);
   const [used, setUsed] = useState(started);
@@ -29,7 +30,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
   const [photo, setPhoto] = useState<Photo>();
   const [motion, setMotion] = useState<VideoMotion>("tilt");
   const [ratio, setRatio] = useState<VideoRatio>("auto");
-  const [duration, setDuration] = useState<FilmChoice["duration"]>(includedDurations(tier)[0]);
+  const [duration, setDuration] = useState<FilmChoice["duration"]>(includedDurations(tier, legacy)[0]);
   const [customMotion, setCustomMotion] = useState("");
   const [sound, setSound] = useState<Soundtrack>({ music: "playful" });
   const [editing, setEditing] = useState(false);
@@ -147,7 +148,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
     task.current = controller;
     setStage("preparing");
     try {
-      const file = await compressPhoto(inputs[0], tier !== "basic");
+      const file = await compressPhoto(inputs[0], duration !== "30");
       if (!controller.signal.aborted) setPhoto({ file, url: URL.createObjectURL(file) });
     } catch {
       if (!controller.signal.aborted) setProblem("badPhoto");
@@ -159,9 +160,9 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
 
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (task.current || !permission || !photo || locked || !ready || blocked) return;
+    if (task.current || !permission || (!photo && !groupSize) || locked || !ready || blocked) return;
     const plan = { id: crypto.randomUUID(), duration, motion, ratio, index: 0, customMotion: custom };
-    void run({ kind: "new", photo: photo.file, plan, ...sound });
+    void run({ kind: "new", photo: photo?.file, plan, ...sound });
   }
 
   const reset = draft && <button type="button" className="movie-link"
@@ -206,7 +207,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
       </div> : <>
         {!generating && !draft && <fieldset disabled={locked}>
           <legend className="sr-only">{t.create}</legend>
-          <div className="movie-upload" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+          {groupSize ? <p className="movie-hint">{phrase(locale, "groupVideo")}</p> : <div className="movie-upload" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
             event.preventDefault();
             void choose(Array.from(event.dataTransfer.files));
           }}>
@@ -222,8 +223,8 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
               <small>JPG, PNG, WebP · 25 MB</small>
             </button>
             {photo && <button type="button" className="movie-delete" aria-label={t.remove} onClick={clearPhoto}><X size={18} /></button>}
-          </div>
-          <VideoControls {...{ t, tier, motion, setMotion, customMotion, setCustomMotion, ratio, setRatio, duration, setDuration }} />
+          </div>}
+          <VideoControls {...{ t, tier, legacy, motion, setMotion, customMotion, setCustomMotion, ratio, setRatio, duration, setDuration }} />
           {panel}
           <MusicPicker t={t} value={sound} change={setSound} duration={Number(duration)} />
           {(adminTest || adminOrder || total > 1) && <p className="movie-hint">{adminTest || adminOrder ? t.adminHold : total + " " + t.scenes + " · " + t.notice}</p>}
@@ -249,7 +250,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
               onClick={() => void run({ kind: "partial", id: draft.plan.id })}>{t.partial} · {done * spec.seconds} s</button>}
             {reset}
           </>}
-        </div> : <button className="site-button movie-submit" type="submit" disabled={locked || !photo || !permission || !ready || !!blocked}>
+        </div> : <button className="site-button movie-submit" type="submit" disabled={locked || (!photo && !groupSize) || !permission || !ready || !!blocked}>
           <Film size={18} aria-hidden="true" />{t.create} · {spec.resolution}
         </button>}
         <p className="movie-private"><LockKeyhole size={15} aria-hidden="true" />{adminTest || adminOrder ? t.adminPrivacy : t.privacy}</p>
@@ -257,9 +258,9 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
     </div>
     <div className="movie-view">
       {result ? <video className="movie-screen" src={result} controls playsInline aria-label={t.yourMovie} />
-        : photo ? <>
+        : photo || groupSize ? <>
           <div className="movie-screen movie-frame" data-ratio={ratio}>
-            <Image src={photo.url} width={720} height={900} alt={t.preview} unoptimized />
+            <Image src={photo?.url ?? `/api/orders/${orderId}/video?art`} width={720} height={900} alt={t.preview} unoptimized />
           </div>
           <span>{t.preview}</span>
         </> : generating || draft ? <Film size={50} aria-hidden="true" /> : sample}

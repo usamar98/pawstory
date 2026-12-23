@@ -14,12 +14,15 @@ export const videoRatios = ["auto", "9:16", "1:1", "16:9"] as const;
 export type VideoMotion = (typeof videoMotions)[number];
 export type VideoRatio = (typeof videoRatios)[number];
 export const legacyDurations = ["5", "10", "15", "20", "25", "30", "60", "120", "180"] as const;
-export const videoDurations = ["30", "60", "120"] as const;
-export function includedDurations(tier: Tier) {
-  return videoDurations.filter(length => (tier === "basic") === (length === "30"));
+export const videoDurations = ["60", "120"] as const;
+// Retain previous paid sessions, sealed requests and resumed downloads.
+export const supportedFilms = ["30", ...videoDurations] as const;
+export function includedDurations(tier: Tier, legacy = false): FilmChoice["duration"][] {
+  if (legacy) return tier === "basic" ? ["30"] : ["60", "120"];
+  return tier === "basic" ? ["60"] : ["120"];
 }
 export function filmSpec(duration: VideoDuration) {
-  if (!videoDurations.some(value => value === duration)) throw new Error("Unsupported film length");
+  if (!supportedFilms.some(value => value === duration)) throw new Error("Unsupported film length");
   const hd = duration !== "30";
   const seconds = hd ? 20 : 5;
   return { seconds, count: Number(duration) / seconds, resolution: hd ? "1080p" : "720p", cents: hd ? 120 : 10 } as const;
@@ -28,15 +31,15 @@ export type FilmStatus = {
   id: string; duration: VideoDuration; ratio: VideoRatio; motion: VideoMotion; music: VideoMusic;
   ready: number[]; startedAt: number;
 };
-export function availableRatios(tier: Tier) {
-  return videoRatios.filter(ratio => tier === "basic" || ratio !== "1:1");
+export function availableRatios(tier: Tier, legacy = false) {
+  return videoRatios.filter(ratio => (legacy && tier === "basic") || ratio !== "1:1");
 }
 export const videoScores = ["playful", "gentle", "disco", "lofi", "adventure", "lullaby"] as const;
 export const videoMusic = [...videoScores, "silent", "upload"] as const;
 export type VideoDuration = (typeof legacyDurations)[number];
 export type VideoMusic = (typeof videoMusic)[number];
 export type FilmChoice = {
-  id: string; duration: (typeof videoDurations)[number]; ratio: VideoRatio; motion: VideoMotion;
+  id: string; duration: (typeof supportedFilms)[number]; ratio: VideoRatio; motion: VideoMotion;
   customMotion?: string; pet: number; music: VideoMusic; permission: true;
 };
 export type BundleProgress = "included" | "scheduled" | "rendering" | "ready" | "expired" | "retry";
@@ -53,7 +56,7 @@ export type VideoCapacity = {
 };
 export type VideoPlan = {
   id: string; motion: VideoMotion; customMotion?: string; ratio: VideoRatio; duration: VideoDuration; index: number;
-  orderId?: string; adminTest?: string;
+  orderId?: string; adminTest?: string; groupSize?: number;
 };
 export function needsAnchor(plan: VideoPlan) {
   return (plan.index + 1) % 6 === 0 && plan.index + 1 < sceneCount(plan.duration);

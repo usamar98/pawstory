@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFile } from "node:fs/promises";
 import { createClient } from "@supabase/supabase-js";
-import { locales, themes } from "../lib/core";
+import { bookForPets, locales, petLimits, plans, themes } from "../lib/core";
 import { adventures } from "../lib/adventures";
 import { registerAdventures } from "../scripts/register-adventures";
 import { editorText } from "../lib/marketing/video-editor";
 import { videoCopy } from "../lib/marketing/video-copy";
+import { comicFeatures } from "../lib/messages";
 import { videoMotions, videoMusic, videoRatios } from "../lib/video";
 
 test("each language has six distinct covers with localized titles and an image", async () => {
@@ -52,18 +53,31 @@ test("the production catalog sync verifies the existing project and never resets
   assert.equal(catalog.get("birthday"), false);
 });
 
+test("the catalog and localized cards distinguish single pets, pairs and larger casts", () => {
+  assert.deepEqual(petLimits, { comic: 1, video: 1, bundle: 2, premium: 5 });
+  assert.equal(plans.basic.pages, 18);
+  assert.equal(plans.premium.pages, 24);
+  assert.deepEqual([1,2,3,4,5].map(n => bookForPets("comic", n)), ["comic", "bundle", "premium", "premium", "premium"]);
+  assert.equal(bookForPets("premium", 2), "premium");
+  for (const locale of locales) {
+    assert.match(comicFeatures(locale, "basic", "comic").pets, /1/);
+    assert.match(comicFeatures(locale, "basic", "bundle").pets, /2/);
+    assert.match(comicFeatures(locale, "premium", "premium").pets, /5/);
+  }
+});
+
 test("all locales describe the AI clip and label every supported movement and shape", () => {
   for (const locale of locales) {
     const text = editorText(locale);
     for (const option of [...videoMotions, ...videoMusic, ...videoRatios]) assert.ok(text[option].trim());
     assert.match(text.permission, /fal/);
-    assert.match(videoCopy[locale].description, /30.*720p.*1.*2.*1080p/);
+    assert.match(videoCopy[locale].description, /1080p.*18.*2.*24/);
     assert.ok(videoCopy[locale].answers.some(([, body]) => body.includes("LTX-2.3 Fast")));
     assert.equal(videoMotions.at(-1), "custom");
     assert.equal(videoMusic.at(-1), "upload");
     assert.ok(text.motionExample.length <= 180 && text.motionTip.includes("fal"));
     assert.equal(videoCopy[locale].ideas.length, 3);
     assert.ok(videoCopy[locale].answers.some(([, body]) => body.includes("MP3")));
-    assert.ok(videoCopy[locale].answers.some(([, body]) => body.includes("Wan 2.2 Turbo")));
+    assert.ok(videoCopy[locale].answers.some(([, body]) => body.includes("1080p") && body.includes("1") && body.includes("2")));
   }
 });

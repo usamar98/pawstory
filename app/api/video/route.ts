@@ -3,6 +3,8 @@ import { z } from "zod";
 import { GenerationError } from "@/lib/generation/config";
 import { readVideo, submitVideo } from "@/lib/generation/video";
 import { requireAdminVideo } from "@/lib/server/admin-video";
+import { groupArtwork } from "@/lib/server/bundle-video";
+import { readPrivate } from "@/lib/server/db";
 import { beginFilm } from "@/lib/server/film";
 import { videoEnabled } from "@/lib/server/config";
 import { claimScene, deliverScene, releaseScene, requireVideoOrder, videoScheduled } from "@/lib/server/paid-video";
@@ -16,7 +18,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const submission = z.strictObject({
-  id: z.uuid().toLowerCase(), permission: z.literal("yes"), photo: z.instanceof(File),
+  id: z.uuid().toLowerCase(), permission: z.literal("yes"), photo: z.instanceof(File).optional(),
   anchor: z.instanceof(File).optional(), duration: z.enum(legacyDurations), music: z.enum(videoMusic).default("playful"),
   index: z.string().regex(/^(0|[1-9]\d?)$/).default("0").transform(Number),
   motion: z.enum(videoMotions), ratio: z.enum(videoRatios),
@@ -30,35 +32,37 @@ export async function POST(request: Request) {
     if (!videoEnabled()) throw new RequestError("unavailable", 503);
     const ip = ipHash(request);
     const continuation = request.headers.get("x-pawstory-next");
-    const { tier, adminOrder } = source.adminTest === undefined ? await requireVideoOrder(source.orderId)
-      : { tier: await requireAdminVideo(source.adminTest), adminOrder: false };
+    const { tier, adminOrder, legacy, groupSize, projectId } = source.adminTest === undefined ? await requireVideoOrder(source.orderId)
+      : { tier: await requireAdminVideo(source.adminTest), adminOrder: false, legacy: false, groupSize: undefined, projectId: undefined };
     if (source.orderId && !adminOrder) {
       if (continuation) await rateLimit("video:continuation:" + ip, 45, 300, "burstLimit");
       else await rateLimit("video:ingress:" + ip, 12, 300, "burstLimit");
     }
     const form = await parseUpload(request, maxPhotoBytes * 2 + 16_384);
     const input = submission.safeParse(Object.fromEntries(form));
-    if (!input.success || form.getAll("photo").length !== 1 || form.getAll("motion").length !== 1) {
+    if (!input.success || form.getAll("photo").length !== (groupSize ? 0 : 1) || form.getAll("motion").length !== 1) {
       throw new RequestError("invalid", 422);
     }
     const { id, photo, motion, ratio, duration, index, anchor } = input.data;
-    if (adminOrder && (index || continuation)) throw new RequestError("invalid", 422);
+    if ((adminOrder || groupSize) && (index || continuation)) throw new RequestError("invalid", 422);
     // An existing signed continuation can finish a legacy movie. All starts
     // must use the current paid plan, even if the browser sends old fields.
-    if (!index && (!includedDurations(tier).some(value => value === duration)
-      || !availableRatios(tier).includes(ratio))) throw new RequestError("orderRequired", 403);
+    if (!index && (!includedDurations(tier, legacy).some(value => value === duration)
+      || !availableRatios(tier, legacy).includes(ratio))) throw new RequestError("orderRequired", 403);
     const customMotion = motionText(input.data.customMotion ?? "");
     if ((input.data.customMotion?.length ?? 0) > motionLimit ||
       form.getAll("customMotion").length !== (motion === "custom" ? 1 : 0) || (motion === "custom" && !customMotion)) {
       throw new RequestError("badMotion", 422);
     }
-    const plan = { ...source, id, motion, ratio, duration, index, ...(customMotion && { customMotion }) };
+    const plan = { ...source, id, motion, ratio, duration, index, groupSize, ...(customMotion && { customMotion }) };
     if (index >= sceneCount(duration) || !!anchor !== needsAnchor(plan) || form.getAll("anchor").length > 1) {
       throw new RequestError("invalid", 422);
     }
     const owner = (await session(true))!;
     verifyContinuation(owner, plan, continuation);
-    const jpeg = await normalizePhoto(photo, !index && tier !== "basic" ? 1920 : 1200);
+    const jpeg = groupSize && projectId
+      ? Buffer.from(await readPrivate(groupArtwork(projectId)))
+      : await normalizePhoto(photo!, !index && duration !== "30" ? 1920 : 1200);
     if (!index && source.orderId && await videoScheduled(source.orderId)) throw new RequestError("videoUsed", 409);
     if (!index) return noStore(await beginFilm(owner, ip, plan, tier, jpeg, input.data.music, adminOrder), 202);
     const end = anchor ? await normalizePhoto(anchor) : undefined;

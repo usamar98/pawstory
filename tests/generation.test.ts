@@ -208,27 +208,32 @@ test("worker records an outgoing submission before dispatch and fails closed aft
   assert.equal(calls, 1);
 });
 
-test("verified paid job resumes a rejected submission and delivers all entitled pages", async (t) => {
+for (const [count, cast, quality, budget] of [[6, 1, "standard", 71], [18, 2, "standard", 155], [24, 5, "premium", 278]] as const)
+test(`paid worker resumes a rejected submission and delivers ${count} pages with ${cast} pets`, async (t) => {
+  const group = { ...project, pets: Array.from({ length: cast }, (_, i) => ({ ...project.pets[0], name: "Pet " + i })) };
+  const characters = group.pets.map((_, n) => ({ ...preview.characters[0], petNumber: n + 1 }));
+  const references = group.pets.map((_, pet_index) => ({ pet_index, position: 0, object_path: "ref" + pet_index + ".jpg" }));
   environment(t, {
     NEXT_PUBLIC_SUPABASE_URL: "https://database.invalid", SUPABASE_SERVICE_ROLE_KEY: "fake-service-key",
     OPENAI_API_KEY: "fake-openai-key", OPENAI_BASE_URL: "https://writer.invalid/v1", OPENAI_MODEL: "gpt-5.4-mini", LLM_STORY_ESTIMATED_CENTS: "4",
-    FAL_KEY: "fake-fal-key", FAL_IMAGE_MODEL: "google/nano-banana-2.1/edit", FAL_STANDARD_ESTIMATED_CENTS: "7",
+    FAL_KEY: "fake-fal-key", FAL_IMAGE_MODEL: "google/nano-banana-2.1/edit", FAL_STANDARD_ESTIMATED_CENTS: "7", FAL_PREMIUM_ESTIMATED_CENTS: "10",
   });
   const projectId = randomUUID();
   const orderId = randomUUID();
   const orderItemId = randomUUID();
   const priorArt = `${projectId}/previews/cover-art.jpg`;
-  const publishableArt = Uint8Array.from(await sharp({ create: { width: 900, height: 900, channels: 3, background: "#95ad83" } }).jpeg().toBuffer());
+  const edge = quality === "premium" ? 1536 : 900;
+  const publishableArt = Uint8Array.from(await sharp({ create: { width: edge, height: edge, channels: 3, background: "#95ad83" } }).jpeg().toBuffer());
   const artefacts = new Map<string, ArrayBuffer>();
   const output: StorySpec = {
     title: preview.title, subtitle: "Une BD unique", summary: preview.intro, tone: "Chaleureux", ending: "Nöel rentre chez lui.", dedication: "",
-    coverScene: preview.coverScene, characters: preview.characters,
-    pages: Array.from({ length: 6 }, (_, i) => ({ text: `Planche ${i + 1} à Noël.`, dialogue: "Ça y est !", scene: `A new winter scene at location ${i + 1}.` })),
+    coverScene: preview.coverScene, characters,
+    pages: Array.from({ length: count }, (_, i) => ({ text: `Planche ${i + 1} à Noël.`, dialogue: "Ça y est !", scene: `A new winter scene at location ${i + 1}.` })),
   };
   let job: GenerationJob = {
     id: randomUUID(), kind: "comic", project_id: projectId, order_item_id: orderItemId, stage: "story", state: {},
     progress: 6, failures: 0, deadline_at: new Date(Date.now() + 300_000).toISOString(), run_token: randomUUID(),
-    budget_cents: 71, estimated_cents: 0,
+    budget_cents: budget, estimated_cents: 0,
   };
   let paid = false;
   let stories = 0;
@@ -241,11 +246,11 @@ test("verified paid job resumes a rejected submission and delivers all entitled 
     const url = new URL(request.url);
     if (url.hostname === "database.invalid") {
       switch (url.pathname) {
-        case "/rest/v1/story_projects": return Response.json([{ input: project }]);
-        case "/rest/v1/pet_images": return Response.json([{ pet_index: 0, position: 0, object_path: "ref.jpg" }]);
-        case "/rest/v1/previews": return Response.json([{ ...preview, character: { characters: preview.characters, art_path: priorArt } }]);
+        case "/rest/v1/story_projects": return Response.json([{ input: group }]);
+        case "/rest/v1/pet_images": return Response.json(references);
+        case "/rest/v1/previews": return Response.json([{ ...preview, character: { characters, art_path: priorArt } }]);
         case "/rest/v1/orders": return Response.json(paid ? [{ id: orderId }] : []);
-        case "/rest/v1/order_items": return Response.json([{ order_id: orderId, theme: "christmas", pages: 6, quality: "standard", dedication: "" }]);
+        case "/rest/v1/order_items": return Response.json([{ order_id: orderId, theme: "christmas", pages: count, quality, dedication: "" }]);
         case "/rest/v1/generation_jobs": {
           assert.equal(request.method, "PATCH");
           const { state, estimated_cents } = await request.json();
@@ -278,8 +283,9 @@ test("verified paid job resumes a rejected submission and delivers all entitled 
       if (request.method === "POST") {
         const attempt = ++tries;
         const body = await request.json();
-        assert.equal(body.resolution, "1K");
-        assert.equal(body.image_urls.length, 2);
+        assert.equal(body.resolution, quality === "standard" ? "1K" : "2K");
+        assert.equal(body.image_urls.length, cast + 1);
+        if (attempt === 1) assert.ok(body.prompt.includes(`Show exactly ${cast} pets together`));
         if (attempt === 2) return Response.json({ error: "demo rate limit" }, { status: 429 });
         const request_id = randomUUID();
         issued.add(request_id);
@@ -298,19 +304,19 @@ test("verified paid job resumes a rejected submission and delivers all entitled 
   await assert.rejects(advanceJob(job), { message: "order_not_paid" });
   assert.equal(stories + tries, 0);
   paid = true;
-  for (let step = 0; step < 30; step += 1) {
+  for (let step = 0; step < 50; step += 1) {
     try {
       const result = await advanceJob(job);
       if (result.comic) {
         assert.equal(result.stage, "completed");
         assert.equal(result.progress, 100);
-        assert.equal(result.comic.pages.length, 6);
+        assert.equal(result.comic.pages.length, count);
         assert.ok(artefacts.has(result.comic.share_square_path) && artefacts.has(result.comic.share_story_path));
         const pdf = await PDFDocument.load(artefacts.get(result.comic.pdf_path)!);
-        assert.equal(pdf.getPageCount(), 7);
+        assert.equal(pdf.getPageCount(), count + 1);
         assert.equal(stories, 1);
-        assert.equal(issued.size, 7);
-        assert.equal(tries, 8);
+        assert.equal(issued.size, count + 1);
+        assert.equal(tries, count + 2);
         assert.ok(onceRejected);
         return;
       }

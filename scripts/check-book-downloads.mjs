@@ -45,14 +45,13 @@ export async function checkBookDownloads(browser, dispatch, origin) {
       const title = locale === "es" ? "¡Súper Milo!" : "Super Milo!";
       const panels = miloComic[locale].pages;
       const premium = locale === "de";
-      const pages = (premium ? panels.concat(panels) : panels).map(([text, dialogue], index) =>
+      const pages = Array.from({ length: premium ? 24 : 18 }, (_, i) => panels[i % panels.length]).map(([text, dialogue], index) =>
         ({ number: index + 1, text, dialogue }));
       const dedication = premium ? "Für Milo & seine Freunde <3" : "";
       const story = { title, locale, pages, dedication, subtitle: "" };
       const images = [await renderArtwork(coverLayout(title, "", locale), art, 960)];
       const artwork = [art];
-      // Use the same six illustrated panels for each language and a second
-      // set for the longer order. Recompose captions and numbering as in production.
+      // Repeat the six sample panels as offline fixtures for both current page counts.
       for (const panel of pages) {
         const file = `public/art/super-milo/${locale}-${(panel.number - 1) % panels.length + 1}.webp`;
         const layout = panelLayout(panel, locale, panel.number);

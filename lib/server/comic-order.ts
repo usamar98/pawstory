@@ -1,5 +1,5 @@
 import "server-only";
-import { marketPricing, plans, themes, type Tier } from "@/lib/core";
+import { marketPricing, petLimits, plans, themes, type BookOffer, type Tier } from "@/lib/core";
 import { imageEstimateCents } from "@/lib/generation/config";
 import { checkFalCredits } from "./fal-balance";
 import { adminComicAvailability, salesAvailability } from "./config";
@@ -11,7 +11,7 @@ import { RequestError } from "./security";
 
 export async function prepareComicOrder(
   mode: "purchase" | "admin-test",
-  { projectId, tier, dedication }: { projectId: string; tier: Tier; dedication?: string },
+  { projectId, tier, offer, dedication }: { projectId: string; tier: Tier; offer: BookOffer; dedication?: string },
   testVideoCents = 0,
 ) {
   const preview = await getOwnedPreview(projectId);
@@ -25,7 +25,7 @@ export async function prepareComicOrder(
   if (controls.paused || controls.disabledTiers.includes(tier)) throw new RequestError("unavailable", 503);
 
   const plan = plans[tier];
-  if (input.pets.length > plan.maxPets) throw new RequestError("planPets", 422);
+  if (input.pets.length > petLimits[offer]) throw new RequestError("planPets", 422);
   const budget = comicReservationCents(tier);
   if (budget * plan.stories > Math.min(packageLimitCents(tier), controls.dailyAi)) {
     throw new RequestError(mode === "admin-test" ? "adminBudget" : "unavailable", 503);
@@ -41,7 +41,7 @@ export async function prepareComicOrder(
     market: marketPricing[input.locale],
     controls, ownerHash: preview.ownerHash,
     items: selectedThemes.map((theme) => ({
-      theme, pages: plan.pages, quality: plan.quality, estimated_cents: budget,
+      offer, theme, pages: plan.pages, quality: plan.quality, estimated_cents: budget,
       dedication: plan.quality === "premium" ? dedication ?? null : null,
     })),
   };

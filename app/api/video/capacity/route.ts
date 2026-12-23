@@ -8,10 +8,10 @@ export async function GET(request: Request) {
   try {
     const source = movieSource(request.headers);
     if (!videoEnabled()) throw new RequestError("unavailable", 503);
-    const { tier, adminOrder } = source.adminTest === undefined ? await requireVideoOrder(source.orderId)
-      : { tier: await requireAdminVideo(source.adminTest), adminOrder: false };
+    const { tier, adminOrder, legacy } = source.adminTest === undefined ? await requireVideoOrder(source.orderId)
+      : { tier: await requireAdminVideo(source.adminTest), adminOrder: false, legacy: false };
     const draft = request.headers.get("x-pawstory-draft");
     if (draft !== null && !isId(draft)) throw new RequestError("invalid", 422);
-    return noStore(await videoCapacity(await session(), ipHash(request), source, tier, draft?.toLowerCase(), adminOrder));
+    return noStore(await videoCapacity(await session(), ipHash(request), source, tier, draft?.toLowerCase(), adminOrder, legacy));
   } catch (error) { return errorResponse(error); }
 }

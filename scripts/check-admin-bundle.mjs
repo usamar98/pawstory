@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { hdFixture } from "./hd-fixture.mjs";
 import { build } from "esbuild";
 import { tsImport } from "tsx/esm/api";
 
 // Render the real private order page client against a local fixture. The
 // dashboard and payment services are never contacted during these checks.
 export async function checkAdminBundle(browser, dispatch, origin) {
+  const hd = await hdFixture(browser);
   const { locales } = await tsImport("../lib/core.ts", import.meta.url);
   const { phrase } = await tsImport("../lib/messages.ts", import.meta.url);
   const { outputFiles } = await build({
@@ -63,8 +65,8 @@ export async function checkAdminBundle(browser, dispatch, origin) {
     assert.equal(headers["x-pawstory-order"], orderId);
     assert.equal(headers["x-pawstory-admin-video"], undefined);
     return headers["x-pawstory-scene"] === undefined ? route.fulfill({ json: {
-      ...orders.at(-1).video, ready: [0,1,2,3,4,5], startedAt: Date.now(),
-    } }) : route.fulfill({ path: "public/video/milo.mp4", contentType: "video/mp4" });
+      ...orders.at(-1).video, ready: orders.at(-1).tier === "basic" ? [0,1,2] : [0,1,2,3,4,5], startedAt: Date.now(),
+    } }) : route.fulfill({ body: hd, contentType: "video/mp4" });
   });
   const t = key => phrase(locale, key);
   const fit = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), page.url());
@@ -96,8 +98,8 @@ export async function checkAdminBundle(browser, dispatch, origin) {
       await page.locator(".movie-starter .movie-pick img").waitFor();
       await page.locator(".movie-starter input[type=checkbox]").check();
       await next.click();
-      const length = ["30","120","60","120","30"][i];
-      const tier = length === "30" ? "basic" : "premium";
+      const length = ["60","120","60","120","60"][i];
+      const tier = length === "60" ? "basic" : "premium";
       await page.locator(".movie-options select").last().selectOption(length);
       await page.locator(".movie-looks input[value=wave]").check();
       await next.click();
@@ -124,7 +126,7 @@ export async function checkAdminBundle(browser, dispatch, origin) {
       if (i < 2) await page.screenshot({ path: "test-results/admin-bundle-order-" + code + ".png" });
       if (progress === "ready") {
         await page.locator("[data-video-status] a.site-button").click();
-        await page.locator(".movie-result a[download]").waitFor();
+        await page.locator(".movie-result a[download]").waitFor({ timeout: 30000 });
         assert.equal(await page.getByText(t("adminNewTest")).count(), 1);
       }
       // Dashboard entry with an existing cover. Test a deliberate deferral.
@@ -143,7 +145,7 @@ export async function checkAdminBundle(browser, dispatch, origin) {
       await page.getByText(t("adminDeferred")).waitFor();
       await page.locator("[data-video-status] a.site-button").click();
       await page.locator(".movie-options select").last().waitFor();
-      assert.equal(await page.locator(".movie-options select").last().inputValue(), "30");
+      assert.equal(await page.locator(".movie-options select").last().inputValue(), "60");
       assert.deepEqual(errors, []);
     }
     signedIn = false;

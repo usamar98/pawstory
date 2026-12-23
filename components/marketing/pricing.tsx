@@ -82,7 +82,7 @@ export async function Pricing({ locale }: { locale: Locale }) {
           {offers.map(id => {
             const tier = fulfillmentTier(id);
             const featured = id === "bundle" && purchasable[id];
-            const features = comicFeatures(locale, tier);
+            const features = comicFeatures(locale, tier, id);
             const name = offerName(locale, id);
             return (
               <article className={`ps-plan ps-plan-${id}${featured ? " ps-plan-featured" : ""}`} key={id}

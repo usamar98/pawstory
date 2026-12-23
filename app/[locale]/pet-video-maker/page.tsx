@@ -45,11 +45,14 @@ export default async function MoviePage({ params }: Props) {
       publisher: { "@id": publisherId },
       url, name: copy.title, description: copy.description, inLanguage: languageTags[locale],
       applicationCategory: "MultimediaApplication", operatingSystem: "Web", isAccessibleForFree: false,
-      offers: packages.map(id => ({
-        "@type": "Offer", name: offerName(locale, id), url: publicUrl(offerPath(locale, id)),
-        description: comicFeatures(locale, fulfillmentTier(id)).lengths,
-        price: (market[id] / 100).toFixed(2), priceCurrency: "USD",
-      })),
+      offers: packages.map(id => {
+        const features = comicFeatures(locale, fulfillmentTier(id), id);
+        return {
+          "@type": "Offer", name: offerName(locale, id), url: publicUrl(offerPath(locale, id)),
+          description: [features.lengths, features.pets, id !== "video" && features.pages].filter(Boolean).join(" · "),
+          price: (market[id] / 100).toFixed(2), priceCurrency: "USD",
+        };
+      }),
       video: {
         "@type": "VideoObject", "@id": url + "#milo", publisher: { "@id": publisherId },
         name: copy.sample, description: copy.transcript, thumbnailUrl: publicUrl(samplePoster),

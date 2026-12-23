@@ -16,7 +16,7 @@ export function GET() {
     "## Comics",
     "",
     "The illustrated cover preview is free. Choose up to 10 photos in total with at least one per pet. The browser selects up to five distinct views and sends only the marked photos when you request the preview.",
-    `The standalone comic and the standard bundle include ${plans.basic.pages} illustrated pages for one pet. Premium includes ${plans.premium.pages} pages for up to two pets. All comic purchases include the online reader, book PDF and EPUB.`,
+    `The standalone comic includes ${plans.basic.pages} illustrated pages for one pet. The standard bundle includes ${plans.basic.pages} pages for up to two pets. Premium includes ${plans.premium.pages} pages for up to five pets. All comic purchases include the online reader, book PDF and EPUB.`,
     "Check the pricing section for current availability. Printed books and shipping are not offered.",
     "",
     ...landingIntents.map(intent => {
@@ -29,7 +29,7 @@ export function GET() {
     "",
     videoCopy.en.description,
     "Choose from 11 pet movements or describe a custom movement. Use six original soundtracks, silence or your own music. Audio stays in the browser.",
-    "The standalone video and the standard bundle include 30 seconds at 720p. The Premium bundle includes one video of 1 or 2 minutes at 1080p.",
+    "The standalone video and the standard bundle include one minute at 1080p. The Premium bundle includes two minutes at 1080p. For multiple pets, the video animates the group artwork from the approved comic preview.",
     "For either bundle, customize the video and book before one checkout. Confirm video settings to start both after payment or create the included video later using your private order link. Daily limits apply. Scenes render in the background. Return within 24 hours of starting to download the MP4.",
     "",
     "## Languages and pricing in US dollars",

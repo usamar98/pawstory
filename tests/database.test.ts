@@ -45,6 +45,7 @@ async function database() {
   await db.exec(await readFile(adminTestMigration, "utf8"));
   await db.exec(await readFile(adventureMigration, "utf8"));
   await db.exec(await readFile(adminResetMigration, "utf8"));
+  await db.exec(await readFile("supabase/migrations/20261223115854_pawstory_pet_packages.sql", "utf8"));
   return db;
 }
 
@@ -149,12 +150,13 @@ test("admin previews are private and separate from the customer's session and ne
   assert.equal(await value(db, "(select sum(reserved_cents)::int from ai_spend_reservations)"), 90);
 });
 
-test("five chosen views fit existing preview reservation, activation and cleanup for one or two pets", async (t) => {
+test("five chosen views fit existing preview reservation, activation and cleanup for one to five pets", async (t) => {
   const db = await database();
   t.after(() => db.close());
   const bytes = await sharp({ create: { width: 200, height: 150, channels: 3, background: "#ba8a32" } }).jpeg().toBuffer();
   const file = new File([new Uint8Array(bytes)], "test.jpg", { type: "image/jpeg" });
-  for (const counts of [[5], [3, 2]]) {
+  await db.exec("update app_settings set preview_session_limit = 5");
+  for (const counts of [[5], [3, 2], [1, 2, 2], [1, 1, 2, 1], [1, 1, 1, 1, 1]]) {
     const id = randomUUID();
     const form = new FormData();
     const pets = counts.map((photoCount, i) => {
@@ -394,6 +396,58 @@ test("a confirmed refund arriving before the paid event prevents a later generat
   } finally {
     await db.close();
   }
+});
+
+test("package migration binds real pet counts to USD prices and finishes 18/24 pages with zero-price admin orders", async t => {
+  const db = await database();
+  t.after(() => db.close());
+  // Running the manual SQL file a second time is safe.
+  await db.exec(await readFile("supabase/migrations/20261223115854_pawstory_pet_packages.sql", "utf8"));
+  await db.exec("set role service_role");
+  const admin = "founder@example.test";
+  await db.query("insert into admin_credentials(email,password_hash) values ($1,$2)", [
+    admin, "scrypt-v1:" + "a".repeat(22) + ":" + "b".repeat(43),
+  ]);
+  for (const [count, offer, tier, cents, pages, quality] of [
+    [1, "comic", "basic", 1999, 18, "standard"],
+    [2, "bundle", "basic", 2999, 18, "standard"],
+    [5, "premium", "premium", 3999, 24, "premium"],
+  ] as const) {
+    for (const testOrder of [false, true]) {
+      const id = randomUUID();
+      const session = id.replaceAll("-", "").repeat(2);
+      const pets = Array.from({ length: count }, (_, n) => ({ name: "Pet " + n, species: n % 2 ? "cat" : "dog", photoCount: 1 }));
+      const images = pets.map((_, pet_index) => ({ pet_index, position: 0, object_path: id + "/photos/" + pet_index + "-0.jpg" }));
+      const preview = await value<ProjectResult>(db, "reserve_preview($1,$2,$3,$4,$5,$6,$7,18,5,10,1000,4000)",
+        [id, session, session, payloadHash, { locale: "en", theme: "superhero", style: "classic", pets }, {}, images]);
+      assert.equal(preview.result, "reserved");
+      assert.equal(await activate(db, id, session), true);
+      const job = await claim(db, 4000);
+      assert.equal(await finish(db, job, "completed", { title: "Adventure", intro: "Together", cover_path: id + "/cover.jpg", character: { pets } }), true);
+      const item = { offer, theme: "superhero", quality, pages, estimated_cents: pages === 24 ? 278 : 155 };
+      const checkout = (itemData: object, price: number, production: string) => testOrder
+        ? value<CheckoutResult>(db, "create_admin_test_comic($1,$2,$3,$4,$5,'usd',$6,4000)", [id, session, admin, production, price, [itemData]])
+        : value<CheckoutResult>(db, "initialize_checkout($1,$2,$3,$4,$5,$6,'usd',$7,now())",
+            [randomUUID(), id, session, production, "buyer@example.test", price, [itemData]]);
+      assert.equal((await checkout({ ...item, pages: 12 }, cents, tier)).result, "unavailable");
+      assert.equal((await checkout(item, cents - 1, tier)).result, "unavailable");
+      if (count > 1) assert.equal((await checkout({ ...item, offer: "comic", pages: 18, quality: "standard" }, 1999, "basic")).result, "unavailable");
+      if (count > 2) assert.equal((await checkout({ ...item, offer: "bundle", pages: 18, quality: "standard" }, 2999, "basic")).result, "unavailable");
+      const order = await checkout(item, cents, tier);
+      assert.equal(order.result, "created");
+      assert.equal(await value(db, "(select pages from order_items where order_id=$1)", [order.order_id]), pages);
+      assert.equal(await value(db, "(select subtotal_cents from orders where id=$1)", [order.order_id]), testOrder ? 0 : cents);
+      if (!testOrder) continue;
+      const work = await claim(db, 4000);
+      assert.equal(work.kind, "comic");
+      assert.ok(await finish(db, work, "completed", null, {
+        title: "Pals", cover_path: id + "/cover.jpg", pdf_path: id + "/book.pdf",
+        pages: Array.from({ length: pages }, (_, i) => ({ number: i + 1, path: id + "/page-" + i + ".jpg", text: "Hello", dialogue: "" })),
+      }));
+      assert.equal(await value(db, "(select count(*)::int from generated_pages p join order_items i on i.id=p.order_item_id where i.order_id=$1)", [order.order_id]), pages);
+    }
+  }
+  assert.equal(await value(db, "(select count(*)::int from payments)"), 0);
 });
 
 test("admin tests need a private preview, reserve spend once and skip payment and email", async (t) => {

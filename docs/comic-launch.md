@@ -2,14 +2,14 @@
 
 Start with the [German superhero offer](https://www.mypawstory.app/de/haustier-superheld-comic), [cat offer](https://www.mypawstory.app/de/personalisierter-katzen-comic) and [dog offer](https://www.mypawstory.app/de/personalisierter-hunde-comic). The same templates apply to English, French, Brazilian Portuguese and Mexican Spanish. Prices come from the same minor units as Checkout.
 
-| Market | Basic, one pet and six pages | Premium, up to two pets and twelve pages |
-| --- | ---: | ---: |
-| English | USD 19.99 | USD 39.99 |
-| German and French | EUR 19.99 | EUR 39.99 |
-| Brazilian Portuguese | BRL 59 | BRL 119 |
-| Mexican Spanish | MXN 249 | MXN 499 |
+| Offer | USD in all languages | Pages | Video | Pets |
+| --- | ---: | ---: | --- | ---: |
+| Comic only | 19.99 | 18 | — | 1 |
+| Video only | 19.99 | — | 1 minute | 1 |
+| Comic + video | 29.99 | 18 | 1 minute | 1–2 |
+| Premium | 39.99 | 24 | 2 minutes | 1–5 |
 
-All offers are digital. Both include the PDF and online reader. The package comparison uses the width of the exported comic pages. The free cover and teaser already come from the same generation job. The browser can preview the visitor's own dedication. No paid pages are generated speculatively.
+All offers are digital. Comic orders include PDF, EPUB and the online reader. Both bundles animate the full group from the preview illustration when two or more pets are selected. The package comparison uses the width of the exported comic pages. The free cover and teaser already come from the same generation job. The browser can preview the visitor's own dedication. No paid pages are generated speculatively.
 
 ## Before buying traffic
 

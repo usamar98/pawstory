@@ -5,7 +5,7 @@ import { GenerationError } from "@/lib/generation/config";
 import type { Tier } from "@/lib/core";
 import { availableRatios, includedDurations, type FilmChoice } from "@/lib/video";
 import { videoEnabled } from "./config";
-import { orderOffer } from "./order-offer";
+import { orderTerms } from "./order-offer";
 import { adminAddressAllowed } from "./admin";
 import { db, readPrivate } from "./db";
 import { beginFilm } from "./film";
@@ -32,9 +32,9 @@ function unseal(orderId: string, value: string) {
   return details.parse(JSON.parse(Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString()));
 }
 
-export function validateBundleVideo(video: FilmChoice, tier: Tier, petCount: number) {
-  if (video.pet >= petCount || !includedDurations(tier).includes(video.duration) ||
-    !availableRatios(tier).includes(video.ratio)) throw new RequestError("invalid", 422);
+export function validateBundleVideo(video: FilmChoice, tier: Tier, petCount: number, legacy = false) {
+  if (video.pet >= petCount || (!legacy && video.pet !== 0) || !includedDurations(tier, legacy).includes(video.duration) ||
+    !availableRatios(tier, legacy).includes(video.ratio)) throw new RequestError("invalid", 422);
   if (!videoEnabled()) throw new RequestError("unavailable", 503);
 }
 
@@ -65,6 +65,9 @@ export async function videoReference(projectId: string, pet: number) {
   return data.object_path as string;
 }
 
+// The raw, approved preview art is a single uninterrupted scene with the full cast.
+export const groupArtwork = (projectId: string) => projectId + "/previews/cover-art.jpg";
+
 type Task = { id: number; order_id: string; properties: { sealed: string; next: number } };
 
 async function launch(task: Task) {
@@ -85,7 +88,8 @@ async function launch(task: Task) {
     catch { throw new RequestError("invalid", 422); }
     const { owner, ip, video, founder } = settings;
     const adminOrder = founder !== undefined;
-    const bound = order && { ...order, offer: await orderOffer(orderId) };
+    const terms = await orderTerms(orderId);
+    const bound = order && { ...order, offer: terms.offer };
     const tier = adminOrder ? testVideoTier(bound) : paidVideoTier(bound);
     if (!order || !tier || video.id !== order.project_id) throw new RequestError("orderRequired", 403);
     if (adminOrder && (!adminAddressAllowed(order.email) || founder !== founderProof(orderId, order.email))) throw new RequestError("adminRequired", 403);
@@ -97,10 +101,13 @@ async function launch(task: Task) {
       project.photos_deleted_at || project.photos_deletion_requested_at || project.photos_cleanup_started_at) {
       throw new RequestError("photoInvalid", 422);
     }
-    validateBundleVideo(video, tier, project.input.pets.length);
-    const photo = await readPrivate(await videoReference(order.project_id, video.pet));
+    const count = project.input.pets.length;
+    validateBundleVideo(video, tier, count, terms.legacy);
+    if (!terms.legacy && terms.petCount !== count) throw new RequestError("invalid", 422);
+    const groupSize = !terms.legacy && count > 1 ? count : undefined;
+    const photo = await readPrivate(groupSize ? groupArtwork(order.project_id) : await videoReference(order.project_id, video.pet));
     const { id: filmId, motion, duration, ratio, customMotion, music } = video;
-    await beginFilm(owner, ip, { id: filmId, orderId, motion, duration, ratio, customMotion, index: 0 },
+    await beginFilm(owner, ip, { id: filmId, orderId, motion, duration, ratio, customMotion, groupSize, index: 0 },
       tier, Buffer.from(photo), music, adminOrder);
   } catch (error) {
     // Only retry admission. Once a job may have reached fal the fulfillment

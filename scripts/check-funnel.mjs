@@ -79,7 +79,7 @@ export async function checkFunnel(browser, dispatch, origin) {
     await page.locator(".ps-offer-copy a").click();
     await page.waitForURL(origin + comicPath("de","cat"));
     await priceIn(".studio-upload-price","de","basic");
-    await priceIn(".studio-actions","de","premium");
+    await priceIn(".studio-actions","de","bundle");
     const picker = page.locator('input[type="file"][multiple]').first();
     await picker.setInputFiles({ name: "phone.heic", mimeType: "image/heic", buffer: Buffer.from("unreadable fixture") });
     await page.locator(".studio-error[role=alert]").getByText(/HEIC/).waitFor();
@@ -93,7 +93,7 @@ export async function checkFunnel(browser, dispatch, origin) {
     assert.deepEqual(await photo.evaluate(async img => { await img.decode(); return [img.naturalWidth,img.naturalHeight]; }), [960,1440]);
     await page.locator(".studio-actions button").click();
     assert.equal(await page.locator(".studio-drop").count(), 2);
-    await page.locator(".studio-card-head button").click();
+    await page.locator(".studio-card-head button").last().click();
     await page.locator(".studio-checkbox input").check();
     const next = page.locator(".studio-footer button[type=submit]");
     await next.click();

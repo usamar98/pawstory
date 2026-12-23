@@ -45,11 +45,11 @@ async function availableScenes(limits: Limits, day: string) {
 // Only call after verifying the paid order or the current founder session.
 // Capacity is advisory. Every submission checks eligibility again.
 export async function videoCapacity(owner: string | undefined, ip: string, source: MovieSource,
-  tier: Tier, draft?: string, adminOrder = false): Promise<VideoCapacity> {
+  tier: Tier, draft?: string, adminOrder = false, legacy = false): Promise<VideoCapacity> {
   const limits = await runtimeSettings();
   const day = utcDay();
   if (limits.paused) return { remaining: 0, reserved: 0, blocked: "paused" };
-  const cents = draft ? videoCents : filmSpec(includedDurations(tier)[0]).cents;
+  const cents = draft ? videoCents : filmSpec(includedDurations(tier, legacy)[0]).cents;
   const units = cents / videoCents;
   const test = adminOrder ? source.orderId : source.adminTest;
   if (test) {

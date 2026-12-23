@@ -168,6 +168,11 @@
 }
 .studio-checkbox { display: flex; align-items: flex-start; padding: 10px 0; gap: 10px; line-height: 1.5; font-size: .94rem; }
 .studio-checkbox input { width: 19px; height: 19px; margin-top: 2px; flex: none; accent-color: var(--accent); }
+.studio-pet-heading { display: flex; align-items: center; gap: .8rem; }
+.studio-pet-heading img { width: 56px; height: 56px; object-fit: cover; border-radius: 50%; }
+.studio-profile-extras { grid-column: 1 / -1; }
+.studio-profile-extras summary { padding-block: .65rem; color: var(--accent-dark); font-weight: 650; cursor: pointer; }
+.studio-profile-extras > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 15px; padding-top: .5rem; }
 .studio-fields { display: grid; gap: 15px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 16px; }
 .studio-field { display: grid; gap: 5px; align-content: start; font-weight: 650; font-size: .91rem; }
 .studio-field.wide { grid-column: 1 / -1; }

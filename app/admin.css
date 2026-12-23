@@ -29,6 +29,13 @@
 .admin-header p { margin-top: .45rem; font-size: .92rem; }
 .admin-header .admin-form { flex: none; }
 .admin-navigation { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .6rem; margin: 1.3rem 0 1rem; }
+.admin-package-tests { margin-block: 1.6rem; }
+.admin-package-tests p { margin-bottom: .7rem; color: var(--muted); }
+.admin-package-tests nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; }
+.admin-package-tests a { display: grid; align-content: start; gap: .2rem; padding: 1rem; background: var(--paper, white); border: 1px solid var(--line); border-radius: .9rem; text-decoration: none; }
+.admin-package-tests strong { color: var(--accent-dark); }
+.admin-package-tests span { font-size: .92rem; }
+.admin-package-tests a:is(:hover, :focus-visible) { border-color: var(--accent); }
 .admin-navigation nav { display: flex; flex-wrap: wrap; gap: .35rem; }
 .admin-period, .admin-operations-link { display: inline-flex; align-items: center; min-height: 2.75rem; padding-inline: .68rem; border-radius: .4rem; font-size: .9rem; font-weight: 700; }
 .admin-period { border: 1px solid var(--line); text-decoration: none; }

@@ -227,7 +227,7 @@ for (const row of paths) {
       const editor = data.find(item => item["@type"] === "WebApplication");
       assert.equal(editor.isAccessibleForFree, false);
       assert.ok(editor.offers.every((offer, index) => offer.priceCurrency === "USD" &&
-        Number(offer.price) === [19.99, 29.99, 39.99][index] && offer.description.includes(index === 2 ? "1080p" : "720p")));
+        Number(offer.price) === [19.99, 29.99, 39.99][index] && offer.description.includes("1080p") && offer.description.startsWith(index === 2 ? "2 " : "1 ")));
       const movie = editor.video;
       assert.equal(movie.duration, "PT30S");
       assert.equal(movie.contentUrl, host + "/video/milo-30.mp4");

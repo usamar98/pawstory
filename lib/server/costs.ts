@@ -16,5 +16,5 @@ export function comicReservationCents(tier: Tier) {
 }
 
 export function packageLimitCents(tier: Tier) {
-  return integerSetting(`MAX_${tier.toUpperCase()}_GENERATION_CENTS`, { basic: 125, premium: 220, ultimate: 660 }[tier], 0, 50_000);
+  return integerSetting(`MAX_${tier.toUpperCase()}_GENERATION_CENTS`, { basic: 200, premium: 350, ultimate: 660 }[tier], 0, 50_000);
 }

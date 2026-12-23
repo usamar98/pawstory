@@ -19,13 +19,13 @@ import { MusicPicker, musicReady } from "./music-picker";
 import { VideoControls } from "./video-controls";
 
 export const initialSetup = (): VideoSetup => ({
-  duration: "30", motion: "tilt", customMotion: "", pet: 0, ratio: "auto", sound: { music: "playful" },
+  duration: "60", motion: "tilt", customMotion: "", pet: 0, ratio: "auto", sound: { music: "playful" },
 });
 
-export function fitSetup(setup: VideoSetup, tier: Tier, pets = 1): VideoSetup {
+export function fitSetup(setup: VideoSetup, tier: Tier): VideoSetup {
   const durations = includedDurations(tier);
   return {
-    ...setup, pet: Math.min(setup.pet, pets - 1),
+    ...setup, pet: 0,
     duration: durations.includes(setup.duration) ? setup.duration : durations[0],
     ratio: availableRatios(tier).includes(setup.ratio) ? setup.ratio : "auto",
   };
@@ -41,7 +41,7 @@ function Controls({ locale, value, change, tier }: SetupProps & { tier?: Tier })
   return <VideoControls t={t} tier={tier} {...value}
     setMotion={motion => change({ ...value, motion })}
     setCustomMotion={customMotion => change({ ...value, customMotion })}
-    setDuration={duration => change(fitSetup({ ...value, duration }, tier ?? (duration === "30" ? "basic" : "premium"), 2))}
+    setDuration={duration => change(fitSetup({ ...value, duration }, tier ?? (duration === "60" ? "basic" : "premium")))}
     setRatio={ratio => change({ ...value, ratio })} />;
 }
 
@@ -59,20 +59,20 @@ export function VideoStarter({ locale, sample, admin = false, store }: { locale:
   const [confirmed, setConfirmed] = useState(false);
   const [consent, setConsent] = useState(false);
   const requestId = useRef<string | null>(null);
-  const solo = !admin && !book && setup.duration === "30";
+  const solo = !admin && !book && setup.duration === "60";
   const [agreed, agree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const labels = [word("bundlePhotoStep"), word("bundleMotionStep"), word("bundleMusicStep")];
-  const tier = setup.duration === "30" ? "basic" : "premium";
+  const tier = setup.duration === "60" ? "basic" : "premium";
   useEffect(() => {
     if (admin) return;
     const key = new URLSearchParams(location.hash.slice(1)).get("resume");
     if (!isId(key)) return;
     let active = true;
     void readSetup(key).then(draft => {
-      if (!active || !draft?.photo || draft.setup.duration !== "30") return;
+      if (!active || !draft?.photo || draft.setup.duration !== "60") return;
       requestId.current = key;
       setPhoto({ file: draft.photo, url: URL.createObjectURL(draft.photo) });
       setSpecies(draft.species ?? "dog");
@@ -112,7 +112,7 @@ export function VideoStarter({ locale, sample, admin = false, store }: { locale:
     if (sound.music === "upload" && sound.upload) {
       try {
         const { prepareMusic } = await import("@/lib/client/custom-music");
-        prepared = await prepareMusic(sound.upload, 30, new AbortController().signal);
+        prepared = await prepareMusic(sound.upload, Number(setup.duration), new AbortController().signal);
       } catch { setProblem(t.badMusic); return; }
     }
     const form = new FormData();
@@ -264,18 +264,17 @@ export function BundleVideo({ locale, value, change, tier, enabled, toggle, proj
         {word(mode ? admin ? "adminNow" : "bundleNow" : "bundleLater")}
       </label>)}
     </div>
+    {pets.length > 1 && <p className="studio-note">{word("groupVideo")}</p>}
     {!enabled ? <p className="studio-note">{word(admin ? "adminDeferred" : "bundleDeferred")}</p> :
       <div className="bundle-grid">
         <div>
           <div className="bundle-pets">
-            {pets.map((name, pet) => <label key={pet}>
-              <input name="video-pet" type="radio" className="sr-only" checked={pet === value.pet}
-                onChange={() => change({ ...value, pet })} />
-              <Image src={`/api/preview/${project}?videoPhoto=${pet}`} alt="" width={300} height={300} unoptimized />
-              <span>{name}</span>
-            </label>)}
+            <figure>
+              <Image src={`/api/preview/${project}?${pets.length > 1 ? "cover" : "videoPhoto=0"}`} alt="" width={300} height={300} unoptimized />
+              <figcaption>{pets.join(" · ")}</figcaption>
+            </figure>
           </div>
-          <p className="studio-note">{word("bundlePhoto")}</p>
+          {pets.length === 1 && <p className="studio-note">{word("bundlePhoto")}</p>}
         </div>
         <div className="movie-controls">
           <Controls locale={locale} value={value} tier={tier} change={change} />

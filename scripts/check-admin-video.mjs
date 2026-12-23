@@ -27,7 +27,7 @@ export async function checkAdminVideo(browser, dispatch, origin) {
     const headers = route.request().headers();
     if (headers["x-pawstory-order"]) return route.fulfill({ json: { remaining: 10, reserved: 0 } });
     assert.ok(signedIn && tests.some(test => test.id === headers["x-pawstory-admin-video"]));
-    return route.fulfill({ json: { remaining, reserved: 0, sceneCents: headers["x-pawstory-admin-video"] === tests[1].id ? 120 : 10, falCents: balance } });
+    return route.fulfill({ json: { remaining, reserved: 0, sceneCents: 120, falCents: balance } });
   });
   await page.route("**/api/admin/video", route => route.fulfill({ json: { tests: signedIn ? tests : [] } }));
   await page.route("**/api/orders/*/video", route => {
@@ -43,9 +43,9 @@ export async function checkAdminVideo(browser, dispatch, origin) {
     assert.equal(request.headers()["x-pawstory-next"], undefined);
     const data = await new Response(request.postDataBuffer(), { headers: { "content-type": request.headers()["content-type"] } }).formData();
     assert.equal(data.get("index"), "0");
-    assert.equal(data.get("duration"), premium ? "120" : "30");
+    assert.equal(data.get("duration"), premium ? "120" : "60");
     assert.equal(data.has("anchor"), false);
-    active = { id: data.get("id"), duration: data.get("duration"), ready: [0, 1, 2, 3, 4, 5], startedAt: Date.now() };
+    active = { id: data.get("id"), duration: data.get("duration"), ready: premium ? [0, 1, 2, 3, 4, 5] : [0, 1, 2], startedAt: Date.now() };
     return route.fulfill({ status: 202, json: { ticket: active.id } });
   });
   await page.route("**/api/video/film", async route => {
@@ -55,7 +55,7 @@ export async function checkAdminVideo(browser, dispatch, origin) {
     const shot = headers["x-pawstory-scene"];
     if (!shot) return route.fulfill({ json: active });
     reads.push(Number(shot));
-    return route.fulfill({ contentType: "video/mp4", body: active.duration === "120" ? hd : await readFile("public/video/milo.mp4") });
+    return route.fulfill({ contentType: "video/mp4", body: hd });
   });
   page.on("request", request => {
     const url = new URL(request.url());
@@ -81,10 +81,10 @@ export async function checkAdminVideo(browser, dispatch, origin) {
         await page.locator(`.movie-bundles a[href="#admin=${plan.tier}"]`).click();
         await lengths.waitFor();
         assert.equal(page.url(), url + "#admin=" + plan.tier);
-        const values = plan.tier === "premium" ? ["60", "120"] : ["30"];
+        const values = plan.tier === "premium" ? ["120"] : ["60"];
         assert.equal(await lengths.inputValue(), values[0]);
-        assert.match(await page.locator(".movie-submit").innerText(), plan.tier === "premium" ? /1080p/ : /720p/);
-        assert.equal(await page.locator('.movie-options option[value="1:1"]').count(), plan.tier === "basic" ? 1 : 0);
+        assert.match(await page.locator(".movie-submit").innerText(), /1080p/);
+        assert.equal(await page.locator('.movie-options option[value="1:1"]').count(), 0);
         assert.deepEqual(await lengths.locator("option").evaluateAll(options => options.map(o => o.value)), values);
         assert.equal(await page.getByRole("radio").count(), 12);
         assert.equal(await page.locator(".movie-music option").count(), 8);
@@ -93,7 +93,7 @@ export async function checkAdminVideo(browser, dispatch, origin) {
         await panel.getByText(t.falBalance, { exact: true }).waitFor();
         await panel.getByText(t.remainingScenes).waitFor();
         if (plan.tier === "premium") {
-          await lengths.selectOption("120");
+          assert.ok(await lengths.isDisabled());
           const refresh = panel.getByRole("button", { name: t.refresh });
           assert.equal(await panel.locator("b").first().innerText(), "6");
           assert.match(await panel.innerText(), /7[.,]20/);
@@ -137,7 +137,7 @@ export async function checkAdminVideo(browser, dispatch, origin) {
     assert.equal(posts.length, 1);
     assert.equal(posts[0].headers()["x-pawstory-admin-video"], tests[0].id);
     assert.equal(posts[0].headers()["x-pawstory-order"], undefined);
-    assert.deepEqual(reads, [0, 1, 2, 3, 4, 5]);
+    assert.deepEqual(reads, [0, 1, 2]);
     const saving = page.waitForEvent("download");
     await download.click();
     const saved = await saving;
@@ -159,13 +159,14 @@ export async function checkAdminVideo(browser, dispatch, origin) {
     assert.equal(ordered.length, 0);
     assert.equal(await page.evaluate(() => sessionStorage.getItem("pawstory_video_order")), orderId);
     await page.goto(url + "#admin=premium");
-    await lengths.selectOption("120");
+    await lengths.waitFor();
+    assert.equal(await lengths.inputValue(), "120");
     await page.locator('.movie-upload input[type="file"]').setInputFiles(path.resolve("public/art/milo-run.webp"));
     await page.locator(".movie-permission input").check();
     await page.locator(".movie-submit").click();
     await download.waitFor({ timeout: 90_000 });
     assert.equal(posts.length, 2);
-    assert.equal(reads.length, 12);
+    assert.equal(reads.length, 9);
     await page.waitForFunction(() => {
       const movie = document.querySelector(".movie-view video");
       return movie?.videoWidth === 1920 && movie.videoHeight === 1080 && Math.abs(movie.duration - 120) < 0.2;
@@ -184,10 +185,10 @@ export async function checkAdminVideo(browser, dispatch, origin) {
     await lengths.waitFor();
     await page.getByText(editorText("fr").remainingScenes).waitFor();
     assert.equal(await page.getByText(editorText("fr").falBalance).count(), 0);
-    assert.equal(await lengths.inputValue(), "60");
+    assert.equal(await lengths.inputValue(), "120");
     assert.deepEqual(ordered, [origin + "/api/orders/" + orderId + "/video"]);
     assert.deepEqual(errors, []);
-    console.log("Passed five-language admin budget checks, isolated drafts, 30s and 120s MP4 exports, sign-out and paid access.");
+    console.log("Passed five-language admin budget checks, isolated drafts, 60s and 120s MP4 exports, sign-out and paid access.");
   } finally {
     await context.close();
   }

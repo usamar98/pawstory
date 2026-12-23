@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { pageWidth, type ProjectInput, storedThemes } from "../core";
+import { pageWidth, plans, type ProjectInput, storedThemes } from "../core";
 import { db, putPrivate, readPrivate, signPrivate } from "../server/db";
 import { storedProjectSchema } from "../server/input";
 import { coverLayout, normalizeArtwork, panelLayout, renderArtwork, renderPdf, renderShare } from "./compose";
@@ -50,7 +50,7 @@ const panelKey = (page: number) => `page-${page}`;
 
 const itemSchema = z.object({
   theme: z.enum(storedThemes),
-  pages: z.number().int().min(1).max(12),
+  pages: z.number().int().min(1).max(plans.premium.pages),
   quality: z.enum(["premium", "standard"]),
   order_id: z.string().uuid(),
   dedication: z.string().max(240).nullable(),

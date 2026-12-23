@@ -8,7 +8,7 @@ import { editorText } from "@/lib/marketing/video-editor";
 import { VideoStarter, type VideoStore } from "./bundle-video";
 import { VideoMaker } from "./video-maker";
 
-type Access = { orderId: string; tier: Tier; started: boolean; scheduled?: boolean; adminOrder?: boolean };
+type Access = { orderId: string; tier: Tier; started: boolean; scheduled?: boolean; adminOrder?: boolean; legacy?: boolean; groupSize?: number };
 type AdminPlan = { id: string; tier: Tier };
 
 function selectedTest() {
@@ -106,10 +106,10 @@ export function VideoAccess({ locale, sample, store }: { locale: Locale; sample:
           return;
         }
         if (!result.ok) throw new Error();
-        const { tier, started, scheduled, adminOrder } = await result.json();
+        const { tier, started, scheduled, adminOrder, legacy, groupSize } = await result.json();
         if (!tiers.includes(tier) || typeof started !== "boolean") throw new Error();
         if (controller.signal.aborted) return;
-        setAccess({ orderId: id, tier, started, scheduled, adminOrder });
+        setAccess({ orderId: id, tier, started, scheduled, adminOrder, legacy, groupSize });
         if (scheduled) timer = window.setTimeout(check, 9000);
         if (!adminOrder) {
           try { sessionStorage.setItem("pawstory_video_order", id); } catch { /* The direct link still works. */ }
@@ -135,7 +135,7 @@ export function VideoAccess({ locale, sample, store }: { locale: Locale; sample:
       <a className="site-button" href={`/${locale}/recover`}>{phrase(locale, "videoRecover")}</a>
       : <p role="status">{phrase(locale, "busy")}</p>}
   </>;
-  const features = comicFeatures(locale, access.tier);
+  const features = comicFeatures(locale, access.tier, undefined, access.legacy);
   return <>
     <div className="movie-entitlement">
       <strong>{features.video} · {features.lengths}</strong>

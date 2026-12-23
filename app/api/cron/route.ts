@@ -11,7 +11,9 @@ import { noStore, secretEquals } from "@/lib/server/security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 100;
+// A long story can start near the end of the 37s admission window.
+// Leave room for the 75s provider timeout and for saving the checkpoint.
+export const maxDuration = 130;
 
 const leaseSeconds = 115;
 const workerStartWindowMs = 37_000;

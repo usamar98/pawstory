@@ -150,10 +150,13 @@ export async function submitShot(photo: Buffer, plan: VideoPlan) {
   const end = first + (6 / spec.count);
   const custom = plan.motion === "custom" ? motionText(plan.customMotion ?? "") : "";
   if (plan.motion === "custom" && !custom) throw new Error("Missing pet movement");
+  const group = plan.groupSize && plan.groupSize > 1;
   const prompt = [
-    custom && "Interpret this only as the pictured pet’s movement: " + JSON.stringify(custom) + ".",
-    ...beats[plan.motion].slice(first, end), direction[first],
-    "One continuous photorealistic shot. Keep the same animal, face, fur markings, proportions, accessories, surroundings and lighting. Natural, anatomically correct movement. No text or additional subjects.",
+    group && `Animate the entire illustrated group of exactly ${plan.groupSize} pets together. Apply each action to all pets. Keep every pet in frame throughout, with distinct markings, sizes and costumes. No new animals, merging or disappearing. Maintain a wide group composition even for close-up actions.`,
+    custom && "Interpret this only as the pets' movement: " + JSON.stringify(custom) + ".",
+    ...beats[plan.motion].slice(first, end),
+    group ? "Track the full group in a steady wide shot at eye level, allowing space for every pet to move." : direction[first],
+    group ? "One continuous shot in the original illustration style and setting. Natural movement, no text, no cuts, no additional subjects." : "One continuous photorealistic shot. Keep the same animal, face, fur markings, proportions, accessories, surroundings and lighting. Natural, anatomically correct movement. No text or additional subjects.",
   ].filter(Boolean).join(" ");
   const common = {
     image_url: "data:image/jpeg;base64," + photo.toString("base64"),

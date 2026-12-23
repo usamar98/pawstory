@@ -54,11 +54,12 @@ async function setup(t: TestContext) {
   const orderId: string = randomUUID();
   const another = randomUUID();
   const photo = new File([new Uint8Array(image)], "test.png", { type: "image/png" });
-  function post(overrides: Record<string, string | File> = {}, from = origin, next?: string, order = orderId, adminTest?: string) {
+  function post(overrides: Record<string, string | File> = {}, from = origin, next?: string, order = orderId, adminTest?: string, group = false) {
     const body = new FormData();
     for (const [key, value] of Object.entries({ id, photo, permission: "yes", motion: "run", ratio: "9:16", duration: "60", ...overrides })) {
       body.set(key, value);
     }
+    if (group) body.delete("photo");
     return route.POST(new Request(origin + "/api/video", { method: "POST", headers: {
       origin: from, ...(order && { "x-pawstory-order": order }), ...(next && { "x-pawstory-next": next }),
       ...(adminTest && { "x-pawstory-admin-video": adminTest }),
@@ -75,6 +76,7 @@ async function setup(t: TestContext) {
   }
   const calls = {
     emails: [] as Request[], locale: "en", emailFailed: false,
+    pets: 1, groupReads: 0,
     credential: { ...founder }, disabled: [] as string[], orderReads: 0,
     testOrders: [] as Record<string, unknown>[], testEmail: founder.email,
     tier: "premium", paidAt: "2026-12-01" as string | null, orderStatus: "completed", admin: false, deleted: false,
@@ -148,11 +150,16 @@ async function setup(t: TestContext) {
       return Response.json([{ object_path: id + "/photos/" + equals("pet_index") + "-0.jpg" }]);
     }
     if (endpoint.pathname.endsWith("/photos/0-0.jpg")) return new Response(new Uint8Array(image));
+    if (endpoint.pathname.endsWith("/previews/cover-art.jpg")) {
+      assert.ok(endpoint.pathname.endsWith(id + "/previews/cover-art.jpg"));
+      calls.groupReads++;
+      return new Response(new Uint8Array(image));
+    }
     if (endpoint.pathname === "/rest/v1/story_projects") {
       const hash = calls.admin ? adminPreviewOwner(tokenHash(browser), founder.email, id) : tokenHash(browser);
       if (equals("session_hash") && equals("session_hash") !== hash) return Response.json([]);
       return Response.json([{ id, locale: "en", session_hash: hash, deleted_at: calls.deleted ? "2026-12-02" : null,
-        input: { locale: "en", style: "classic", theme: "superhero", pets: [{ name: "Milo", species: "dog", traits: [], photoCount: 1 }] } }]);
+        input: { locale: "en", style: "classic", theme: "superhero", pets: Array.from({ length: calls.pets }, (_, n) => ({ name: "Milo " + n, species: "dog", traits: [], photoCount: 1 })) } }]);
     }
     if (endpoint.pathname === "/rest/v1/previews") return Response.json([{ status: "completed", title: "Milo" }]);
     if (endpoint.pathname === "/rest/v1/story_templates") return Response.json([{ id: "superhero" }]);
@@ -268,9 +275,9 @@ test("combined admin order queues both once, protects access and uses no payment
   assert.equal(calls.testOrders[0].p_admin_email, founder.email);
   assert.equal(calls.testOrders[0].p_daily_ai_cents, 15000 - 100 - 720);
   assert.equal(calls.submissions.length, 0);
-  assert.deepEqual(await (await check()).json(), { tier: "premium", adminOrder: true, started: true, scheduled: true });
+  assert.deepEqual(await (await check()).json(), { legacy: false, tier: "premium", adminOrder: true, started: true, scheduled: true });
   assert.equal((await (await snapshot()).json()).videoProgress, "scheduled");
-  assert.equal((await post()).status, 409);
+  assert.equal((await post({ duration: "120" })).status, 409);
   assert.doesNotMatch(JSON.stringify([...receipts.values()]), /founder@example|My dog tilts/);
   sessions.delete("pawstory_admin_session");
   assert.equal((await check()).status, 403);
@@ -327,7 +334,7 @@ test("a deferred admin order uses admin capacity and still requires both owner a
   process.env.VIDEO_IP_LIMIT = process.env.VIDEO_SESSION_LIMIT = "0";
   assert.equal((await capacity()).status, 403);
   sessions.set("pawstory_admin_session", createAdminCookie(founder));
-  assert.deepEqual(await (await check()).json(), { tier: "basic", adminOrder: true, started: false });
+  assert.deepEqual(await (await check()).json(), { legacy: true, tier: "basic", adminOrder: true, started: false });
   assert.equal((await (await capacity()).json()).falCents, calls.falCents);
   assert.equal((await post({ duration: "60" })).status, 403);
   assert.equal((await post({ duration: "30" })).status, 202);
@@ -369,7 +376,7 @@ test("one confirmed payment starts the preconfigured video once without a browse
   calls.orderStatus = "paid";
   calls.paidAt = "2026-12-01";
   assert.equal(await videoProgress(orderId), "scheduled");
-  assert.deepEqual(await (await check()).json(), { tier: "premium", started: true, scheduled: true });
+  assert.deepEqual(await (await check()).json(), { legacy: true, tier: "premium", started: true, scheduled: true });
   assert.deepEqual(await (await post()).json(), { error: "videoUsed" });
   sessions.clear();
   await Promise.all([startBundleFilms(), startBundleFilms()]);
@@ -396,7 +403,7 @@ test("an unavailable automatic photo leaves the buyer a clear manual retry witho
   assert.equal((await check()).status, 403);
   calls.deleted = false;
   assert.equal(await videoProgress(orderId), "retry");
-  assert.deepEqual(await (await check()).json(), { tier: "premium", started: false });
+  assert.deepEqual(await (await check()).json(), { legacy: true, tier: "premium", started: false });
   assert.equal((await post()).status, 202);
   assert.equal((await post()).status, 409);
 });
@@ -461,7 +468,7 @@ test("founder tests require a current admin session at selection, submission and
   assert.equal((await post({}, origin, undefined, "", basic)).status, 403);
   assert.equal(calls.submissions.length, 0);
   sessions.set(cookie, createAdminCookie(founder));
-  const submitted = await post({ duration: "30" }, origin, undefined, "", basic);
+  const submitted = await post({ duration: "60" }, origin, undefined, "", basic);
   assert.equal(submitted.status, 202);
   assert.ok(sessions.has("pawstory_session"));
   const { ticket } = await submitted.json();
@@ -474,7 +481,7 @@ test("founder tests require a current admin session at selection, submission and
   assert.equal(calls.polls, 0);
   sessions.set(cookie, createAdminCookie(calls.credential));
   tick();
-  assert.deepEqual((await (await poll(ticket, basic)).json()).ready, [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual((await (await poll(ticket, basic)).json()).ready, [0, 1, 2]);
   const done = await poll(ticket, basic, 2);
   assert.equal(done.status, 200);
   assert.equal(done.headers.get("content-type"), "video/mp4");
@@ -494,31 +501,32 @@ test("founders have no count quota, even after customer windows close, and can o
   for (const duration of ["5", "10", "15", "20", "25", "30", "180"]) {
     assert.equal((await start(duration)).status, 403);
   }
-  assert.equal((await start("60", basic)).status, 403);
+  assert.equal((await start("30", basic)).status, 403);
   assert.equal((await start("120", basic)).status, 403);
   assert.equal((await start("180", basic)).status, 403);
   assert.equal(calls.submissions.length, 0);
   const { ticket } = await (await start("120")).json();
   assert.equal((await poll(ticket, basic)).status, 404);
-  assert.equal((await start("60")).status, 202);
-  assert.equal((await start("30", basic)).status, 202);
+  assert.equal((await start("60")).status, 403);
+  assert.equal((await start("60", basic)).status, 202);
+  assert.equal((await start("60", basic)).status, 202);
   assert.equal((await start("120")).status, 202);
-  assert.equal(calls.submissions.length, 21);
+  assert.equal(calls.submissions.length, 18);
   assert.equal(calls.counters.get("video:daily"), 10);
   assert.equal([...calls.counters.keys()].filter(k => !k.startsWith("video:admin-film:")).length, 1);
-  assert.equal((await (await capacity(hd)).json()).remaining, Math.floor((14900 - 1860) / 120));
-  assert.equal((await (await capacity(basic)).json()).sceneCents, 10);
+  assert.equal((await (await capacity(hd)).json()).remaining, Math.floor((14900 - 2160) / 120));
+  assert.equal((await (await capacity(basic)).json()).sceneCents, 120);
   calls.status = "COMPLETED";
   tick();
   await sweepFilms();
-  assert.equal(calls.polls, 21);
+  assert.equal(calls.polls, 18);
   assert.equal(calls.emails.length, 0);
   assert.equal((await poll(ticket, hd, 5)).status, 200);
   assert.equal(calls.orderReads, 0);
   calls.disabled.push("premium");
   assert.deepEqual(await (await start("120")).json(), { error: "planDisabled" });
   calls.paused = true;
-  assert.deepEqual(await (await start("30", basic)).json(), { error: "paused" });
+  assert.deepEqual(await (await start("60", basic)).json(), { error: "paused" });
 });
 
 test("an existing admin film stopped at scene 11 can resume without a fresh customer slot", async t => {
@@ -653,14 +661,16 @@ test("only the owner of a paid, active legacy order can use its included video",
   calls.deleted = false;
   calls.tier = "basic";
   calls.counters.clear(); // Test plan validation separately from the five-minute ingress window.
-  const short = ["30"];
-  assert.deepEqual(includedDurations("basic"), short);
-  for (const tier of ["premium", "ultimate"] as const)
-    assert.deepEqual(includedDurations(tier), ["60", "120"]);
+  assert.deepEqual(includedDurations("basic"), ["60"]);
+  assert.deepEqual(includedDurations("basic", true), ["30"]);
+  for (const tier of ["premium", "ultimate"] as const) {
+    assert.deepEqual(includedDurations(tier), ["120"]);
+    assert.deepEqual(includedDurations(tier, true), ["60", "120"]);
+  }
   for (const duration of ["5", "10", "15", "20", "25", "60", "120", "180"]) assert.equal((await post({ duration })).status, 403);
   assert.equal(receipts.size, 0);
   assert.equal(calls.submissions.length, 0);
-  assert.deepEqual(await (await check(orderId)).json(), { tier: "basic", started: false });
+  assert.deepEqual(await (await check(orderId)).json(), { legacy: true, tier: "basic", started: false });
   assert.equal((await post({ duration: "30" })).status, 202);
 });
 
@@ -699,7 +709,7 @@ test("one order can start only one movie across concurrent tabs, casing and day 
     post({ id, duration: "60" }, origin, undefined, i ? orderId.toUpperCase() : orderId)));
   assert.deepEqual(results.map(r => r.status).sort(), [202, 409]);
   assert.equal(calls.submissions.length, 3);
-  assert.deepEqual(await (await check()).json(), { tier: "premium", started: true });
+  assert.deepEqual(await (await check()).json(), { legacy: true, tier: "premium", started: true });
   const winner = results.findIndex(r => r.status === 202);
   const { ticket } = await results[winner].json();
   calls.orderStatus = "refunded";
@@ -836,6 +846,51 @@ test("Full HD uses 3 or 6 independent 20-second LTX shots and authenticated priv
   assert.equal((await (await check()).json()).started, true);
 });
 
+for (const [pets, offer, tier, duration, scenes] of [[2, "bundle", "basic", "60", 3], [5, "premium", "premium", "120", 6]] as const) {
+  for (const mode of ["admin", "paid", "deferred"]) {
+    test(`${mode} group film uses the private cover of all ${pets} pets in all ${scenes} shots`, async t => {
+      const { id, orderId, calls, sessions, post, check } = await setup(t);
+      calls.pets = pets;
+      calls.tier = tier;
+      const video = { ...selected(), id, duration };
+      if (mode === "admin") {
+        calls.paidAt = null;
+        calls.admin = true;
+        calls.orderStatus = "generating";
+        sessions.set("pawstory_admin_session", createAdminCookie(founder));
+        const testOrder = (choice: string) => adminComic(new Request(origin + "/api/admin/comics", {
+          method: "POST", headers: { origin, "Content-Type": "application/json" },
+          body: JSON.stringify({ projectId: id, tier: choice === "premium" ? "premium" : "basic", offer: choice,
+            ...(choice !== "comic" && { video }) }),
+        }));
+        assert.equal((await testOrder("comic")).status, 422);
+        if (pets === 5) assert.equal((await testOrder("bundle")).status, 422);
+        assert.equal((await testOrder(offer)).status, 200);
+        assert.equal(calls.testOrders.length, 1);
+        assert.equal((calls.testOrders[0].p_items as { pages: number }[])[0].pages, pets === 2 ? 18 : 24);
+      } else {
+        await recordOffer(orderId, "en", offer, false, pets);
+        const owner = tokenHash(sessions.get("pawstory_session")!);
+        await bindBundleVideo(orderId, owner, "network", false, mode === "paid" ? video : undefined);
+      }
+      assert.equal((await (await check()).json()).groupSize, pets);
+      if (mode === "deferred") {
+        assert.equal((await post({ duration })).status, 422);
+        assert.equal((await post({ duration }, origin, undefined, orderId, undefined, true)).status, 202);
+      } else await startBundleFilms();
+      assert.equal(calls.groupReads, 1);
+      assert.equal(calls.submissions.length, scenes);
+      for (const request of calls.submissions) {
+        const body = await request.json();
+        assert.match(body.prompt, new RegExp("exactly " + pets + " pets together"));
+        assert.equal(body.duration, 20);
+        assert.equal(body.resolution, "1080p");
+      }
+      assert.equal(calls.emails.length, 0);
+    });
+  }
+}
+
 test("a paid standalone film starts once and finishes with a video email and no comic progress or assets", async t => {
   const { id, orderId, calls, sessions, check, tick } = await setup(t);
   calls.tier = "basic";
@@ -844,12 +899,12 @@ test("a paid standalone film starts once and finishes with a video email and no 
   const owner = tokenHash(sessions.get("pawstory_session")!);
   const status = async () => (await orderStatus(new Request(origin), { params: Promise.resolve({ id: orderId }) })).json();
   await recordOffer(orderId, "fr", "video");
-  await bindBundleVideo(orderId, owner, "network", false, { ...selected(), id, duration: "30", ratio: "auto" });
-  assert.deepEqual(await (await check()).json(), { tier: "basic", started: true, scheduled: true });
-  assert.deepEqual(await status(), { status: "paid", offer: "video", removalRequested: false, projectId: id,
+  await bindBundleVideo(orderId, owner, "network", false, { ...selected(), id, duration: "60", ratio: "auto" });
+  assert.deepEqual(await (await check()).json(), { legacy: false, tier: "basic", started: true, scheduled: true });
+  assert.deepEqual(await status(), { legacy: false, status: "paid", offer: "video", removalRequested: false, projectId: id,
     videoTier: "basic", videoProgress: "scheduled" });
   await Promise.all([startBundleFilms(), startBundleFilms()]);
-  assert.equal(calls.submissions.length, 6);
+  assert.equal(calls.submissions.length, 3);
   calls.status = "COMPLETED";
   tick();
   await sweepFilms();
@@ -857,7 +912,7 @@ test("a paid standalone film starts once and finishes with a video email and no 
   await sweepFilms();
   assert.equal(calls.emails.length, 1);
   assert.match((await calls.emails[0].json()).text, /\/fr\/recover#/);
-  assert.deepEqual(await status(), { status: "completed", offer: "video", removalRequested: false, projectId: id,
+  assert.deepEqual(await status(), { legacy: false, status: "completed", offer: "video", removalRequested: false, projectId: id,
     videoTier: "basic", videoProgress: "ready" });
 });
 

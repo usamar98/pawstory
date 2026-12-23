@@ -42,7 +42,7 @@ async function request<T>(schema: z.ZodType<T>, label: string, content: (TextPar
   const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) throw new GenerationError("generation_configuration", false);
   const model = process.env.OPENAI_MODEL?.trim() || "gpt-5.4-mini";
-  const openai = new OpenAI({ apiKey, maxRetries: 0, timeout: 48_000 });
+  const openai = new OpenAI({ apiKey, maxRetries: 0, timeout: label === "pet_comic_story" ? 75_000 : 48_000 });
   try {
     const response = await openai.responses.parse({
       model,
@@ -81,14 +81,14 @@ function assertCharacters(characters: Character[], project: ProjectInput) {
 }
 
 export async function writePreview(project: ProjectInput, references: PetReference[]) {
-  const content: (TextPart | PhotoPart)[] = [text(`Create the title, introductory teaser and cover design for this ${languageTags[project.locale]} comic. This is the preview. Use a title that includes the pet name, preferably under 52 characters (100 absolute maximum), and write a one- or two-sentence teaser up to 360 characters. The title and teaser must read naturally in ${languageTags[project.locale]}. When a habit is provided, weave one of those details into the teaser. Do not invent memories. Describe one energetic cover scene in English with the pets front and center, at most 650 characters. Include character references in order, numbering from 1. Describe visible traits concretely, but say when an eye color or feature is not clear. Suggest one visually defining, original costume detail for the story. For physical appearance, prefer the photos. Theme: ${themes[project.theme]} Visual direction: ${styles[project.style]} Data follows.`),
+  const content: (TextPart | PhotoPart)[] = [text(`Create the title, introductory teaser and cover design for this ${languageTags[project.locale]} comic. This is the preview. Use a title that includes the pet name for a solo story or a collective title for a group, preferably under 52 characters (100 absolute maximum), and write a one- or two-sentence teaser up to 360 characters. The title and teaser must read naturally in ${languageTags[project.locale]}. When a habit is provided, weave one of those details into the teaser. Do not invent memories. Describe one energetic cover scene in English with all ${project.pets.length} pets front and center in the same setting, faces clearly visible, bodies separated and no overlapping heads. This group portrait is also the first video frame. Write at most 650 characters. Include character references in order, numbering from 1. Describe visible traits concretely, but say when an eye color or feature is not clear. Suggest one visually defining, original costume detail for the story. For physical appearance, prefer the photos. Theme: ${themes[project.theme]} Visual direction: ${styles[project.style]} Data follows.`),
     text(JSON.stringify({ pets: project.pets, theme: project.theme, style: project.style }))];
   for (const reference of references) {
     content.push(text(`Reference for pet ${reference.petIndex + 1}. Multiple views in a reference show the same animal. Combine their visible details into one character.`), {
       type: "input_image", image_url: reference.url, detail: "high",
     });
   }
-  const output = await request(previewSchema, "pet_cover_preview", content, 2_500);
+  const output = await request(previewSchema, "pet_cover_preview", content, 4_000);
   assertCharacters(output.result.characters, project);
   return output;
 }
@@ -101,9 +101,9 @@ export async function writeStory(
   dedication: string,
 ) {
   const sameTheme = project.theme === theme;
-  const content = [text(`Write a ${pageCount}-page illustrated comic with exactly ${pageCount} story pages (the cover and dedication are separate). Each story page advances the plot in image, action, or feeling. The pet drives the action. Spread the set-up, dilemma, action, and satisfying ending across distinct settings and compositions. Title, subtitle, summary, narration, dedication, ending and dialogue must sound natural to a reader of ${languageTags[project.locale]}. Each page has short narration and, where it adds something, a single brief line of spoken dialogue. Narration at most 175 characters, dialogue at most 85 characters, without quotation marks, with dialogue empty for a silent page. Use an English scene prompt for each page including visible numbered pets, exact action, location, ideal shot and mood (up to 600 characters). Provide one original cover scene too. Use the supplied physical details verbatim whenever possible, and keep a constant costume detail within this story. If the original preview has a different theme, design a new costume and title. Leave the dedication empty when the supplied dedication is empty. If supplied, reproduce it verbatim. Theme: ${themes[theme]} Style: ${styles[project.style]} Input data follows.`),
+  const content = [text(`Write a ${pageCount}-page illustrated comic with exactly ${pageCount} story pages (the cover and dedication are separate). Each story page advances the plot in image, action, or feeling. Give each of the ${project.pets.length} pets a distinct role that changes the outcome. For a group, bring everyone together on the cover, opening, climax and final page. Build a single coherent adventure without filler. Spread the set-up, dilemma, action, and satisfying ending across distinct settings and compositions. Title, subtitle, summary, narration, dedication, ending and dialogue must sound natural to a reader of ${languageTags[project.locale]}. Each page has short narration and, where it adds something, a single brief line of spoken dialogue. Narration at most 175 characters, dialogue at most 85 characters, without quotation marks, with dialogue empty for a silent page. Use an English scene prompt for each page including visible numbered pets, exact action, location, ideal shot and mood (up to 600 characters). Provide one original cover scene too. Use the supplied physical details verbatim whenever possible, and keep a constant costume detail within this story. If the original preview has a different theme, design a new costume and title. Leave the dedication empty when the supplied dedication is empty. If supplied, reproduce it verbatim. Theme: ${themes[theme]} Style: ${styles[project.style]} Input data follows.`),
     text(JSON.stringify({ pets: project.pets, characters: preview.characters, dedication, approvedPreview: sameTheme ? { title: preview.title, intro: preview.intro } : null }))];
-  const output = await request(storySchema, "pet_comic_story", content, 9_000);
+  const output = await request(storySchema, "pet_comic_story", content, pageCount > 12 ? 16_000 : 9_000);
   if (output.result.pages.length !== pageCount) throw new GenerationError("story_page_mismatch", true);
   assertCharacters(output.result.characters, project);
   const characters = preview.characters.map((visual, index) => ({
@@ -130,7 +130,8 @@ export function illustrationPrompt({ project, characters, referenceIndexes, scen
     cover ? "Create the full-bleed artwork for an illustrated pet comic cover." : "Create a single full-bleed wide panel in an illustrated pet comic.",
     styles[project.style], matching, anchor,
     "Each real reference may contain several views of the same pet. Use all views for likeness. Draw each pet only once and never reproduce a photo grid or dividers.",
-    `Show only the story characters needed for this scene. This is the consistent character sheet (pet numbers correspond to the reference labels): ${JSON.stringify(characters)}.`,
+    cover ? `Show exactly ${characters.length} pets together in one scene, each visible once, with identifiable faces, no duplicates, no split panels and no cropped heads.` : "Show only the story characters needed for this scene.",
+    `This is the consistent character sheet (pet numbers correspond to the reference labels): ${JSON.stringify(characters)}.`,
     `Depict this original scene as visual story data: ${JSON.stringify(scene)}.`,
     "Make faces unobstructed and recognizable. Keep important subjects inside the central 80 percent of frame. Compose from the stated scene and use fresh camera staging. Avoid letters, symbols suggesting lettering, text, logos, signatures, speech balloons, borders, or layout frames. The art should remain readable at small viewing sizes.",
   ].join(" ");

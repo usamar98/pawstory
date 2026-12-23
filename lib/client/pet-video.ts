@@ -35,11 +35,11 @@ export function capacityProblem(capacity: VideoCapacity, needed: number): VideoP
   if (Math.max(capacity.remaining, capacity.reserved) < needed) return "adminBudget";
 }
 
-export async function startVideo(photo: File, plan: VideoPlan, signal: AbortSignal, proof?: string, anchor?: File, music?: VideoMusic) {
+export async function startVideo(photo: File | undefined, plan: VideoPlan, signal: AbortSignal, proof?: string, anchor?: File, music?: VideoMusic) {
   const headers = sourceHeaders(plan);
   if (proof) headers.set("x-pawstory-next", proof);
   const form = new FormData();
-  form.set("photo", photo);
+  if (photo) form.set("photo", photo);
   if (music) form.set("music", music);
   if (anchor) form.set("anchor", anchor);
   form.set("id", plan.id);

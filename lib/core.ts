@@ -55,8 +55,8 @@ export const tiers = ["basic", "premium", "ultimate"] as const;
 export const pageWidth = { standard: 960, premium: 1536 } as const;
 export type Tier = (typeof tiers)[number];
 export const plans = {
-  basic: { pages: 6, stories: 1, maxPets: 1, quality: "standard" },
-  premium: { pages: 12, stories: 1, maxPets: 2, quality: "premium" },
+  basic: { pages: 18, stories: 1, maxPets: 1, quality: "standard" },
+  premium: { pages: 24, stories: 1, maxPets: 5, quality: "premium" },
   ultimate: { pages: 12, stories: 3, maxPets: 2, quality: "premium" },
 } as const;
 
@@ -66,6 +66,11 @@ export const offers = ["comic", "video", "bundle", "premium"] as const;
 export const bookOffers = ["comic", "bundle", "premium"] as const;
 export type Offer = (typeof offers)[number];
 export type BookOffer = (typeof bookOffers)[number];
+export const petLimits = { comic: plans.basic.maxPets, video: 1, bundle: 2, premium: plans.premium.maxPets } as const;
+export function bookForPets(offer: BookOffer, count: number): BookOffer {
+  if (count <= petLimits[offer]) return offer;
+  return count <= petLimits.bundle ? "bundle" : "premium";
+}
 export const usdPrices = { comic: 1999, video: 1999, bundle: 2999, premium: 3999 } as const;
 export const bundleSavings = usdPrices.comic + usdPrices.video - usdPrices.bundle;
 export const addOnPrice = usdPrices.bundle - usdPrices.comic;

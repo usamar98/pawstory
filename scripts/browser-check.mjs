@@ -257,7 +257,7 @@ try {
   await page.route("**/api/orders/*/video", route => {
     const id = new URL(route.request().url()).pathname.split("/")[3];
     const tier = videoOrders.get(id);
-    return route.fulfill(tier ? { json: { tier, started: false } } : { status: 403, json: { error: "orderRequired" } });
+    return route.fulfill(tier ? { json: { tier, legacy: id === ultimateOrder, started: false } } : { status: 403, json: { error: "orderRequired" } });
   });
   const browserErrors = [];
   page.on("pageerror", (error) => browserErrors.push(error.message));
@@ -300,7 +300,7 @@ try {
     const frames = { comic: 3, video: 3, bundle: 3, premium: 3 };
     for (const [tier, count] of Object.entries(frames)) {
       const plan = prices.locator(".ps-plan-" + tier);
-      const features = comicFeatures(locale, tier === "premium" ? "premium" : "basic");
+      const features = comicFeatures(locale, tier === "premium" ? "premium" : "basic", tier);
       assert.equal(await plan.locator(".ps-price").textContent(), formatPrice(locale, tier));
       if (tier !== "video") assert.equal(await plan.locator("li").first().innerText(), features.pages + " · " + features.pets);
       const benefits = await plan.locator("ul").innerText();
@@ -320,9 +320,9 @@ try {
     assert.equal(await prices.locator(".ps-included-video").count(), 3);
     assert.equal(await prices.locator(".ps-plan-comic .ps-included-video").count(), 0);
     assert.equal(await prices.locator(".ps-plan-bundle .ps-offer-saving").count(), 1);
-    assert.match(await prices.locator(".ps-plan-video .ps-included-video").innerText(), /30.*720p/);
-    assert.match(await prices.locator(".ps-plan-bundle .ps-included-video").innerText(), /30.*720p/);
-    assert.match(await prices.locator(".ps-plan-premium .ps-included-video").innerText(), /1.*2.*1080p/);
+    assert.match(await prices.locator(".ps-plan-video .ps-included-video").innerText(), /1 [mM]in.*1080p/);
+    assert.match(await prices.locator(".ps-plan-bundle .ps-included-video").innerText(), /1 [mM]in.*1080p/);
+    assert.match(await prices.locator(".ps-plan-premium .ps-included-video").innerText(), /2 [mM]in.*1080p/);
     assert.equal(await page.locator(`.ps-hero a[href="/${locale}/pet-video-maker"]`).count(), 1);
     assert.equal(await page.locator(".site-header .site-video-cta").innerText(),
       await page.locator(`.ps-hero a[href="/${locale}/pet-video-maker"]`).innerText());
@@ -330,7 +330,7 @@ try {
     await comicAnswers.nth(1).locator("summary").click();
     const answer = comicAnswers.nth(1).locator("p");
     assert.ok(await answer.isVisible());
-    assert.match(await answer.innerText(), /6.+12.+PDF/);
+    assert.match(await answer.innerText(), /18.+24.+PDF/);
     await checkFit(page);
     await page.goto(`${origin}/${locale}/pet-video-maker`);
     assert.equal(await page.locator("html").getAttribute("lang"), lang);
@@ -361,11 +361,11 @@ try {
     await page.locator(".movie-options select").first().waitFor();
     assert.equal(await page.locator(".movie-bundles").count(), 0);
     assert.equal(await page.locator(".movie-entitlement a").getAttribute("href"), `/${locale}/orders/${selectedOrder}`);
-    assert.match(await page.locator(".movie-entitlement").innerText(), selectedOrder === basicOrder ? /30.*720p/ : /1.*2.*1080p/);
+    assert.match(await page.locator(".movie-entitlement").innerText(), selectedOrder === basicOrder ? /1 [mM]in.*1080p/ : /2 [mM]in.*1080p/);
     assert.equal(await page.locator('input[type="file"][multiple]').count(), 0);
     assert.equal(await page.getByRole("radio").count(), 12);
     assert.equal(await page.getByRole("radio").last().getAttribute("value"), "custom");
-    const lengths = selectedOrder === basicOrder ? ["30"] : ["60", "120"];
+    const lengths = selectedOrder === basicOrder ? ["60"] : selectedOrder === ultimateOrder ? ["60", "120"] : ["120"];
     assert.deepEqual(await page.locator(".movie-options select").last().locator("option").evaluateAll(options => options.map(option => option.value)), lengths);
     assert.deepEqual(await page.locator(".movie-music option").evaluateAll(options => options.map(option => option.value)),
       ["playful", "gentle", "disco", "lofi", "adventure", "lullaby", "silent", "upload"]);
@@ -581,8 +581,8 @@ try {
   assert.equal(await phone.locator('main input[type=email][required], main input[type=checkbox][required]').count(), 2);
   const basic = phone.locator(".plan").filter({ has: phone.locator('input[value="comic"]') });
   const premium = phone.locator(".plan").filter({ has: phone.locator('input[value="premium"]') });
-  assert.match(await basic.innerText(), /6 illustrated pages · 1 pet/);
-  assert.match(await premium.innerText(), /12 illustrated pages · Up to 2 pets/);
+  assert.match(await basic.innerText(), /18 illustrated pages · 1 pet/);
+  assert.match(await premium.innerText(), /24 illustrated pages · Up to 5 pets/);
   assert.match(await basic.innerText(), /Square and vertical cover images/);
   assert.doesNotMatch(await basic.innerText(), /dedication/);
   assert.match(await premium.innerText(), /dedication/);
@@ -590,12 +590,26 @@ try {
   await phone.getByRole("button", { name: "Continue to secure checkout" }).waitFor();
   assert.equal(await basic.locator("input").isChecked(), true);
   assert.equal(await phone.getByLabel(/Gift dedication/).count(), 0);
-  snapshot.petCount = 2;
-  await phone.reload();
-  await basic.getByText("Choose Premium for two pets.").waitFor();
-  assert.equal(await basic.locator("input").isDisabled(), true);
-  assert.equal(await premium.locator("input").isChecked(), true);
+  const bundle = phone.locator(".plan").filter({ has: phone.locator('input[value="bundle"]') });
+  for (const count of [2, 3, 4, 5]) {
+    snapshot.petCount = count;
+    snapshot.pets = Array.from({ length: count }, (_, i) => ({ name: "Milo " + (i+1) }));
+    await phone.goto(previewUrl + "&offer=bundle");
+    await phone.reload();
+    await basic.getByText("This option covers fewer pets.").waitFor();
+    assert.equal(await basic.locator("input").isDisabled(), true);
+    assert.equal(await bundle.locator("input").isDisabled(), count > 2);
+    assert.equal(await (count === 2 ? bundle : premium).locator("input").isChecked(), true);
+    await phone.getByText(/animate all your pets together/).waitFor();
+    const group = phone.locator(".bundle-pets figcaption");
+    await group.waitFor();
+    assert.match(await group.innerText(), new RegExp("Milo " + count));
+    assert.equal(await phone.locator('[name="video-pet"]').count(), 0);
+    assert.equal(await phone.locator(".bundle-editor .movie-options select").last().inputValue(), count === 2 ? "60" : "120");
+    await checkFit(phone);
+  }
   snapshot.petCount = 1;
+  delete snapshot.pets;
   assert.deepEqual(browserErrors, []);
   const sampleClip = path.join(root, "public/video/milo.mp4");
   await checkMovie(sampleClip, 720, 1280, 5, false);
@@ -610,7 +624,9 @@ try {
   await page.getByRole("button", { name: "Mute music" }).waitFor();
   assert.equal(await example.evaluate(v => v.muted), false);
   await page.getByRole("button", { name: "Mute music" }).click();
-  await page.evaluate(id => sessionStorage.setItem("pawstory_video_order", id), premiumOrder);
+  const oneMinuteOrder = crypto.randomUUID();
+  videoOrders.set(oneMinuteOrder, "basic");
+  await page.evaluate(id => sessionStorage.setItem("pawstory_video_order", id), oneMinuteOrder);
   await page.reload();
   await page.locator(".movie-options select").first().waitFor();
   const pic = path.join(root, "public/art/milo-run.webp");
@@ -632,7 +648,7 @@ try {
     const request = route.request();
     if (request.method() === "GET") return route.fulfill({ body: await readFile(sampleClip), contentType: "video/mp4" });
     customPosts++;
-    assert.equal(request.headers()["x-pawstory-order"], premiumOrder);
+    assert.equal(request.headers()["x-pawstory-order"], oneMinuteOrder);
     const data = await new Response(request.postDataBuffer(), { headers: { "content-type": request.headers()["content-type"] } }).formData();
     assert.equal(data.get("motion"), "custom");
     assert.equal(data.get("customMotion"), movement);
@@ -643,7 +659,7 @@ try {
   });
   await page.route("**/api/video/film", route => {
     const headers = route.request().headers();
-    assert.equal(headers["x-pawstory-order"], premiumOrder);
+    assert.equal(headers["x-pawstory-order"], oneMinuteOrder);
     assert.equal(headers["x-pawstory-draft"], customId);
     if (headers["x-pawstory-scene"]) return route.fulfill({ body: hd, contentType: "video/mp4" });
     return route.fulfill({ json: { id: customId, duration: "60", ready: [0, 1, 2], startedAt: Date.now() } });
@@ -651,7 +667,7 @@ try {
   await page.locator('.movie-upload input[type="file"]').setInputFiles(pic);
   await page.getByRole("img", { name: "Starting photo" }).waitFor();
   await page.getByRole("radio", { name: "Custom", exact: true }).check();
-  await page.getByRole("combobox", { name: "Duration" }).selectOption("60");
+  assert.equal(await page.getByRole("combobox", { name: "Duration" }).inputValue(), "60");
   await page.getByRole("checkbox", { name: /permission/ }).check();
   const submit = page.getByRole("button", { name: /Generate AI video/ });
   assert.equal(await submit.isDisabled(), true);
@@ -694,7 +710,7 @@ try {
   await page.reload();
   await page.getByRole("button", { name: /Choose one pet photo/ }).waitFor();
   assert.equal(await page.getByRole("link", { name: /Download video/ }).count(), 0);
-  await page.evaluate(id => sessionStorage.setItem("pawstory_video_order", id), premiumOrder);
+  await page.evaluate(id => sessionStorage.setItem("pawstory_video_order", id), oneMinuteOrder);
   await page.reload();
   page.once("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: "Delete saved video" }).click();
@@ -707,7 +723,7 @@ try {
   let scene = 0;
   const fetched = new Set();
   let rendered = false;
-  await phone.route("**/api/orders/*/video", route => route.fulfill({ json: { tier: "basic", started: posts > 0 } }));
+  await phone.route("**/api/orders/*/video", route => route.fulfill({ json: { tier: "basic", legacy: true, started: posts > 0 } }));
   await phone.route("**/api/video", async (route) => {
     const req = route.request();
     if (req.method() === "POST") {
@@ -792,6 +808,28 @@ try {
   assert.equal(posts, 1);
   assert.equal(await phone.locator('input[type="file"]').count(), 0);
   assert.equal(reads - readsBeforeRestore, 1);
+
+  // Deferred group videos must only use artwork tied to this paid order.
+  const groupId = crypto.randomUUID();
+  const groupPath = origin + "/api/orders/" + groupId + "/video";
+  const groupPage = await mobile.newPage();
+  await groupPage.route(groupPath, route => route.fulfill({ json: { tier: "premium", groupSize: 5, started: false } }));
+  await groupPage.route(groupPath + "?art", route => route.fulfill({ body: testCover, contentType: "image/jpeg" }));
+  await groupPage.route("**/api/video", route => route.fulfill({ status: 429, json: { error: "capacity" } }));
+  await groupPage.goto(origin + "/en/pet-video-maker#order=" + groupId);
+  await groupPage.locator(".movie-view img").evaluate(img => img.decode());
+  await groupPage.getByText(/animate all your pets together/).waitFor();
+  assert.equal(await groupPage.locator(".movie-upload").count(), 0);
+  assert.equal(await groupPage.locator(".movie-options select").last().inputValue(), "120");
+  await groupPage.locator(".movie-permission input").check();
+  const encounter = groupPage.waitForRequest(origin + "/api/video");
+  await groupPage.locator(".movie-submit").click();
+  const sent = await encounter;
+  const fields = await new Response(sent.postDataBuffer(), { headers: { "Content-Type": sent.headers()["content-type"] } }).formData();
+  assert.equal(sent.headers()["x-pawstory-order"], groupId);
+  assert.equal(fields.has("photo"), false);
+  assert.equal(fields.get("duration"), "120");
+  await groupPage.close();
   assert.deepEqual(browserErrors, []);
   console.log("Passed offline storefront, books, locales, SEO, wizard, admin, checkout, AI video submission, resume, playback and download.");
 } finally {

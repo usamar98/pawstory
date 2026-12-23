@@ -7,7 +7,7 @@ import { discardDraft, draftKey, loadDraft, readMusic, readScene, readSetup, sav
 export type MovieStage = VideoProgress | "preparing" | "mixing" | "submitting" | "assembling";
 type MusicChoice = { music: VideoMusic; upload?: CustomTrack };
 type MovieAction =
-  | ({ kind: "new"; plan: Omit<VideoPlan, keyof MovieSource>; photo: File } & MusicChoice)
+  | ({ kind: "new"; plan: Omit<VideoPlan, keyof MovieSource>; photo?: File } & MusicChoice)
   | ({ kind: "remix"; id: string } & MusicChoice)
   | { kind: "restore"; started?: boolean }
   | { kind: "resume" | "partial" | "discard"; id: string };

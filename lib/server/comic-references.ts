@@ -5,10 +5,10 @@ import type { ProjectInput } from "@/lib/core";
 import { normalizePhoto } from "./input";
 import { RequestError } from "./security";
 
-// The private store and generator accept three reference files per project.
+// Use at least one file for each pet. Small casts share three reference slots.
 // Preserve the primary photo alone wherever possible. Group only views of the
 // same pet and never crop faces or identifying marks out of the source.
-const referenceSlots = 3;
+const minimumSlots = 3;
 async function makeReference(views: Buffer[]) {
   if (views.length === 1) return views[0];
   const tiles = await Promise.all(views.map(view => sharp(view)
@@ -43,7 +43,7 @@ export async function prepareComicReferences(form: FormData, project: ProjectInp
   // Reserve one slot per pet, then give any remaining slots to the pet
   // with the most ungrouped views. Up to three photos pass through unchanged.
   const slots = counts.map(() => 1);
-  for (let i = counts.length; i < referenceSlots; i++) {
+  for (let i = counts.length; i < minimumSlots; i++) {
     const extra = counts.map((count, pet) => count - slots[pet]);
     const largest = Math.max(...extra);
     if (!largest) break;

@@ -37,7 +37,7 @@ async function bookOrder(request: Request, hash: string) {
   });
   if (order.result === "conflict") throw new RequestError("checkoutActive", 409);
   if (!order.order_id) throw new RequestError("unavailable", 503);
-  return { offer, email, projectId, video, locale, market, orderId: order.order_id, sessionId: order.stripe_session_id };
+  return { offer, email, projectId, video, locale, market, petCount, orderId: order.order_id, sessionId: order.stripe_session_id };
 }
 
 export async function POST(request: Request) {
@@ -47,11 +47,11 @@ export async function POST(request: Request) {
     const hash = await session(standalone);
     if (!hash) throw new RequestError("unauthorized", 403);
     await rateLimit(`checkout:${hash}`, 12, 600);
-    const { offer, email, projectId, video, locale, market, orderId, sessionId } = standalone
+    const { offer, email, projectId, video, locale, market, orderId, sessionId, petCount } = standalone
       ? await videoOrder(request, hash) : await bookOrder(request, hash);
     const amount = market[offer];
     const stripe = stripeClient();
-    await recordOffer(orderId, locale, offer, !!sessionId);
+    await recordOffer(orderId, locale, offer, !!sessionId, petCount);
     if (offer !== "comic") await bindBundleVideo(orderId, hash, ipHash(request), !!sessionId, video);
     const orderUrl = `/${locale}/orders/${orderId}`;
     const saveConsent = (live: boolean) => saveMarketingCheckout(request, hash, orderId, locale, live)

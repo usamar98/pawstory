@@ -19,14 +19,14 @@ const tips = {
 
 type FilmLength = FilmChoice["duration"];
 type Props = {
-  t: EditorText; tier?: Tier;
+  t: EditorText; tier?: Tier; legacy?: boolean;
   motion: VideoMotion; setMotion: (value: VideoMotion) => void;
   customMotion: string; setCustomMotion: (value: string) => void;
   ratio: VideoRatio; setRatio: (value: VideoRatio) => void;
   duration: FilmLength; setDuration: (value: FilmLength) => void;
 };
 
-export function VideoControls({ t, tier, motion, setMotion, customMotion, setCustomMotion,
+export function VideoControls({ t, tier, legacy, motion, setMotion, customMotion, setCustomMotion,
   ratio, setRatio, duration, setDuration }: Props) {
   const custom = motion === "custom" && motionText(customMotion);
   return <>
@@ -56,12 +56,12 @@ export function VideoControls({ t, tier, motion, setMotion, customMotion, setCus
     <div className="movie-options">
       <label className="movie-format">{t.format}
         <select value={ratio} onChange={(event) => setRatio(event.target.value as VideoRatio)}>
-          {availableRatios(duration === "30" ? "basic" : "premium").map((format) => <option key={format} value={format}>{t[format]}{format !== "auto" && " · " + format}</option>)}
+          {availableRatios(tier ?? "basic", legacy).map((format) => <option key={format} value={format}>{t[format]}{format !== "auto" && " · " + format}</option>)}
         </select>
       </label>
       <label className="movie-format">{t.duration}
-        <select disabled={tier === "basic"} value={duration} onChange={(event) => setDuration(event.target.value as FilmLength)}>
-          {(tier ? includedDurations(tier) : videoDurations).map((length) => <option key={length} value={length}>{t[length]} · {filmSpec(length).resolution}</option>)}
+        <select disabled={!!tier && includedDurations(tier, legacy).length === 1} value={duration} onChange={(event) => setDuration(event.target.value as FilmLength)}>
+          {(tier ? includedDurations(tier, legacy) : videoDurations).map((length) => <option key={length} value={length}>{t[length]} · {filmSpec(length).resolution}</option>)}
         </select>
       </label>
     </div>

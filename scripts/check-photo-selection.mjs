@@ -38,6 +38,14 @@ export async function checkPhotoSelection(browser, dispatch, origin) {
     })));
     await page.locator(".studio-checkbox input").check();
     await next.click();
+    if (chosen.length > 1) {
+      assert.equal(await page.locator(".studio-pet-heading img").count(), chosen.length);
+      const details = page.locator(".studio-profile-extras").last();
+      await details.locator("summary").click();
+      await details.locator("textarea").first().fill("Chases the sprinkler");
+      await details.locator("summary").click();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+    }
     for (let i = 0; i < chosen.length; i++) await page.locator(".studio-fields").nth(i).locator("input").first().fill("Milo " + i);
     await next.click();
     await page.locator('input[name="adventure"][value="superhero"]').check();
@@ -51,6 +59,7 @@ export async function checkPhotoSelection(browser, dispatch, origin) {
     const form = await new Response(bytes, { headers: { "Content-Type": sent.headers()["content-type"] } }).formData();
     const project = JSON.parse(form.get("project"));
     assert.equal(project.locale, locale);
+    if (chosen.length > 1) assert.equal(project.pets.at(-1).habits, "Chases the sprinkler");
     assert.doesNotMatch(JSON.stringify(project), /blob:|quality|signature|pinned|\.webp/);
     assert.deepEqual(project.pets.map(p => p.photoCount), chosen.map(g => g.length));
     const actual = [];
@@ -133,8 +142,27 @@ export async function checkPhotoSelection(browser, dispatch, origin) {
     assert.equal(await selected.count(), 5);
     assert.equal(await primary.count(), 2);
     await checkSubmission("en");
+    for (const locale of ["en", "de", "fr", "pt-br", "es"]) {
+      await page.goto(origin + "/" + locale + "/create?offer=comic");
+      for (let i = 0; i < 5; i++) {
+        if (i) await page.locator(".studio-actions button").click();
+        await page.locator(".studio-drop input").last().setInputFiles(files.slice(i * 2, i * 2 + 2));
+        await photos.nth(2 * i + 1).waitFor();
+        assert.equal(await primary.count(), i + 1);
+        assert.match(await page.locator(".studio-upload-price").innerText(), [ /19[.,]99/, /29[.,]99/, /39[.,]99/, /39[.,]99/, /39[.,]99/ ][i]);
+      }
+      assert.equal(await page.locator(".studio-actions button").count(), 0);
+      assert.equal(await selected.count(), 5);
+      await page.locator(".studio-card-head button").nth(2).click();
+      assert.equal(await photos.count(), 8);
+      assert.equal(await primary.count(), 4);
+      await page.locator(".studio-actions button").click();
+      await page.locator(".studio-drop input").last().setInputFiles(files.slice(4, 6));
+      await photos.nth(9).waitFor();
+      await checkSubmission(locale);
+    }
     assert.deepEqual(errors, []);
-    console.log("Smart picks passed in five languages, with duplicate removal, manual main photo, two pets and " + uploads + " intercepted uploads.");
+    console.log("Smart picks passed in five languages, with duplicate removal, manual main photo, two- and five-pet uploads and " + uploads + " intercepted uploads.");
   } finally {
     await context.close();
   }

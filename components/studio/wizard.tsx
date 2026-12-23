@@ -3,8 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Camera, Check, CircleCheck, CloudUpload, LockKeyhole, PawPrint, Sparkles, Star, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { addOnPrice, bookOffers, bundleSavings, formatPrice, formatUSD, fulfillmentTier, isLocale, isId, plans, styles, themes, traits, type BookOffer, type ActiveTheme, type Locale, type PetInput, type ProjectInput, type Style, type Theme, type Tier } from "@/lib/core";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { addOnPrice, bookForPets, bookOffers, bundleSavings, formatPrice, formatUSD, fulfillmentTier, isLocale, isId, petLimits, styles, themes, traits, type BookOffer, type ActiveTheme, type Locale, type PetInput, type ProjectInput, type Style, type Theme, type Tier } from "@/lib/core";
 import { comicFeatures, errorText, offerName, phrase, styleName, themeName, traitName, type PhraseKey } from "@/lib/messages";
 import { browserAttribution, rememberAttribution, track } from "@/lib/client/analytics";
 import { prepareComicPhoto, photoTypes } from "@/lib/client/photos";
@@ -41,6 +41,14 @@ type Preview = {
 };
 const emptyPet = (): PetDraft => ({ name: "", species: "dog", traits: [], photos: [] });
 const stepLabels = ["photos", "details", "theme", "style"] as const;
+function PetExtras({ group, label, children }: { group: boolean; label: string; children: ReactNode }) {
+  if (!group) return children;
+  return <details className="studio-profile-extras">
+    <summary>{label}</summary>
+    <div>{children}</div>
+  </details>;
+}
+
 const stepTitles = ["uploadTitle", "detailsTitle", "themeTitle", "styleTitle"] as const;
 const stepDescriptions = ["uploadSubtitle", "detailsSubtitle", "themeSubtitle", "styleSubtitle"] as const;
 
@@ -81,9 +89,11 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
   const picks = useMemo(() => selectComicPhotos(pets.map(pet => pet.photos)), [pets]);
   const capacity = (index: number) => maxCandidates - photoCount - pets.filter((pet, i) => i !== index && !pet.photos.length).length;
   const adminTest = preview?.adminTest === true;
-  const canSelect = (option: Tier) => Boolean(preview?.available[option] && preview.petCount <= plans[option].maxPets);
-  const canChoose = (option: BookOffer) => canSelect(fulfillmentTier(option)) && (option === "comic" || preview?.videoAvailable !== false);
-  const selectedOffer = canChoose(offer) ? offer : bookOffers.find(canChoose) ?? offer;
+  const draftOffer = bookForPets(offer, pets.length);
+  const nextOffer = bookForPets(offer, pets.length + 1);
+  const canChoose = (option: BookOffer) => Boolean(preview?.available[fulfillmentTier(option)]
+    && preview.petCount <= petLimits[option] && (option === "comic" || preview.videoAvailable !== false));
+  const selectedOffer = canChoose(offer) ? offer : bookOffers.find(canChoose) ?? draftOffer;
   const selectedTier = fulfillmentTier(selectedOffer);
   const hasVideo = selectedOffer !== "comic";
   const startVideo = hasVideo && withVideo;
@@ -96,7 +106,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
     url.searchParams.delete("tier");
     history.replaceState(history.state, "", url);
   }
-  const settings = fitSetup(setup, selectedTier, preview?.petCount);
+  const settings = fitSetup(setup, selectedTier);
   const choices = editorText(locale);
 
   function selectVideo(value: boolean) {
@@ -282,6 +292,15 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
     finally { uploadLock.current = false; setProcessing(undefined); }
   }
 
+  function addPet() {
+    if (pets.length >= petLimits.premium || capacity(-1) < 1 || processing !== undefined) return;
+    setPets([...pets, emptyPet()]);
+    setPermission(false);
+    selectVideo(true);
+    requestId.current = undefined;
+    if (step !== 0) move(0);
+  }
+
   function move(to: number) {
     setError("");
     if (to > step) history.pushState({ comicStep: to }, "", location.href);
@@ -341,7 +360,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
         if (handoff) void clearSetup(handoff).catch(() => undefined);
       }
       setProject(output.projectId);
-      history.replaceState(null, "", `/${locale}/create?preview=${output.projectId}&offer=${offer}${testRequested ? "&test=bundle" : ""}`);
+      history.replaceState(null, "", `/${locale}/create?preview=${output.projectId}&offer=${draftOffer}${testRequested ? "&test=bundle" : ""}`);
       requestAnimationFrame(() => heading.current?.focus());
     } catch { setError("network"); }
     finally { setSubmitting(false); }
@@ -449,7 +468,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
         {bookOffers.map(option => {
           const production = fulfillmentTier(option);
           const selectable = canChoose(option);
-          const features = comicFeatures(locale, production);
+          const features = comicFeatures(locale, production, option);
           const details = [
             ...(option === "comic" ? [] : [`${features.video} · ${features.lengths}`]),
             features.reader, features.covers, ...features.extras,
@@ -465,7 +484,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
             <span className="studio-plan-spec">{features.pages} · {features.pets}</span>
             {selectable ? details.map(feature => (
               <span className="studio-plan-feature" key={feature}><Check size={15} aria-hidden="true" />{feature}</span>
-            )) : <span className="studio-option-note">{t(preview.available[production] && preview.petCount > plans[production].maxPets ? "planPets" : "offerUnavailable")}</span>}
+            )) : <span className="studio-option-note">{t(preview.available[production] && preview.petCount > petLimits[option] ? "planPets" : "offerUnavailable")}</span>}
             {!adminTest && option === "bundle" && <strong className="offer-saving">{t("saveBoth").replace("{price}", formatUSD(locale, bundleSavings))}</strong>}
           </label>;
         })}
@@ -529,13 +548,13 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
           : <span className="studio-step-label" aria-current={index === step ? "step" : undefined}>{t(label)}</span>}
       </li>)}
     </ol>
-    <div className="studio-heading"><h1 ref={heading} tabIndex={-1}>{t(stepTitles[step])}</h1><p>{t(stepDescriptions[step])}</p></div>
+    <div className="studio-heading"><h1 ref={heading} tabIndex={-1}>{t(step === 1 && pets.length > 1 ? "castTitle" : stepTitles[step])}</h1><p>{t(step === 1 && pets.length > 1 ? "castSubtitle" : stepDescriptions[step])}</p></div>
     <form onSubmit={continueWizard}>
       {step === 0 && <>
-        {!testRequested && <p className="studio-upload-price">{offerName(locale, pets.length > 1 ? "premium" : offer)} · {formatPrice(locale, pets.length > 1 ? "premium" : offer)} · {t("digitalFormat")}</p>}
+        {!testRequested && <p className="studio-upload-price">{offerName(locale, draftOffer)} · {formatPrice(locale, draftOffer)} · {t("digitalFormat")}</p>}
         {pets.map((pet, index) => <section key={index} className="studio-card">
-          {index > 0 && <div className="studio-card-head"><h2>{t("secondPet")}</h2><button type="button" className="site-button quiet" disabled={processing !== undefined} onClick={() => {
-            pet.photos.forEach(releasePhoto); setPets((current) => current.slice(0, 1)); requestId.current = undefined;
+          {pets.length > 1 && <div className="studio-card-head"><h2>{t("petNumber").replace("{n}", String(index + 1))}</h2><button type="button" className="site-button quiet" disabled={processing !== undefined} onClick={() => {
+            pet.photos.forEach(releasePhoto); setPets((current) => current.filter((_, i) => i !== index)); requestId.current = undefined;
           }}>{t("remove")}</button></div>}
           {capacity(index) > 0 && <><div className="studio-drop" data-compact={pet.photos.length > 0} data-dragging={dragging === index}
             onDragOver={(event) => { event.preventDefault(); setDragging(index); }}
@@ -583,32 +602,45 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
             </div>
           </>}
         </section>)}
-        {pets.length === 1 && <div className="studio-actions">
-          <button type="button" className="site-button secondary" disabled={processing !== undefined || photoCount >= maxCandidates} onClick={() => { setPets([...pets, emptyPet()]); requestId.current = undefined; }}>
+        {pets.length < petLimits.premium && <div className="studio-actions">
+          <button type="button" className="site-button secondary" disabled={processing !== undefined || capacity(-1) < 1} onClick={addPet}>
             <PawPrint size={17} aria-hidden="true"/>{t("addPet")}
           </button>
-          <span className="studio-note">{photoCount >= maxCandidates ? t("makeRoom") : testRequested ? t("premium") : t("secondPetNote").replace("{price}", formatPrice(locale, "premium"))}</span>
+          <span className="studio-note">{capacity(-1) < 1 ? t("makeRoom") :
+            [offerName(locale, nextOffer), comicFeatures(locale, fulfillmentTier(nextOffer), nextOffer).pets,
+              !testRequested && formatPrice(locale, nextOffer)].filter(Boolean).join(" · ")}</span>
         </div>}
         <label className="studio-checkbox"><input required type="checkbox" checked={permission} onChange={(event) => setPermission(event.target.checked)} /><span>{t("permissions")} <Link className="underline" href={`/${locale}/legal/privacy`}>{t("privacy")}</Link></span></label>
       </>}
+      {step === 1 && handoff && pets.length === 1 && <div className="studio-actions">
+        <button type="button" className="site-button secondary" onClick={addPet}>
+          <PawPrint size={17} aria-hidden="true" />{t("addPet")}
+        </button>
+        <span className="studio-note">{offerName(locale, draftOffer)} · {comicFeatures(locale, fulfillmentTier(draftOffer), draftOffer).pets}</span>
+      </div>}
       {step === 1 && pets.map((pet, index) => <section className="studio-card" key={index}>
-        {pets.length > 1 && <h2>{index === 0 ? t("details") : t("secondPet")}</h2>}
+        {pets.length > 1 && <h2 className="studio-pet-heading">
+          {picks[index]?.[0] && <Image unoptimized src={picks[index][0].url} alt="" width={56} height={56} />}
+          {t("petNumber").replace("{n}", String(index + 1))}
+        </h2>}
         <div className="studio-fields">
           <label className="studio-field"><span>{t("name")}</span><input value={pet.name} required maxLength={35} onChange={(event) => updatePet(index, { name: event.target.value })} /></label>
           <label className="studio-field"><span>{t("species")}</span><select value={pet.species} onChange={(event) => updatePet(index, { species: event.target.value as PetInput["species"] })}><option value="dog">{t("dog")}</option><option value="cat">{t("cat")}</option></select></label>
-          {(["breed","gender","age","activity","food","habits","memory"] as const).map((field) => <label key={field} className={`studio-field${field === "habits" || field === "memory" ? " wide" : ""}`}>
-            <span>{t(field)} <small>({t("optional")})</small></span>
-            {field === "habits" || field === "memory" ? <textarea rows={2} maxLength={field === "habits" ? 240 : 300} value={pet[field] ?? ""} onChange={(event) => updatePet(index, { [field]: event.target.value })}/>
-              : <input maxLength={{ breed: 55, gender: 40, age: 30, activity: 100, food: 70 }[field]} value={pet[field] ?? ""} onChange={(event) => updatePet(index, { [field]: event.target.value })}/>}
-          </label>)}
-          <fieldset className="studio-traits">
-            <legend>{t("personality")}</legend><small className="studio-note">{t("traitHelp")}</small>
-            <div className="studio-trait-grid">{traits.map((trait) => {
-              const selected = pet.traits.includes(trait);
-              return <button type="button" className="studio-chip" key={trait} aria-pressed={selected} disabled={!selected && pet.traits.length === 5} onClick={() =>
-                updatePet(index, { traits: selected ? pet.traits.filter((item) => item !== trait) : [...pet.traits, trait] })}>{traitName(locale, trait)}</button>;
-            })}</div>
-          </fieldset>
+          <PetExtras group={pets.length > 1} label={t("profileExtras")}>
+            {(["breed","gender","age","activity","food","habits","memory"] as const).map((field) => <label key={field} className={`studio-field${field === "habits" || field === "memory" ? " wide" : ""}`}>
+              <span>{t(field)} <small>({t("optional")})</small></span>
+              {field === "habits" || field === "memory" ? <textarea rows={2} maxLength={field === "habits" ? 240 : 300} value={pet[field] ?? ""} onChange={(event) => updatePet(index, { [field]: event.target.value })}/>
+                : <input maxLength={{ breed: 55, gender: 40, age: 30, activity: 100, food: 70 }[field]} value={pet[field] ?? ""} onChange={(event) => updatePet(index, { [field]: event.target.value })}/>}
+            </label>)}
+            <fieldset className="studio-traits">
+              <legend>{t("personality")}</legend><small className="studio-note">{t("traitHelp")}</small>
+              <div className="studio-trait-grid">{traits.map((trait) => {
+                const selected = pet.traits.includes(trait);
+                return <button type="button" className="studio-chip" key={trait} aria-pressed={selected} disabled={!selected && pet.traits.length === 5} onClick={() =>
+                  updatePet(index, { traits: selected ? pet.traits.filter((item) => item !== trait) : [...pet.traits, trait] })}>{traitName(locale, trait)}</button>;
+              })}</div>
+            </fieldset>
+          </PetExtras>
         </div>
       </section>)}
       {(step === 2 || step === 3) && <fieldset className="studio-options">

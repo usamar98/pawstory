@@ -107,7 +107,7 @@ export default async function LandingPage({ params }: PageProps) {
             <p>{phrase(locale, "usdInfo")}</p>
             <ul>{offers.map(id => {
               const tier = fulfillmentTier(id);
-              const features = comicFeatures(locale, tier);
+              const features = comicFeatures(locale, tier, id);
               const offer = <>
                 <strong>{offerName(locale, id)} · {formatPrice(locale, id)}{available[id] && <ArrowUpRight size={16} aria-hidden="true" />}</strong>
                 {id !== "video" && <span>{features.pages} · {features.pets}</span>}

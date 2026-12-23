@@ -223,7 +223,7 @@ const labels = {
   "9:16": ["Portrait", "Hochformat", "Portrait", "Vertical", "Vertical"],
   "1:1": ["Square", "Quadrat", "Carré", "Quadrado", "Cuadrado"],
   "16:9": ["Landscape", "Querformat", "Paysage", "Horizontal", "Horizontal"],
-  permission: ["I have permission to use this photo and send it and my movement instructions to fal.", "Ich darf dieses Foto verwenden und es mit meinen Bewegungsangaben an fal senden.", "Je peux utiliser cette photo et l’envoyer à fal avec mes indications de mouvement.", "Tenho permissão para usar esta foto e enviá-la com as instruções de movimento à fal.", "Tengo permiso para usar esta foto y enviarla a fal con mis indicaciones de movimiento."],
+  permission: ["I have permission to send this image and my movement instructions to fal.", "Ich darf dieses Bild und meine Bewegungsangaben an fal senden.", "J’ai l’autorisation d’envoyer cette image et mes indications de mouvement à fal.", "Tenho permissão para enviar esta imagem e minhas instruções de movimento à fal.", "Tengo permiso para enviar esta imagen y mis indicaciones de movimiento a fal."],
   preview: ["Starting photo", "Ausgangsfoto", "Photo de départ", "Foto inicial", "Foto inicial"],
   yourMovie: ["Your AI video", "Dein KI-Video", "Votre vidéo IA", "Seu vídeo com IA", "Tu video con IA"],
   create: ["Generate AI video", "KI-Video erstellen", "Créer ma vidéo IA", "Gerar vídeo com IA", "Generar video con IA"],

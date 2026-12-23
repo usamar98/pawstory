@@ -119,7 +119,7 @@ async function originalPdf(count: number) {
 }
 
 test("existing print PDFs keep their cover, dedication and story pairs at every book size", async () => {
-  for (const [pages, dedication] of [[6, 0], [12, 1], [5, 0], [12, 0]] as const) {
+  for (const [pages, dedication] of [[6, 0], [12, 1], [5, 0], [12, 0], [18, 0], [24, 1], [24, 0]] as const) {
     const original = await originalPdf(1 + dedication + pages);
     const doc = await PDFDocument.load(await renderBookPdf(original, pages, "de", "Bär und Löwe"));
     assert.equal(doc.getTitle(), "Bär und Löwe");

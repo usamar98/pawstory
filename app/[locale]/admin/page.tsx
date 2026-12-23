@@ -5,9 +5,8 @@ import { loadOfferReport } from "@/lib/server/offer-report";
 import { notFound } from "next/navigation";
 import { AdminForm } from "@/components/admin/admin-form";
 import { AdminControls, AdminReports } from "@/components/admin/dashboard";
-import { isLocale, type Locale } from "@/lib/core";
-import { editorText } from "@/lib/marketing/video-editor";
-import { phrase } from "@/lib/messages";
+import { offers, fulfillmentTier, isLocale, type Locale } from "@/lib/core";
+import { comicFeatures, offerName, phrase } from "@/lib/messages";
 import { adminPasswordState, adminReady, adminSession, loadOwnerAdSpend, loadOwnerMetrics, loadOwnerSettings, loadOwnerThemes } from "@/lib/server/admin";
 import { maxAdminPasswordInputLength, minAdminPasswordLength } from "@/lib/server/admin-password";
 import { setting } from "@/lib/server/config";
@@ -101,11 +100,22 @@ export default async function AdminPage({ params, searchParams }: PageProps) {
         <nav aria-label="Reporting period">
           {periods.map((period) => <Link key={period} className="admin-period" aria-current={period === days ? "page" : undefined} href={`/${locale}/admin?days=${period}`}>{period} days</Link>)}
         </nav>
-        <a href={`/${locale}/create?test=bundle&offer=comic`} className="admin-operations-link" lang={locale}>{phrase(locale, "testBook")}</a>
-        <a href={`/${locale}/create?test=bundle`} className="site-button" lang={locale}>{phrase(locale, "adminBundle")}</a>
-        <a href={`/${locale}/pet-video-maker#admin`} className="admin-operations-link" lang={locale}>{editorText(locale).adminTitle}</a>
         <a href="#operations" className="admin-operations-link">Generation and spending controls</a>
       </div>
+      <section className="admin-package-tests" lang={locale}>
+        <p>{phrase(locale, "adminTestNote")}</p>
+        <nav aria-label={phrase(locale, "adminComic")}>
+          {offers.map(offer => {
+            const details = comicFeatures(locale, fulfillmentTier(offer), offer);
+            const path = offer === "video" ? "pet-video-maker#admin" : "create?test=bundle&offer=" + offer;
+            return <a key={offer} href={`/${locale}/${path}`}>
+              <strong>{offerName(locale, offer)}</strong>
+              <span>{[offer !== "video" && details.pages, details.pets].filter(Boolean).join(" · ")}</span>
+              {offer !== "comic" && <span>{details.lengths}</span>}
+            </a>;
+          })}
+        </nav>
+      </section>
       <OfferReport rows={sales.status === "fulfilled" ? sales.value : undefined} days={days} locale={locale} />
       <MetaStatus locale={locale} />
       {metrics.status === "fulfilled" ? <AdminReports metrics={metrics.value} /> : (

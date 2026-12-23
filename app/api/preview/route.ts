@@ -14,7 +14,7 @@ export const maxDuration = 30;
 
 function field(form: FormData, key: string) {
   const value = form.get(key);
-  if (typeof value !== "string" || value.length > 5000) throw new RequestError("invalid", 400);
+  if (typeof value !== "string" || value.length > 10_000) throw new RequestError("invalid", 400);
   try { return JSON.parse(value) as unknown; } catch { throw new RequestError("invalid", 400); }
 }
 

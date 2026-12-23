@@ -1,9 +1,9 @@
 import "server-only";
 import sharp from "sharp";
 import { z } from "zod";
-import { bookOffers, locales, storedThemes, styles, themes, tiers, traits } from "@/lib/core";
+import { bookOffers, locales, petLimits, storedThemes, styles, themes, tiers, traits } from "@/lib/core";
 import { maxComicPhotos, maxComicUploadBytes } from "@/lib/photo-limits";
-import { motionLimit, motionText, videoDurations, videoMotions, videoMusic, videoRatios } from "@/lib/video";
+import { motionLimit, motionText, supportedFilms, videoMotions, videoMusic, videoRatios } from "@/lib/video";
 import { RequestError } from "./security";
 
 const text = (length: number) => z.string().trim().max(length).optional();
@@ -18,12 +18,12 @@ const petSchema = z.object({
 
 export const projectSchema = z.object({
   locale: z.enum(locales), theme: z.enum(themes), style: z.enum(styles),
-  pets: z.array(petSchema).min(1).max(2).refine((pets) => pets.reduce((count, pet) => count + pet.photoCount, 0) <= maxComicPhotos),
+  pets: z.array(petSchema).min(1).max(petLimits.premium).refine((pets) => pets.reduce((count, pet) => count + pet.photoCount, 0) <= maxComicPhotos),
   dedication: text(200),
 });
 export const storedProjectSchema = projectSchema.extend({ theme: z.enum(storedThemes) });
 export const filmChoiceSchema = z.strictObject({
-  id: z.uuid().toLowerCase(), permission: z.literal(true), duration: z.enum(videoDurations), ratio: z.enum(videoRatios),
+  id: z.uuid().toLowerCase(), permission: z.literal(true), duration: z.enum(supportedFilms), ratio: z.enum(videoRatios),
   motion: z.enum(videoMotions), customMotion: z.string().max(motionLimit).optional(),
   pet: z.int().min(0).max(1), music: z.enum(videoMusic),
 }).refine(value => value.motion === "custom" ? !!motionText(value.customMotion ?? "") : value.customMotion === undefined);

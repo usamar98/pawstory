@@ -28,7 +28,7 @@ export async function videoOrder(request: Request, owner: string) {
   if (!offerAvailability(locale).video || controls.paused || controls.disabledTiers.includes("basic")) {
     throw new RequestError("unavailable", 503);
   }
-  const photo = await normalizePhoto(image);
+  const photo = await normalizePhoto(image, 1920);
   const id = video.id;
   const fingerprint = keyedHash("solo-video", JSON.stringify([locale, email, video, species,
     createHash("sha256").update(photo).digest("hex")]));
@@ -88,6 +88,6 @@ export async function videoOrder(request: Request, owner: string) {
     row = error ? await current() : { id: orderId, stripe_session_id: null, status: "checkout_pending" };
   }
   if (!row) throw new RequestError("checkoutActive", 409);
-  return { locale, video, projectId: id, email, offer, orderId: row.id as string,
+  return { locale, video, petCount: 1, projectId: id, email, offer, orderId: row.id as string,
     sessionId: row.stripe_session_id as string | null, market };
 }

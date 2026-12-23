@@ -18,11 +18,11 @@ export function ProductStructuredData({ locale, path, name, description, image }
     const tier = fulfillmentTier(product);
     if (!available[product]) return [];
     const intent = comicIntent(locale, path);
-    const { video, lengths, pages, reader } = comicFeatures(locale, tier);
+    const { video, lengths, pages, pets, reader } = comicFeatures(locale, tier, product);
     return [{
       "@type": "Offer",
       name: offerName(locale, product),
-      description: [product !== "video" && `${pages} · ${reader}`, product !== "comic" && `${video} · ${lengths}`].filter(Boolean).join(" · "),
+      description: [product !== "video" && `${pages} · ${pets} · ${reader}`, product !== "comic" && `${video} · ${lengths}`].filter(Boolean).join(" · "),
       url: publicUrl(offerPath(locale, product, intent)),
       price: (market[product] / 100).toFixed(2),
       priceCurrency: market.currency.toUpperCase(),

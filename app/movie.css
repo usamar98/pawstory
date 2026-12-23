@@ -195,7 +195,7 @@
 .bundle-actions button:only-child { width: 100%; }
 .bundle-recover { font-size: .88rem; font-weight: 600; text-decoration: underline; color: var(--accent-dark); justify-self: start; }
 .bundle-picker { display: block; cursor: pointer; }
-.bundle-picker:focus-within, .bundle-pets label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bundle-picker:focus-within, .bundle-pets figure:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
 .bundle-summary { background: #fff0df; border-radius: .7rem; padding: .9rem 1rem; margin-bottom: 1.2rem; font-weight: 600; font-size: .92rem; }
 .studio-card.bundle-editor { margin-top: 1.25rem; }
 .studio-card.bundle-editor h2, .bundle-status .studio-card h2 { display: flex; align-items: center; gap: .7rem; }
@@ -207,8 +207,7 @@
 .bundle-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,2fr); align-items: start; gap: 1.75rem; margin-top: 1.5rem; }
 .bundle-editor .movie-controls { padding: 0; }
 .bundle-pets { display: grid; gap: .65rem; }
-.bundle-pets label { display: grid; grid-template-columns: 1fr; gap: .5rem; cursor: pointer; padding: .45rem; text-align: center; border: 1px solid var(--line); border-radius: .85rem; overflow-wrap: anywhere; font-size: .95rem; font-weight: 700; }
-.bundle-pets label:has(:checked) { border: 2px solid var(--accent); color: var(--accent-dark); }
+.bundle-pets figure { display: grid; grid-template-columns: 1fr; gap: .5rem; margin: 0; padding: .45rem; text-align: center; border: 1px solid var(--line); border-radius: .85rem; overflow-wrap: anywhere; font-size: .95rem; font-weight: 700; }
 .bundle-pets img { width: 100%; max-height: 240px; object-fit: contain; border-radius: .6rem; }
 .studio-shell .bundle-status .studio-card { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: .5rem; align-items: flex-start; }
 .bundle-status .studio-card .site-button { margin-top: auto; }
@@ -217,7 +216,7 @@
 @media (max-width: 740px) {
   .bundle-grid, .bundle-mode, .bundle-status { grid-template-columns: minmax(0,1fr); gap: .65rem; }
   .bundle-pets { display: flex; }
-  .bundle-pets label { max-width: 9rem; flex: 1; }
+  .bundle-pets figure { max-width: 100%; flex: 1; }
   .bundle-pets img { max-height: 8rem; }
   .bundle-actions .site-button { flex: 1 0 100%; }
 }
