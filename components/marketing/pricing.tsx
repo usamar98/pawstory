@@ -1,7 +1,7 @@
 import "@fontsource/dm-sans/latin-900.css";
 import Image from "next/image";
 import type { CSSProperties } from "react";
-import { ArrowRight, BookOpen, Film, Play, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, Film, Play, Plus, Sparkles } from "lucide-react";
 import { AdventureCover } from "@/components/adventure-cover";
 import Link from "@/components/marketing/store-link";
 import { bundleSavings, formatPrice, formatUSD, fulfillmentTier, offers, type Locale } from "@/lib/core";
@@ -35,7 +35,6 @@ function Filmstrip({ locale, pages }: { locale: Locale; pages: (number | string)
 function PackageContents({ locale }: { locale: Locale }) {
   const shared = comicFeatures(locale, "basic");
   return <div className="ps-contents">
-    <h3>{phrase(locale, "compareOptions")}</h3>
     <ul>
       <li>
         <a href="#video" className="ps-perk-art ps-perk-clip" aria-label={videoCopy[locale].sample}>
@@ -120,7 +119,10 @@ export async function Pricing({ locale }: { locale: Locale }) {
           </div>
         )}
         {acceptingOrders && <PaymentOptions locale={locale} methods={await storefrontMethods(locale)} />}
-        <PackageContents locale={locale} />
+        <details className="more-art">
+          <summary><h3>{phrase(locale, "compareOptions")}<Plus size={20} aria-hidden="true" /></h3></summary>
+          <PackageContents locale={locale} />
+        </details>
       </div>
     </section>
   );

@@ -121,7 +121,12 @@ export function GuidedStory({ locale, initial, admin, store, enabled, busy, pets
       </div>}
       <Heading tabIndex={-1} ref={heading} className="story-question">{title}</Heading>
       {optional && <p className="story-help">{t("optional")}{key === "message" && " · " + g("privateNote")}</p>}
-      {key === "recipient" && <p className="story-help">{g("hook")}</p>}
+      {key === "recipient" && (adventure && adventure !== "original"
+        ? <p className="story-picked">
+            <Image src={conceptArt(adventure)} alt="" width={44} height={44} />
+            {adventureName(locale, adventure)}
+          </p>
+        : <p className="story-help">{g("hook")}</p>)}
       {(key === "recipient" || key === "occasion") && <div className="story-answers">
         {(key === "recipient" ? recipients : occasions).map(value => {
           const Icon = icons[value];

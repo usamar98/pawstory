@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "@/components/marketing/store-link";
 import { notFound } from "next/navigation";
-import { ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Check, Clapperboard, Film, LockKeyhole, Mail, PawPrint, Plus, ShieldCheck } from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpen, Check, Clapperboard, PawPrint, Plus } from "lucide-react";
 import { AdventureCover } from "@/components/adventure-cover";
 import { CreatorLinks } from "@/components/site-chrome";
 import { SampleBook } from "@/components/marketing/sample-book";
@@ -20,15 +20,13 @@ import { Compare } from "../../components/marketing/compare";
 import { ProductStructuredData } from "../../components/marketing/product-structured-data";
 import { StructuredData } from "../../components/marketing/structured-data";
 
-import { guide } from "@/lib/guide-copy";
-import { giftArt, giftStories } from "@/lib/movie";
-import { adventureName } from "@/lib/movie-copy";
+import { StoryTrailer } from "@/components/marketing/story-trailer";
+import { giftArt, giftStories, newProfile } from "@/lib/movie";
+import { adventureName, synopsis } from "@/lib/movie-copy";
 
 const styleOrder: Style[] = ["classic", "cinematic", "watercolor"];
 const heroImage = "/art/superhero.webp";
-const stripArt = ["birthday", "space-explorer", "superhero", "pirate-treasure", "the-day-i-found-you", "secret-life"];
-const stepImages = ["/art/birthday.webp", "/art/real-pet.webp", "/art/hero-book.webp"];
-const trustIcons = [LockKeyhole, ShieldCheck, Mail];
+const reelArt = ["birthday", "space-explorer", "the-day-i-found-you", "movie", "superhero", "pirate-treasure", "secret-life"] as const;
 
 type PageProps = { params: Promise<{ locale: string }> };
 
@@ -54,6 +52,11 @@ export default async function HomePage({ params }: PageProps) {
   const createUrl = `/${locale}/create`;
   const video = videoCopy[locale];
   const comic = miloComic[locale];
+  const start = (
+    <Link className="ps-button front-start" href={createUrl}>
+      {copy.create}<ArrowRight size={21} aria-hidden="true" />
+    </Link>
+  );
 
   return (
     <main id="main-content" className="ps-home ps-front">
@@ -63,44 +66,123 @@ export default async function HomePage({ params }: PageProps) {
         locale, path: `/${locale}`, title: copy.title, description: copy.description, image: heroImage,
       })} />
       <ProductStructuredData path={`/${locale}`} locale={locale} name={copy.title} description={copy.description} image={heroImage} />
-      <div className="ps-opening">
-        <section className="ps-hero-panel" aria-labelledby="ps-home-title">
-          <div className="ps-hero ps-shell">
-            <div className="ps-hero-content">
-              <h1 id="ps-home-title" className="ps-display">{copy.hero[0]} <span>{copy.hero[1]}</span></h1>
-              <p className="ps-hero-intro">{copy.intro}</p>
-              <div className="ps-actions">
-                <Link className="ps-button" href={createUrl}>{copy.create}<ArrowRight size={19} aria-hidden="true" /></Link>
-                <Link className="ps-button ps-button-outline" href={moviePath(locale)}><Film size={19} aria-hidden="true" />{video.cta}</Link>
+      <section className="front-hero" aria-labelledby="ps-home-title">
+        <div className="front-lead">
+          <h1 id="ps-home-title">
+            <span>{copy.hero[0]}
+              <svg aria-hidden="true" viewBox="0 0 55 56" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round">
+                <path d="M6 26Q10 12 13 6M19 35Q31 21 41 16M27 47Q40 43 51 44"/>
+              </svg>
+            </span>{" "}
+            <em>{copy.hero[1]}</em>
+          </h1>
+          <p>{copy.intro}</p>
+          {start}
+          <ul className="front-notes">
+            <li><Check size={15} aria-hidden="true" />{copy.poster}</li>
+            <li><Check size={15} aria-hidden="true" />{copy.guest}</li>
+          </ul>
+        </div>
+        <div className="front-reel">
+          {reelArt.map(art => {
+            if (art === "movie") return (
+              <div className="reel-center" key={art}>
+                <StoryTrailer locale={locale} watch={copy.watch} title={video.sample} close={copy.closeMovie} />
               </div>
-              <ul className="ps-hero-notes">
-                <li><Check size={16} aria-hidden="true" />{copy.free}</li>
-                <li><Check size={16} aria-hidden="true" />{guide(locale, "free")}</li>
-                <li><Check size={16} aria-hidden="true" />{copy.guest}</li>
-              </ul>
-            </div>
-            <SampleBook locale={locale} />
-          </div>
-        </section>
-        <a className="ps-example-strip" href="#examples">
-          <div className="ps-strip-images" aria-hidden="true">
-            {stripArt.map((art) => (
-              <div key={art}>
-                <Image src={`/art/${art}.webp`} alt="" fill sizes="(max-width: 599px) 33vw, (max-width: 1536px) 17vw, 260px" />
+            );
+            const picture = <Image src={"/art/" + art + ".webp"} alt="" fill sizes="(max-width: 600px) 38vw, (max-width: 1000px) 24vw, (max-width: 1600px) 16vw, 248px" />;
+            if (art === "superhero") return (
+              <div className="reel-tile" key={art}>
+                {picture}<SampleBook locale={locale} linkOnly />
               </div>
+            );
+            return (
+              <Link key={art} className="reel-tile" href={createUrl + "?theme=" + art} aria-label={copy.themes[art].title}>
+                {picture}
+                <span aria-hidden="true">{copy.themes[art].title}<ArrowUpRight size={18} /></span>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+      <div className="ps-sticky-create"><CreatorLinks locale={locale} /></div>
+
+      <section id="examples" className="front-library ps-block" aria-labelledby="ps-gallery-title">
+        <div className="ps-shell">
+          <header id="themes" className="ps-section-head">
+            <h2 id="ps-gallery-title" className="ps-display">{copy.galleryTitle}</h2>
+            <p>{copy.galleryIntro}</p>
+          </header>
+          <div className="story-links">
+            {giftStories.map(id => (
+              <Link key={id} href={createUrl + "?story=" + id}>
+                <span className="story-art">
+                  <Image src={"/art/" + giftArt[id] + ".webp"} data-cover={id} alt="" fill sizes="(max-width: 800px) 45vw, (max-width: 1320px) 23vw, 292px" />
+                </span>
+                <h3>{adventureName(locale, id)}<ArrowUpRight aria-hidden="true" size={20}/></h3>
+                <p>{synopsis({ ...newProfile(locale), adventure: id })}</p>
+              </Link>
             ))}
           </div>
-          <span className="ps-example-label">{copy.examples}<ArrowDown size={13} aria-hidden="true" /></span>
-        </a>
-      </div>
-      <div className="ps-sticky-create"><CreatorLinks locale={locale} /></div>
+          <details className="more-art">
+            <summary>{copy.more}<Plus size={20} aria-hidden="true" /></summary>
+            <div className="ps-theme-grid">
+              {themes.map((theme) => {
+                const story = copy.themes[theme];
+                return (
+                  <article className="ps-theme-card" key={theme}>
+                    <Link href={`${createUrl}?theme=${theme}`}>
+                      <AdventureCover locale={locale} theme={theme} />
+                      <div className="ps-theme-content">
+                        <h3>{story.title}</h3>
+                        <p>{story.body}</p>
+                        <span className="ps-text-link">{copy.choose}<ArrowUpRight size={17} aria-hidden="true" /></span>
+                      </div>
+                    </Link>
+                  </article>
+                );
+              })}
+            </div>
+          </details>
+          <details className="more-art" id="styles">
+            <summary>{copy.styleTitle}<Plus size={20} aria-hidden="true" /></summary>
+            <div className="ps-three-col ps-style-grid">
+              {styleOrder.map((style) => {
+                const sample = copy.styles[style];
+                return (
+                  <Link className="ps-style-card" href={`${createUrl}?style=${style}`} key={style}>
+                    <div className="ps-style-image">
+                      <Image src={`/art/${style}.webp`} alt={sample.alt} fill sizes="(max-width: 599px) 92vw, (max-width: 899px) 31vw, 375px" />
+                    </div>
+                    <div className="ps-style-content">
+                      <div><h3>{sample.title}</h3><p>{sample.body}</p></div>
+                      <ArrowUpRight size={23} aria-hidden="true" />
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section id="how-it-works" className="front-steps ps-shell" aria-labelledby="ps-process-title">
+        <h2 id="ps-process-title" className="ps-display">{copy.processTitle}</h2>
+        <ol>
+          {copy.steps.map((step, index) => (
+            <li key={step.title}>
+              <span aria-hidden="true">{index + 1}</span>
+              <div><h3>{step.title}</h3><p>{step.body}</p></div>
+            </li>
+          ))}
+        </ol>
+      </section>
 
       <div className="ps-shell ps-showcase" id="video">
         <section className="ps-showcase-card movie-spotlight" aria-labelledby="movie-title">
           <header>
             <span className="showcase-kicker"><Clapperboard size={19} aria-hidden="true" />{phrase(locale, "video")}</span>
             <h2 id="movie-title" className="ps-display">{video.sampleTitle}</h2>
-            <p>{video.pitch}</p>
           </header>
           <div className="movie-stage">
             <Image src="/art/real-pet.webp" alt="" width={190} height={238} sizes="200px" />
@@ -113,7 +195,6 @@ export default async function HomePage({ params }: PageProps) {
           <header>
             <span className="showcase-kicker"><BookOpen size={19} aria-hidden="true" />{comic.label}</span>
             <h2 id="comic-title" className="ps-display">{comic.title}</h2>
-            <p>{comic.intro}</p>
           </header>
           <SampleReader
             pages={comic.pages.map(([caption, dialogue], index) => ({
@@ -128,97 +209,14 @@ export default async function HomePage({ params }: PageProps) {
         </section>
       </div>
 
-      <section className="ps-transform ps-shell ps-block" aria-labelledby="ps-transform-title">
-        <div>
-          <h2 id="ps-transform-title" className="ps-display">{copy.transform.title}</h2>
-          <p>{copy.transform.body}</p>
-        </div>
-        <Compare before={copy.transform.before} after={copy.transform.after} label={copy.transform.slider} example={copy.example} />
-      </section>
-
-      <section id="examples" className="ps-gallery ps-block" aria-labelledby="ps-gallery-title">
-        <div className="ps-shell">
-          <header id="themes" className="ps-section-head">
-            <h2 id="ps-gallery-title" className="ps-display">{copy.galleryTitle}</h2>
-            <p>{copy.galleryIntro}</p>
-          </header>
-          <div className="story-links">
-            {giftStories.map(id => <Link key={id} href={createUrl + "?story=" + id}>
-              <Image src={"/art/" + giftArt[id] + ".webp"} alt="" width={84} height={84}/>
-              {adventureName(locale, id)}
-              <ArrowUpRight aria-hidden="true" size={16}/>
-            </Link>)}
-          </div>
-          <div className="ps-theme-grid">
-            {themes.map((theme) => {
-              const story = copy.themes[theme];
-              return (
-                <article className="ps-theme-card" key={theme}>
-                  <Link href={`${createUrl}?theme=${theme}`}>
-                    <AdventureCover locale={locale} theme={theme} />
-                    <div className="ps-theme-content">
-                      <p className="ps-art-caption">{copy.example}</p>
-                      <h3>{story.title}</h3>
-                      <p>{story.body}</p>
-                      <span className="ps-text-link">{copy.choose}<ArrowUpRight size={17} aria-hidden="true" /></span>
-                    </div>
-                  </Link>
-                </article>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      <section id="how-it-works" className="ps-shell ps-block ps-process" aria-labelledby="ps-process-title">
-        <header className="ps-section-head">
-          <h2 id="ps-process-title" className="ps-display">{copy.processTitle}</h2>
-        </header>
-        <ol className="ps-steps ps-three-col">
-          {copy.steps.map((step, index) => (
-            <li key={step.title}>
-              <div className="ps-step-image">
-                <Image src={stepImages[index]} alt="" fill sizes="(max-width: 599px) 92vw, (max-width: 950px) 31vw, 394px" />
-                <span className="ps-example-label">{copy.example}</span>
-              </div>
-              <h3>{step.title}</h3>
-              <p>{step.body}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      <section id="styles" className="ps-styles ps-block" aria-labelledby="ps-styles-title">
-        <div className="ps-shell">
-          <header className="ps-section-head">
-            <h2 id="ps-styles-title" className="ps-display">{copy.styleTitle}</h2>
-            <p>{copy.styleIntro}</p>
-          </header>
-          <div className="ps-three-col ps-style-grid">
-            {styleOrder.map((style) => {
-              const sample = copy.styles[style];
-              return (
-                <Link className="ps-style-card" href={`${createUrl}?style=${style}`} key={style}>
-                  <div className="ps-style-image">
-                    <Image src={`/art/${style}.webp`} alt={sample.alt} fill sizes="(max-width: 599px) 92vw, (max-width: 899px) 31vw, 375px" />
-                    <span className="ps-example-label">{copy.example}</span>
-                  </div>
-                  <div className="ps-style-content">
-                    <div><h3>{sample.title}</h3><p>{sample.body}</p></div>
-                    <ArrowUpRight size={23} aria-hidden="true" />
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
       <Pricing locale={locale} />
 
       <section id="faq" className="ps-faq ps-block" aria-labelledby="ps-faq-title">
         <div className="ps-shell ps-faq-inner">
-          <h2 id="ps-faq-title" className="ps-display">{copy.faqTitle}</h2>
+          <div>
+            <h2 id="ps-faq-title" className="ps-display">{copy.faqTitle}</h2>
+            <Compare before={copy.transform.before} after={copy.transform.after} label={copy.transform.slider} example={copy.example} />
+          </div>
           <div className="ps-questions">
             {copy.faq.map((question) => (
               <details key={question.title}>
@@ -230,22 +228,11 @@ export default async function HomePage({ params }: PageProps) {
         </div>
       </section>
 
-      <section className="ps-shell ps-trust">
-        <div className="ps-three-col">
-          {copy.trust.map((item, index) => {
-            const Icon = trustIcons[index];
-            return <div key={item.title} className="ps-trust-item"><Icon size={24} aria-hidden="true" /><h2>{item.title}</h2><p>{item.body}</p></div>;
-          })}
-        </div>
-        <Link className="ps-text-link" href={`/${locale}/legal/privacy`}>{copy.privacyLink}<ArrowUpRight size={16} aria-hidden="true" /></Link>
-      </section>
-
       <section className="ps-final" aria-labelledby="ps-final-title">
         <div className="ps-shell">
           <PawPrint size={37} aria-hidden="true" />
-          <h2 id="ps-final-title" className="ps-display">{copy.last.title}</h2>
-          <p>{copy.last.body}</p>
-          <Link className="ps-button ps-button-light" href={createUrl}>{copy.create}<ArrowRight size={19} aria-hidden="true" /></Link>
+          <h2 id="ps-final-title" className="ps-display">{copy.finish}</h2>
+          {start}
         </div>
       </section>
 

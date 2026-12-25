@@ -133,7 +133,8 @@ async function checkFit(page) {
       return box.right < (nav.width ? nav.left : language.left) && box.height > 0;
     }), "Header wordmark collides with controls");
     const locale = new URL(page.url()).pathname.split("/")[1];
-    const actions = page.locator(".site-header .site-creator-links a");
+    const mobileHome = await page.locator(".ps-sticky-create").isVisible();
+    const actions = page.locator((mobileHome ? ".ps-sticky-create" : ".site-header") + " .site-creator-links a");
     assert.deepEqual(await actions.evaluateAll(links => links.map(link => link.getAttribute("href"))),
       [`/${locale}/pet-video-maker`, `/${locale}/create`]);
     assert.ok(await actions.evaluateAll(links => links.every(link => {
@@ -320,7 +321,9 @@ try {
     assert.deepEqual(await page.locator(".ps-theme-grid a").evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
       adventures.map((theme) => `/${locale}/create?theme=${theme}`));
     assert.equal(await page.locator(".ps-theme-grid .book-jacket").count(), 6);
-    assert.equal(await page.locator(".story-links a[href*=story]").count(), 8);
+    const stories = ["found-me", "golden-butterfly", "human-birthday", "favorite-person", "first-adventure", "talk", "my-eyes", "by-your-side"];
+    assert.deepEqual(await page.locator(".story-links a").evaluateAll(links => links.map(link => link.getAttribute("href"))),
+      stories.map(id => "/" + locale + "/create?story=" + id));
     await checkShowcase(page, locale, 1440);
     const prices = page.locator("#pricing");
     const comicLinks = await prices.locator('.ps-plan a[href*="offer="]').evaluateAll(links => links.map(link => link.href));
@@ -347,6 +350,8 @@ try {
       }
     }
     const shared = comicFeatures(locale, "basic");
+    await prices.locator("details.more-art > summary").click();
+    assert.ok(await prices.locator(".ps-contents").isVisible());
     assert.deepEqual(await prices.locator(".ps-contents h4").allTextContents(),
       [shared.video, shared.reader, shared.choices, shared.covers]);
     assert.equal(await prices.locator(".ps-contents .book-jacket").count(), 1);
@@ -358,15 +363,36 @@ try {
     assert.match(await prices.locator(".ps-plan-video .ps-included-video").innerText(), /1 [mM]in.*1080p/);
     assert.match(await prices.locator(".ps-plan-bundle .ps-included-video").innerText(), /1 [mM]in.*1080p/);
     assert.match(await prices.locator(".ps-plan-premium .ps-included-video").innerText(), /2 [mM]in.*1080p/);
-    assert.equal(await page.locator(`.ps-hero a[href="/${locale}/pet-video-maker"]`).count(), 1);
+    assert.equal(await page.locator(".front-lead a").getAttribute("href"), "/" + locale + "/create");
     assert.equal(await page.locator(".site-header .site-video-cta").innerText(),
-      await page.locator(`.ps-hero a[href="/${locale}/pet-video-maker"]`).innerText());
+      await page.locator(".movie-spotlight .ps-button").innerText());
+    const trailer = page.locator(".reel-film");
+    const modal = page.locator(".reel-dialog");
+    assert.equal(await modal.locator("video").count(), 0);
+    await trailer.click();
+    await modal.locator("video").waitFor();
+    assert.equal(await modal.locator("video").getAttribute("src"), "/video/milo-story-" + locale + ".mp4");
+    await page.waitForFunction(() => document.querySelector(".reel-dialog video")?.currentTime > 0);
+    await page.keyboard.press("Escape");
+    await modal.locator("video").waitFor({ state: "detached" });
+    assert.ok(await trailer.evaluate(el => el === document.activeElement));
     const comicAnswers = page.locator("#faq details");
     await comicAnswers.nth(1).locator("summary").click();
     const answer = comicAnswers.nth(1).locator("p");
     assert.ok(await answer.isVisible());
     assert.match(await answer.innerText(), /18.+24.+PDF/);
     await checkFit(page);
+
+    // A homepage choice should be visible immediately and retained through the gift questions.
+    const tile = page.locator('.story-links a[href$="story=golden-butterfly"]');
+    const picked = await tile.locator("h3").innerText();
+    await tile.click();
+    await page.locator('[data-question="recipient"] .story-picked').waitFor();
+    assert.equal(await page.locator(".story-picked").innerText(), picked);
+    for (const step of ["recipient", "occasion"]) {
+      await page.locator('[data-question="' + step + '"] .story-answers button').first().click();
+    }
+    assert.equal(await page.locator('input[name="gift-story"]:checked').inputValue(), "golden-butterfly");
     await page.goto(`${origin}/${locale}/pet-video-maker`);
     assert.equal(await page.locator("html").getAttribute("lang"), lang);
     assert.equal(await page.locator("h1").count(), 1);
@@ -432,7 +458,7 @@ try {
   await page.locator(".site-header").getByRole("link", { name: "Créer ma vidéo IA" }).waitFor();
   await page.goto(`${origin}/en`);
   await page.evaluate(() => document.fonts.ready);
-  await page.locator(".ps-opening img").evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
+  await page.locator(".front-hero img").evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
   await page.screenshot({ path: path.join(output, "pawstory-desktop.png"), fullPage: false });
   const showcase = page.locator("#video");
   await showcase.scrollIntoViewIfNeeded();
@@ -468,11 +494,13 @@ try {
   await page.keyboard.press("Escape");
   await book.waitFor({ state: "hidden" });
   assert.ok(await sample.evaluate((element) => document.activeElement === element));
+  await page.locator("details:has(.ps-theme-grid) > summary").click();
   const shelf = page.locator(".ps-theme-grid");
   await shelf.scrollIntoViewIfNeeded();
   await shelf.locator("img").evaluateAll((images) => Promise.all(images.map((image) => image.decode())));
   await shelf.screenshot({ path: path.join(output, "pawstory-books.png") });
   const comparison = page.locator("#pricing");
+  await comparison.locator("details.more-art > summary").click();
   await comparison.scrollIntoViewIfNeeded();
   await comparison.locator("img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
   await comparison.screenshot({ path: path.join(output, "pawstory-pricing.png") });
@@ -488,17 +516,26 @@ try {
   await mobile.addCookies([{ name: "pawstory_consent", value: "essential", url: origin }]);
   const phone = await mobile.newPage();
   phone.on("pageerror", (error) => browserErrors.push(error.message));
-  for (const width of [320, 360, 768, 951, 960, 1440, 390]) {
+  for (const width of [320, 360, 650, 768, 951, 960, 1440, 390]) {
     await phone.setViewportSize({ width, height: 844 });
     for (const locale of Object.keys(languages)) {
       await phone.goto(`${origin}/${locale}`);
       await checkFit(phone);
       await checkShowcase(phone, locale, width);
       const stickyVideo = phone.locator(".ps-sticky-create .site-video-cta");
-      assert.equal(await stickyVideo.isVisible(), width < 600);
+      assert.equal(await stickyVideo.isVisible(), width <= 650);
+      const start = await phone.locator(".front-lead .front-start").boundingBox();
+      assert.ok(start && start.x >= 0 && start.x + start.width <= width && start.y + start.height < 550, "Story starter should be visible on arrival");
+      assert.ok(await phone.locator(".reel-film").isVisible());
+      assert.ok(await phone.locator(".story-links a").evaluateAll(links =>
+        links.every(el => el.scrollWidth <= el.clientWidth + 1)), "Story title overflows in " + locale + " at " + width);
       assert.equal(await stickyVideo.getAttribute("href"), `/${locale}/pet-video-maker`);
       await checkPricingLayout(phone, locale, width);
       if (width === 390) {
+        await phone.locator(".front-lead .front-start").tap();
+        await phone.locator('[data-question="recipient"]').waitFor();
+        assert.equal(await phone.locator(".story-picked").count(), 0);
+        await phone.goto(origin + "/" + locale);
         await stickyVideo.click();
         await phone.waitForURL(`${origin}/${locale}/pet-video-maker`);
       } else {
@@ -510,14 +547,19 @@ try {
   await phone.goto(`${origin}/en`);
   const previewsAvailable = await phone.locator('#pricing a[href^="/en/create"]').count() > 0;
   await phone.evaluate(() => document.fonts.ready);
-  for (const image of await phone.locator("main img").all()) {
+  await phone.locator("main details.more-art").evaluateAll(nodes => nodes.forEach(n => n.open = true));
+  for (const image of await phone.locator("main img:visible").all()) {
     await image.scrollIntoViewIfNeeded();
     await image.evaluate((element) => element.decode());
   }
+  await phone.locator("main details.more-art").evaluateAll(nodes => nodes.forEach(n => n.open = false));
   await phone.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await checkFit(phone);
   await phone.screenshot({ path: path.join(output, "pawstory-mobile.png"), fullPage: true });
   await phone.screenshot({ path: path.join(output, "pawstory-mobile-hero.png") });
+  await phone.locator(".reel-film").tap();
+  await phone.getByRole("button", { name: "Close movie" }).tap();
+  await phone.locator(".reel-dialog").waitFor({ state: "hidden" });
   await phone.getByRole("button", { name: /Read a sample/ }).click();
   await phone.getByRole("dialog").getByText(/tiny squeak/).waitFor();
   await phone.getByRole("button", { name: "Close book" }).click();
