@@ -1,4 +1,5 @@
 import "server-only";
+import { siteUrl } from "@/lib/brand";
 import { z } from "zod";
 import { GenerationError } from "./config";
 import { type QueueReceipt, queueReceiptSchema } from "./schemas";
@@ -89,7 +90,11 @@ function cdnToken() {
 }
 
 export async function submitFal(model: string, payload: object, preview: boolean, video = false) {
-  const response = await queueFetch(new URL(`/${model}`, queueOrigin), { payload, preview, video });
+  const endpoint = new URL(`/${model}`, queueOrigin);
+  if (preview && !video && process.env.VERCEL_ENV === "production") {
+    endpoint.searchParams.set("fal_webhook", siteUrl + "/api/webhooks/fal-preview");
+  }
+  const response = await queueFetch(endpoint, { payload, preview, video });
   if (response.status >= 500) throw new GenerationError("image_submission_unconfirmed", false, true);
   if (!response.ok) throw new GenerationError("image_submission_rejected", response.status === 429);
   try {

@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { pageWidth, plans, type ProjectInput, storedThemes } from "../core";
 import { db, putPrivate, readPrivate, signPrivate } from "../server/db";
@@ -20,6 +21,7 @@ export type GenerationJob = {
   progress: number;
   failures: number;
   deadline_at: string;
+  created_at?: string;
   run_token: string;
   budget_cents: number;
   estimated_cents: number;
@@ -59,6 +61,13 @@ const itemSchema = z.object({
 type SourcePhoto = { pet_index: number; position: number; object_path: string };
 type IllustrationTask = { key: string; scene: string; cover: boolean };
 
+function previewCheckpoint(state: GenerationState) {
+  if (state.illustrations.cover?.artPath) return { stage: "composing", progress: 85 };
+  if (state.illustrations.cover?.receipt) return { stage: "illustrations", progress: 53 };
+  if (state.preview) return { stage: "illustrations", progress: 30 };
+  return { stage: "character", progress: 6 };
+}
+
 class Progress {
   state: GenerationState;
   private spend: number;
@@ -77,7 +86,9 @@ class Progress {
     const facts = { ...state, spendOverageCents: spend - charged || undefined };
     const now = new Date().toISOString();
     const { data, error } = await db().from("generation_jobs")
-      .update({ state: facts, estimated_cents: charged, updated_at: now })
+      .update({ state: facts, estimated_cents: charged, updated_at: now,
+        ...(this.job.kind === "preview" && previewCheckpoint(facts)),
+      })
       .eq("id", this.job.id).eq("run_token", this.job.run_token).eq("status", "running")
       .gt("deadline_at", now).gt("lease_expires_at", now).select("id").maybeSingle();
     if (error) throw new GenerationError("generation_state_unavailable", true);
@@ -159,15 +170,22 @@ async function loadAcceptedPreview(id: string) {
   return { title: data.title, intro: data.intro, ...previewReferenceSchema.parse(data.character) };
 }
 
-async function collectArtwork(progress: Progress, tasks: IllustrationTask[], quality: ArtQuality, prefix: string) {
+async function collectArtwork(progress: Progress, tasks: IllustrationTask[], quality: ArtQuality, prefix: string, pollUntil = 0) {
   const active = tasks.filter(({ key }) => {
     const image = progress.state.illustrations[key];
     return image?.receipt && !image.artPath;
   });
   if (!active.length) return;
+  let previewBytes: Buffer | undefined;
   const settled = await Promise.allSettled(active.map(async ({ key }) => {
     const image = progress.state.illustrations[key];
-    const output = await imageProvider.retrieve(image.receipt!);
+    let output = await imageProvider.retrieve(image.receipt!);
+    // The receipt is already durable. Only poll the existing request, never
+    // spend again on a timeout. Hard bound keeps room for storage and commit.
+    for (let i = 0; output.status === "waiting" && Date.now() < pollUntil && i < 26; i++) {
+      await sleep(1200);
+      output = await imageProvider.retrieve(image.receipt!);
+    }
     if (output.status === "waiting") return image;
     if (output.status === "failed") {
       if (output.canRetry && image.tried < 2) return { ...image, receipt: undefined };
@@ -176,6 +194,7 @@ async function collectArtwork(progress: Progress, tasks: IllustrationTask[], qua
     const artPath = `${prefix}/${key}-art.jpg`;
     const bytes = await normalizeArtwork(output.bytes, quality);
     await putPrivate(artPath, bytes, jpeg);
+    if (quality === "preview") previewBytes = bytes;
     return { ...image, artPath, providerUsage: output.usage };
   }));
   const illustrations = { ...progress.state.illustrations };
@@ -192,9 +211,11 @@ async function collectArtwork(progress: Progress, tasks: IllustrationTask[], qua
   }
   await progress.save({ ...progress.state, illustrations }, costAdjustment, true);
   if (firstError) throw firstError;
+  return previewBytes;
 }
 
-async function queueArtwork({ progress, tasks, quality, project, characters, anchor, sameTheme }: {
+async function queueArtwork({ progress, tasks, quality, project, characters, anchor, sameTheme, references }: {
+  references?: Awaited<ReturnType<typeof loadReferences>>;
   progress: Progress;
   tasks: IllustrationTask[];
   quality: ArtQuality;
@@ -214,7 +235,7 @@ async function queueArtwork({ progress, tasks, quality, project, characters, anc
   if (selected.some(({ key }) => (current[key]?.tried ?? 0) >= 2)) {
     throw new GenerationError("image_generation_failed", false);
   }
-  const refs = await loadReferences(progress.job.project_id, project, quality === "preview");
+  const refs = references ?? await loadReferences(progress.job.project_id, project, quality === "preview");
   const urls = refs.map(({ url }) => url);
   if (anchor) urls.push(await signPrivate(anchor, referenceLinkSeconds));
   const illustrations = { ...current };
@@ -229,6 +250,7 @@ async function queueArtwork({ progress, tasks, quality, project, characters, anc
     prompt: illustrationPrompt({ project, characters, referenceIndexes, scene, cover, hasAnchor: !!anchor, sameTheme }),
     referenceUrls: urls,
     quality,
+    simplePreview: quality === "preview" && project.pets.length === 1 && !project.idea?.trim(),
     aspectRatio: cover ? "3:4" : "4:3",
     sceneKey: `${progress.job.id}/${key}`,
   })));
@@ -256,22 +278,24 @@ async function queueArtwork({ progress, tasks, quality, project, characters, anc
 
 async function advancePreview(progress: Progress, project: ProjectInput) {
   const prefix = `${progress.job.project_id}/previews`;
-  const draft = progress.state.preview;
-  if (!draft) {
-    const refs = await loadReferences(progress.job.project_id, project, true);
-    await progress.runLlm(() => writePreview(project, refs), (preview) => ({ preview }));
-    return progress.next("illustrations", 30);
+  const started = Date.now();
+  let refs: Awaited<ReturnType<typeof loadReferences>> | undefined;
+  if (!progress.state.preview) {
+    const references = await loadReferences(progress.job.project_id, project, true);
+    refs = references;
+    await progress.runLlm(() => writePreview(project, references), (preview) => ({ preview }));
   }
+  const draft = progress.state.preview!;
   const cover = { key: coverKey, scene: draft.coverScene, cover: true };
-  await collectArtwork(progress, [cover], "preview", prefix);
+  // Reuse all the same signed, high-detail references. A saved receipt or
+  // artwork makes queueArtwork a no-op after a retry or lease handoff.
+  await queueArtwork({ progress, tasks: [cover], quality: "preview", project, characters: draft.characters, sameTheme: true, references: refs });
+  const pollUntil = Math.min(started + 40_000, Date.now() + 31_000, Date.parse(progress.job.deadline_at) - 15_000);
+  const fresh = await collectArtwork(progress, [cover], "preview", prefix, pollUntil);
   const artPath = progress.state.illustrations[coverKey]?.artPath;
-  if (!artPath) {
-    await queueArtwork({ progress, tasks: [cover], quality: "preview", project, characters: draft.characters, sameTheme: true });
-    return progress.next("illustrations", 53, 12);
-  }
-  if (progress.job.stage !== "composing") return progress.next("composing", 85);
+  if (!artPath) return progress.next("illustrations", 53, 0);
   const coverPath = `${prefix}/cover.jpg`;
-  const bytes = await renderArtwork(coverLayout(draft.title, "", project.locale, true), await readPrivate(artPath), 900);
+  const bytes = await renderArtwork(coverLayout(draft.title, "", project.locale, true), fresh ?? await readPrivate(artPath), 900);
   await putPrivate(coverPath, bytes, jpeg);
   return {
     ...progress.next("completed", 100),
@@ -374,11 +398,11 @@ async function advanceComic(progress: Progress, project: ProjectInput) {
   };
 }
 
-export async function advanceJob(job: GenerationJob): Promise<JobAdvance> {
+export async function advanceJob(job: GenerationJob, interactive = false): Promise<JobAdvance> {
   if (Date.parse(job.deadline_at) <= Date.now()) throw new GenerationError("generation_timed_out", false);
   try {
     const progress = new Progress(job);
-    if (job.stage === "pending") return progress.next(job.kind === "preview" ? "character" : "story", 6);
+    if (job.stage === "pending" && !(interactive && job.kind === "preview")) return progress.next(job.kind === "preview" ? "character" : "story", 6);
     const project = await loadProject(job.project_id);
     if (job.kind === "preview") return await advancePreview(progress, project);
     return await advanceComic(progress, project);

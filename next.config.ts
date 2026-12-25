@@ -9,6 +9,8 @@ const privateHeaders = [
 const config: NextConfig = {
   poweredByHeader: false,
   outputFileTracingIncludes: {
+    "/api/webhooks/fal-preview": ["./lib/generation/fonts/**/*"],
+    "/api/preview": ["./lib/generation/fonts/**/*"],
     "/api/cron": ["./lib/generation/fonts/**/*"],
     "/api/orders/*/asset": ["./lib/generation/book-frames/*"],
   },

@@ -44,7 +44,7 @@ export default async function LocaleLayout({ children, params }: {
     <html lang={languageTags[locale]}>
       <head>{pixelId && <MetaPixelHead id={pixelId} />}</head>
       <body>
-        {pixelId && <MetaPixelFallback />}
+        {pixelId && <MetaPixelFallback locale={locale} />}
         <a className="site-skip" href="#page-content">{phrase(locale, "skip")}</a>
         <SiteHeader locale={locale} />
         <div id="page-content" tabIndex={-1}>{children}</div>

@@ -10,12 +10,13 @@ export const expectedPixel = process.env.NEXT_PUBLIC_META_PIXEL_ID?.trim() || "2
 // The real SDK never executes and no test event can reach an ad account.
 export async function checkPixel(browser, dispatch, origin, { live = false } = {}) {
   const { locales } = await tsImport("../lib/core.ts", import.meta.url);
+  const { navigationEvents } = await tsImport("../lib/marketing/meta-events.ts", import.meta.url);
   const { landingPath } = await tsImport("../lib/marketing/landing-paths.ts", import.meta.url);
   const html = live ? "" : await readFile(".next/server/app/en.html", "utf8");
   const id = live ? expectedPixel : html.split("</head>")[0].match(/fbq\('init', '(\d+)'\)/)?.[1];
   for (const locale of locales) {
     try {
-      await checkLocale(browser, dispatch, origin, id, locale, landingPath(locale, "cat"));
+      await checkLocale(browser, dispatch, origin, id, locale, landingPath(locale, "cat"), navigationEvents);
     } catch (error) {
       throw new Error("Meta Pixel check failed on /" + locale, { cause: error });
     }
@@ -25,7 +26,7 @@ export async function checkPixel(browser, dispatch, origin, { live = false } = {
     : "Local build passed the five-language check for no advertising requests with the Pixel omitted. Run npm run test:pixel:live for production.");
 }
 
-async function checkLocale(browser, dispatch, origin, id, locale, cat) {
+async function checkLocale(browser, dispatch, origin, id, locale, cat, navigationEvents) {
   const home = "/" + locale;
   const context = await browser.newContext({ reducedMotion: "reduce", serviceWorkers: "block",
     viewport: { width: ["en", "fr"].includes(locale) ? 1280 : 375, height: 820 } });
@@ -37,7 +38,17 @@ async function checkLocale(browser, dispatch, origin, id, locale, cat) {
     const url = new URL(request.url());
     if (url.origin === origin) {
       // Keep this test out of first-party analytics and server-side conversions.
-      if (url.pathname === "/api/analytics") return route.fulfill({ status: 204 });
+      if (url.pathname === "/api/analytics") {
+        if (request.method() === "POST") {
+          const data = request.postDataJSON();
+          if (data.event === "pixel_navigation") {
+            assert.doesNotMatch(JSON.stringify(data), /fixture|private|token|preview|utm_/);
+            assert.equal(data.locale, locale);
+            return route.fulfill({ json: { events: navigationEvents(locale, data.path, data.navigationId, data.properties.offer) } });
+          }
+        }
+        return route.fulfill({ status: 204 });
+      }
       if (url.pathname === "/api/recover" && request.method() === "POST" && request.postDataJSON().token === "fixture") {
         return route.fulfill({ status: 404, json: { error: "notFound" } });
       }
@@ -55,7 +66,9 @@ async function checkLocale(browser, dispatch, origin, id, locale, cat) {
       return route.fulfill({ contentType: "application/javascript", body: "/* use the fbq queue */" });
     }
     if (url.origin + url.pathname === "https://www.facebook.com/tr/") {
-      beacons.push(Object.fromEntries(url.searchParams));
+      assert.match(url.searchParams.get("eid"), /^[a-f0-9-]{36}(-product)?$/);
+      assert.doesNotMatch(url.href, /fixture|private|token|preview|utm_/);
+      beacons.push({ id: url.searchParams.get("id"), ev: url.searchParams.get("ev"), dl: url.searchParams.get("dl") });
       return route.fulfill({ status: 204 });
     }
     issues.push(url.origin);
@@ -90,12 +103,16 @@ async function checkLocale(browser, dispatch, origin, id, locale, cat) {
       return;
     }
     await choose(2);
+    await page.waitForFunction(() => window.fbq?.queue.some(args => args[1] === "PageView"));
     assert.equal(await page.locator('head script[src*="fbevents.js"]').count(), 1);
-    assert.deepEqual((await calls()).filter(([cmd]) => ["init", "track"].includes(cmd)),
+    assert.deepEqual((await calls()).filter(([cmd]) => ["init", "track"].includes(cmd)).map(args => args.slice(0, 2)),
       [["init", id], ["track", "PageView"]]);
     await page.locator('a[href="' + cat + '"]').first().click();
     await page.waitForFunction(() => window.fbq?.queue.some(args => args[1] === "ViewContent"));
     assert.equal(scripts, 1);
+    const tracked = (await calls()).filter(([cmd]) => cmd === "track");
+    for (const args of tracked) assert.match(args[3].eventID, /^[a-f0-9-]{36}(-product)?$/);
+    assert.equal(new Set(tracked.map(args => args[3].eventID)).size, 3);
     assert.deepEqual((await calls()).filter(([cmd]) => cmd === "track").map(args => args[1]),
       ["PageView", "PageView", "ViewContent"]);
     await page.evaluate(() => { document.cookie = "_fbc=fixture; Domain=mypawstory.app; Path=/; Secure"; });
@@ -117,11 +134,11 @@ async function checkLocale(browser, dispatch, origin, id, locale, cat) {
       assert.equal(await page.evaluate(() => typeof window.fbq), "undefined");
     }
     assert.equal(scripts, 1);
-    const event = (path, ev = "PageView") => ({ id, ev, dl: origin + path, noscript: "1" });
+    const event = (path, ev = "PageView") => ({ id, ev, dl: origin + path });
     // A returning visitor can change the saved choice from the cookies page.
     await page.goto(origin + home + "/legal/cookies");
     await page.waitForFunction(() => window.fbq?.queue.some(args => args[1] === "PageView"));
-    assert.deepEqual((await calls()).filter(([cmd]) => ["init", "track"].includes(cmd)),
+    assert.deepEqual((await calls()).filter(([cmd]) => ["init", "track"].includes(cmd)).map(args => args.slice(0, 2)),
       [["init", id], ["track", "PageView"]]);
     const preferences = page.locator(".ps-legal article button.ps-button");
     await preferences.click();
@@ -133,7 +150,9 @@ async function checkLocale(browser, dispatch, origin, id, locale, cat) {
     assert.deepEqual(await calls(), []);
     assert.equal(scripts, 2);
     assert.deepEqual(beacons, [
-      event(home + "/create"), event(home + "/create"), event(home + "/recover"), event(home + "/pet-video-maker"),
+      event(home + "/create"), event(home + "/create", "ViewContent"),
+      event(home + "/create"), event(home + "/create", "ViewContent"), event(home + "/recover"),
+      event(home + "/pet-video-maker"), event(home + "/pet-video-maker", "ViewContent"),
       event(cat), event(cat, "ViewContent"),
     ]);
     assert.deepEqual(issues, []);

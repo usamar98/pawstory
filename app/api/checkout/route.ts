@@ -10,7 +10,8 @@ import { setting, videoEnabled } from "@/lib/server/config";
 import { db, rpc } from "@/lib/server/db";
 import { checkoutSchema } from "@/lib/server/input";
 import { assertOrigin, errorResponse, ipHash, noStore, rateLimit, readJson, RequestError, session } from "@/lib/server/security";
-import { saveMarketingCheckout } from "@/lib/server/meta";
+import type Stripe from "stripe";
+import { marketingStep, saveMarketingCheckout } from "@/lib/server/meta";
 import { stripeClient } from "@/lib/server/stripe";
 import { createComicCheckout } from "@/lib/server/checkout-payments";
 
@@ -54,11 +55,22 @@ export async function POST(request: Request) {
     await recordOffer(orderId, locale, offer, !!sessionId, petCount);
     if (offer !== "comic") await bindBundleVideo(orderId, hash, ipHash(request), !!sessionId, video);
     const orderUrl = `/${locale}/orders/${orderId}`;
-    const saveConsent = (live: boolean) => saveMarketingCheckout(request, hash, orderId, locale, live)
-      .catch(() => console.warn("Marketing receipt unavailable"));
+    const marketing = async (checkout: Stripe.Checkout.Session, fresh: boolean) => {
+      if (!checkout.url || checkout.status !== "open" || checkout.mode !== "payment" ||
+        checkout.client_reference_id !== orderId || checkout.metadata?.order_id !== orderId ||
+        checkout.amount_subtotal !== amount || checkout.currency !== market.currency) return [];
+      try {
+        const steps = fresh && standalone
+          ? await marketingStep(request, hash, locale, projectId, "PhotoAdded", true) : [];
+        const events = await saveMarketingCheckout(request, hash, orderId, locale, checkout.livemode, {
+          offer, email, cents: checkout.amount_total ?? amount, currency: market.currency, fresh,
+        });
+        return [...steps, ...events];
+      } catch { console.warn("Marketing receipt unavailable"); return []; }
+    };
     if (sessionId) {
       const existing = await stripe.checkout.sessions.retrieve(sessionId);
-      if (existing.status === "open" && existing.url) await saveConsent(existing.livemode);
+      if (existing.status === "open" && existing.url) await marketing(existing, false);
       return noStore({ url: existing.status === "open" && existing.url ? existing.url : orderUrl });
     }
 
@@ -85,7 +97,7 @@ export async function POST(request: Request) {
     if (error) throw error;
     const { data: saved, error: saveError } = await db().from("orders").select("stripe_session_id").eq("id", orderId).single();
     if (saveError || saved.stripe_session_id !== checkout.id) throw new Error("Stripe session could not be bound to order");
-    await saveConsent(checkout.livemode);
-    return noStore({ url: checkout.url });
+    const events = await marketing(checkout, true);
+    return noStore({ url: checkout.url, ...(events.length && { events }) });
   } catch (error) { return errorResponse(error); }
 }

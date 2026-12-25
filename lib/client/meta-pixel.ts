@@ -1,61 +1,93 @@
-import { siteUrl, type Locale } from "@/lib/core";
-import { comicIntent, findIntent, legalPages } from "@/lib/marketing/landing-paths";
-import { browserConsent } from "./analytics";
+import { offers, siteUrl, type Locale } from "@/lib/core";
+import { pixelPath, privateSurface, type BrowserEvent } from "../marketing/meta-events";
+import { browserConsent } from "./consent";
+
+export { pixelPath, privateSurface };
 
 declare global {
   interface Window {
-    pawstoryPixel?: (offer: boolean) => void;
+    pawstoryPixel?: (event: BrowserEvent["name"], data: BrowserEvent["data"], eventID: string) => void;
     fbq?: (command: "consent", state: "revoke") => void;
   }
 }
 
-// Keep the SDK out of forms, uploaded media, and private document URLs.
-export function privateSurface(path: string) {
-  return /^\/[^/]+\/(create|orders|recover|share|admin|pet-video-maker)(?:[/?#]|$)/.test(path);
-}
-
-export function pixelPath(locale: Locale, pathname: string) {
-  const [, code, slug, detail, extra] = pathname.split("/");
-  if (code !== locale || extra !== undefined) return;
-  if (slug === "orders" || slug === "share") return `/${locale}/${slug}`;
-  if (slug === "legal" && legalPages.some(page => page === detail)) return pathname;
-  if (detail !== undefined) return;
-  if (!slug || findIntent(locale, slug) || ["create", "recover", "pet-video-maker"].includes(slug)) return pathname;
-}
-
-// A blank document starts a new visit. In-document navigations and repeated
-// consent selections share this guard. Never use order IDs as event keys.
+let pixel: string | undefined;
 let lastPage: string | undefined;
 let privateDocument = false;
+const seen = new Set<string>();
 
-export function pixelPageView(id: string | undefined, locale: Locale, pathname: string) {
-  if (!id || location.origin !== siteUrl || location.pathname !== pathname) return;
+function safeSdkPage() {
+  if (privateDocument || privateSurface(location.pathname) || location.hash) return false;
+  if (location.search && !/^\?fbclid=[\w-]{8,400}$/.test(location.search)) return false;
+  if (!document.referrer) return true;
+  const source = new URL(document.referrer);
+  return source.origin === siteUrl && !source.search && !source.hash && !privateSurface(source.pathname);
+}
+
+// An SDK in the studio could inspect photos, form fields and token-bearing
+// locations. Use the Pixel's image transport there with an allowlisted URL,
+// no referrer and the same event ID (wire parameter eid) as the server.
+async function privateBeacon(id: string, event: BrowserEvent) {
+  const query = new URLSearchParams({ id, ev: event.name, eid: event.id, dl: siteUrl + event.path });
+  for (const [key, value] of Object.entries(event.data ?? {})) {
+    query.set("cd[" + key + "]", Array.isArray(value) ? JSON.stringify(value) : String(value));
+  }
+  const fbp = document.cookie.match(/(?:^|;\s*)_fbp=(fb\.\d{1,2}\.\d{13}\.\d{1,25})(?:;|$)/)?.[1];
+  const fbc = document.cookie.match(/(?:^|;\s*)_fbc=(fb\.\d{1,2}\.\d{13}\.[\w-]{8,500})(?:;|$)/)?.[1];
+  if (fbp) query.set("fbp", fbp);
+  if (fbc) query.set("fbc", fbc);
+  // keepalive survives navigation. Never wait indefinitely on an ad blocker.
+  await Promise.race([
+    fetch("https://www.facebook.com/tr/?" + query, {
+      mode: "no-cors", credentials: "include", referrerPolicy: "no-referrer", keepalive: true, cache: "no-store",
+    }),
+    new Promise(resolve => setTimeout(resolve, 350)),
+  ]);
+}
+
+export async function deliverPixel(events?: BrowserEvent[]) {
+  try {
+    const id = pixel;
+    if (!id || !events?.length || location.origin !== siteUrl || browserConsent() !== "marketing") return;
+    await Promise.all(events.map(async event => {
+      if (seen.has(event.id)) return;
+      const key = "pawstory_pixel:" + event.id;
+      if (event.name === "InitiateCheckout") {
+        try {
+          if (sessionStorage.getItem(key)) return;
+          sessionStorage.setItem(key, "1");
+        } catch { /* In-memory suppression still applies. */ }
+      }
+      seen.add(event.id);
+      if (safeSdkPage() && event.path === location.pathname && window.pawstoryPixel) {
+        window.pawstoryPixel(event.name, event.data ?? {}, event.id);
+      } else {
+        window.fbq?.("consent", "revoke");
+        await privateBeacon(id, event);
+      }
+    }));
+  } catch { /* Marketing cannot block payment or product delivery. */ }
+}
+
+export function pixelPageView(id: string | undefined, locale: Locale, pathname: string, enabled = !!id) {
+  pixel = id;
   const page = pixelPath(locale, pathname);
   privateDocument ||= privateSurface(pathname);
-  if (!page || browserConsent() !== "marketing") {
+  if (!enabled || !page || browserConsent() !== "marketing") {
     lastPage = undefined;
     window.fbq?.("consent", "revoke");
     return;
   }
-  if (page === lastPage) return;
+  if ((id && location.origin !== siteUrl) || location.pathname !== pathname || page === lastPage) return;
   lastPage = page;
-  const offer = Boolean(comicIntent(locale, page));
-  // The SDK reads document.location and document.referrer itself. For links
-  // that can include tokens, use only a clean URL and omit the referrer.
-  const safeQuery = !location.search || /^\?fbclid=[\w-]{8,400}$/.test(location.search);
-  const safeHash = !location.hash || /^#(examples|themes|pricing|how-it-works|video|styles|faq|impressum)$/.test(location.hash);
-  const referrer = document.referrer ? new URL(document.referrer) : undefined;
-  const safeReferrer = !referrer || (!referrer.search && !referrer.hash && !privateSurface(referrer.pathname));
-  if (!privateDocument && safeQuery && safeHash && safeReferrer && window.pawstoryPixel) {
-    window.pawstoryPixel(offer);
-    return;
-  }
-  window.fbq?.("consent", "revoke");
-  for (const event of offer ? ["PageView", "ViewContent"] : ["PageView"]) {
-    const beacon = new Image();
-    beacon.referrerPolicy = "no-referrer";
-    beacon.src = "https://www.facebook.com/tr/?" + new URLSearchParams({
-      id, ev: event, dl: siteUrl + page, noscript: "1",
-    });
-  }
+  const selected = new URLSearchParams(location.search).get("offer");
+  const offer = offers.find(o => o === selected);
+  const body = JSON.stringify({ event: "pixel_navigation", locale, path: page, properties: { offer }, attribution: {},
+    navigationId: crypto.randomUUID() });
+  // Server checks the HttpOnly admin cookie and consent before either channel.
+  void fetch("/api/analytics", {
+    method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true,
+  }).then(async response => {
+    if (response.status === 200) await deliverPixel((await response.json()).events);
+  }).catch(() => {});
 }

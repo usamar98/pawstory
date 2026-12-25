@@ -13,6 +13,7 @@ type IllustrationInput = {
   quality: ArtQuality;
   aspectRatio: "3:4" | "4:3" | "16:9" | "9:16";
   sceneKey: string;
+  simplePreview?: boolean;
 };
 
 type ImageResult = { status: "waiting" } | { status: "complete"; bytes: Buffer; usage?: FalUsage } | { status: "failed"; canRetry: boolean };
@@ -43,6 +44,8 @@ export const imageProvider: IllustrationProvider = {
       aspect_ratio: input.aspectRatio,
       resolution: input.quality === "premium" ? "2K" : "1K",
       output_format: "jpeg",
+      ...(input.quality === "preview" && input.simplePreview && model === "google/nano-banana-2.1/edit" &&
+        { thinking_level: "minimal" }),
       // Seed helps reproduce a scene on compatible models; references carry identity.
       ...((model === "fal-ai/nano-banana-2/edit" || model === "google/nano-banana-2.1/edit") && {
         seed: createHash("sha256").update(input.sceneKey).digest().readUInt32BE(0) & 0x7fff_ffff,

@@ -14,32 +14,37 @@ export function Preferences({ locale, marketingEnabled, pixelId }: { locale: Loc
   const reducedMotion = useReducedMotion();
   const privatePath = /^\/[^/]+\/(create|orders|recover|admin|share)(\/|$)/.test(pathname);
 
+  const creator = /^\/[^/]+\/(create|pet-video-maker)$/.test(pathname);
+
   useEffect(() => {
     const show = () => setOpen(true);
     window.addEventListener("pawstory:cookie-preferences", show);
     const timer = window.setTimeout(() => {
-      if (!privatePath && !browserConsent()) setOpen(true);
+      const saved = browserConsent();
+      const recheck = marketingEnabled && saved === "marketing" && !/(?:^|;\s*)pawstory_meta_consent=v2(?:;|$)/.test(document.cookie);
+      if ((!privatePath || creator) && (!saved || recheck)) setOpen(true);
     }, 1800);
     return () => {
       clearTimeout(timer);
       window.removeEventListener("pawstory:cookie-preferences", show);
     };
-  }, [privatePath]);
+  }, [privatePath, creator, marketingEnabled]);
 
   useEffect(() => {
-    syncMarketing(marketingEnabled, !privatePath);
-    pixelPageView(pixelId, locale, pathname);
+    syncMarketing(marketingEnabled, !privatePath || creator);
+    pixelPageView(pixelId, locale, pathname, marketingEnabled);
     if (privatePath) return;
     rememberAttribution(pathname);
     track("landing_viewed", locale);
-  }, [locale, pathname, privatePath, marketingEnabled, pixelId]);
+  }, [locale, pathname, privatePath, creator, marketingEnabled, pixelId]);
 
   function choose(value: Consent) {
     const previous = browserConsent();
     document.cookie = `pawstory_consent=${value}; Path=/; Max-Age=15552000; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
+    document.cookie = `pawstory_meta_consent=${value === "marketing" ? "v2" : ""}; Path=/; Max-Age=${value === "marketing" ? 15552000 : 0}; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
     setOpen(false);
-    syncMarketing(marketingEnabled, !privatePath);
-    pixelPageView(pixelId, locale, pathname);
+    syncMarketing(marketingEnabled, !privatePath || creator);
+    pixelPageView(pixelId, locale, pathname, marketingEnabled);
     if (previous === "marketing" && value !== "marketing") {
       void fetch("/api/analytics", { method: "DELETE", keepalive: true }).catch(() => {});
     }
@@ -51,7 +56,7 @@ export function Preferences({ locale, marketingEnabled, pixelId }: { locale: Loc
     }
   }
 
-  if (!open || privatePath) return null;
+  if (!open || (privatePath && !creator)) return null;
   return <motion.aside
     aria-labelledby="consent-title"
     className="site-consent"
@@ -60,7 +65,7 @@ export function Preferences({ locale, marketingEnabled, pixelId }: { locale: Loc
     transition={{ duration: 0.2 }}
   >
     <p id="consent-title"><strong>{phrase(locale, "cookiesTitle")}</strong></p>
-    <p>{phrase(locale, "cookiesBody")}</p>
+    <p>{phrase(locale, "cookiesBody")} {marketingEnabled && <>{phrase(locale, "metaOptIn")} <a href={`/${locale}/legal/cookies`} target="_blank" rel="noopener noreferrer">{phrase(locale, "cookies")}</a></>}</p>
     <div className="site-consent-actions">
       <button type="button" onClick={() => choose("essential")}>{phrase(locale, "essentials")}</button>
       <button type="button" onClick={() => choose("analytics")}>{phrase(locale, "analytics")}</button>

@@ -76,10 +76,11 @@ function checkCreatorLinks(html, path, locale) {
   pixelId ??= id;
   assert.equal(id, pixelId, "Inconsistent Meta Pixel on " + path);
   assert.equal(html.split('id="mypawstory-meta-pixel"').length - 1, id ? 1 : 0, path);
-  assert.equal(html.includes('<noscript><img src="/api/meta/pageview"'), Boolean(id), path);
+  assert.equal(html.includes(`<noscript><img src="/api/meta/pageview?locale=${locale}"`), Boolean(id), path);
   if (id) {
     assert.equal(script.split("fbq('init',").length - 1, 1, "Duplicate Meta Pixel on " + path);
-    assert.ok(script.includes("fbq('track', 'PageView')"), path);
+    assert.ok(script.includes("fbq('track', event, data, {eventID: eventID})"), path);
+    assert.ok(script.includes("fbq('trackCustom', event, data, {eventID: eventID})"), path);
   }
   const header = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0] ?? "";
   const links = tags(header, /<a [^>]*>/g);

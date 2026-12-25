@@ -1,5 +1,7 @@
 "use client";
 
+import { deliverPixel } from "@/lib/client/meta-pixel";
+
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -135,7 +137,10 @@ export function VideoStarter({ locale, sample, admin = false, store }: { locale:
         setProblem(errorText(locale, result.error || "unavailable"));
         return;
       }
-      track("checkout_started", locale, { offer: "video", tier: "basic" });
+      if (result.url.startsWith("https://")) {
+        track("checkout_started", locale, { offer: "video", tier: "basic" });
+        await deliverPixel(result.events);
+      }
       window.location.assign(result.url);
     } catch { setProblem(word("network")); }
   }

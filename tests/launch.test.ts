@@ -111,7 +111,7 @@ test("the admin Pixel report separates browser and server status in every langua
   setup(t);
   assert.deepEqual(metaStatus(), { pixel: { state: "nonProduction" }, api: "test" });
   process.env.VERCEL_ENV = "production";
-  assert.deepEqual(metaStatus(), { pixel: { state: "testing" }, api: "test" });
+  assert.deepEqual(metaStatus(), { pixel: { state: "testing" }, api: "inactive" });
   const reports = () => locales.map(locale => {
     const section = MetaStatus({ locale });
     assert.equal(section.props.id, "meta-pixel");
@@ -153,20 +153,20 @@ test("Pixel URLs omit customer details in every language", () => {
   }
 });
 
-test("the no-script Pixel checks consent on each request and never forwards private URLs", t => {
+test("the no-script Pixel checks consent on each request and never forwards private URLs", async t => {
   setup(t);
   const view = (cookie: string, origin = siteUrl) => noScriptView(new Request(origin + "/api/meta/pageview?token=secret", {
     headers: { cookie, referer: siteUrl + "/en/orders/private" },
   }));
   const accepted = "pawstory_consent=marketing";
-  assert.equal(view(accepted).status, 204);
+  assert.equal((await view(accepted)).status, 204);
   Object.assign(process.env, { VERCEL_ENV: "production", META_EVENTS_MODE: "", META_TEST_EVENT_CODE: "" });
   for (const cookie of ["", "other_" + accepted, accepted + "1", "pawstory_consent=essential",
     "pawstory_consent=analytics", accepted + "; pawstory_admin_session=admin"]) {
-    assert.equal(view(cookie).status, 204);
+    assert.equal((await view(cookie)).status, 204);
   }
-  assert.equal(view(accepted, "https://preview.invalid").status, 204);
-  const response = view("other=1; " + accepted);
+  assert.equal((await view(accepted, "https://preview.invalid")).status, 204);
+  const response = await view("other=1; " + accepted);
   assert.equal(response.status, 302);
   assert.match(response.headers.get("cache-control")!, /no-store/);
   assert.equal(response.headers.get("referrer-policy"), "no-referrer");
@@ -223,14 +223,15 @@ test("only marketing consent sends allowlisted steps, with one rendered cover an
     }
     return new Response(null, { status: 201 });
   });
-  const view = { event: "landing_viewed", path: landingPath("de","cat") };
+  const view = { event: "pixel_navigation", navigationId: randomUUID(), path: landingPath("de","cat") };
   for (const value of ["essential", "analytics"]) assert.equal((await POST(request(value, view))).status, 204);
   for (const body of [{ ...view, path: "/de/orders/private" }, view, { event: "photo_uploaded" },
     { event: "cover_ready", projectId: id }, { event: "cover_ready", projectId: id }, { event: "checkout_started" }]) {
     const res = await POST(request("marketing", { ...body, properties: { file: "dog.jpg", name: "Milo" }, attribution: { utm_source: "private" } }));
-    assert.equal(res.status, 204, body.event);
+    assert.equal(res.status, body.event === "pixel_navigation" ? 200 : 204, body.event);
   }
-  assert.deepEqual(sent, ["ViewContent", "PhotoAdded", "CoverReady", "InitiateCheckout"]);
+  // Browser analytics alone cannot manufacture a photo or checkout conversion.
+  assert.deepEqual(sent.sort(), ["PageView", "ViewContent", "CoverReady"].sort());
   assert.equal((await POST(request("marketing", { event: "purchase_completed" }))).status, 422);
   assert.equal((await DELETE(request("essential"))).status, 204);
   assert.equal(deleted, true);

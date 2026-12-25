@@ -3,13 +3,14 @@ import { randomUUID } from "node:crypto";
 import { tsImport } from "tsx/esm/api";
 import { hdFixture } from "./hd-fixture.mjs";
 
-export async function checkBundle(browser, dispatch, origin) {
+export async function checkBundle(browser, dispatch, origin, marketing = false) {
   const { locales } = await tsImport("../lib/core.ts", import.meta.url);
   const { phrase } = await tsImport("../lib/messages.ts", import.meta.url);
   const { movieWord } = await tsImport("../lib/movie-copy.ts", import.meta.url);
   const context = await browser.newContext({ reducedMotion: "reduce" });
   await context.route("**/*", dispatch);
-  await context.addCookies([{ name: "pawstory_consent", value: "essential", url: origin }]);
+  await context.addCookies([{ name: "pawstory_consent", value: marketing ? "marketing" : "essential", url: origin },
+    { name: "pawstory_meta_consent", value: "v2", url: origin }]);
   const page = await context.newPage();
   page.setDefaultTimeout(8500);
   const errors = [], checkouts = [], uploads = [], renders = [];
@@ -17,12 +18,40 @@ export async function checkBundle(browser, dispatch, origin) {
   page.on("request", request => {
     if (request.method() === "POST" && new URL(request.url()).pathname.startsWith("/api/video")) renders.push(request.url());
   });
+  const expected = [], received = [];
+  function action(name, locale, offer) {
+    if (!marketing) return [];
+    const path = "/" + locale + (offer === "video" ? "/pet-video-maker" : "/create");
+    const id = randomUUID();
+    expected.push(name + "/" + locale + "/" + id);
+    const data = name === "InitiateCheckout" ? { value: 19.99, currency: "USD", content_ids: [offer] } : undefined;
+    return [{ name, path, data, id }];
+  }
+  if (marketing) {
+    const covers = new Set();
+    await page.route("https://www.facebook.com/tr/**", async route => {
+      const req = route.request(), url = new URL(req.url()), params = url.searchParams;
+      if (req.headers().referer || /Milo|test@|%40|preview|fixture|checkout.invalid|resume|token/i.test(url.href)) errors.push("Unsafe Pixel URL");
+      if (params.get("ev") === "InitiateCheckout" && params.get("cd[currency]") !== "USD") errors.push("Missing currency");
+      received.push([params.get("ev"), new URL(params.get("dl")).pathname.split("/")[1], params.get("eid")].join("/"));
+      return route.fulfill({ status: 204 });
+    });
+    await page.route("**/api/analytics", async route => {
+      const req = route.request();
+      if (req.method() !== "POST") return route.fulfill({ status: 204 });
+      const body = req.postDataJSON();
+      // Match the API's unique cover_ready:<project> constraint on reload.
+      const publish = body.event === "cover_ready" && !covers.has(body.projectId);
+      if (publish) covers.add(body.projectId);
+      return route.fulfill({ json: { events: publish ? action("CoverReady", body.locale) : [] } });
+    });
+  }
   let projectId;
   await page.route("**/api/preview", async route => {
     const req = route.request();
     const form = await new Response(req.postDataBuffer(), { headers: { "Content-Type": req.headers()["content-type"] } }).formData();
     uploads.push([JSON.parse(form.get("project")).pets[0].name, form.get("permission"), form.get("photo-0-0").type]);
-    return route.fulfill({ status: 202, json: { projectId } });
+    return route.fulfill({ status: 202, json: { projectId, events: action("PhotoAdded", JSON.parse(form.get("project")).locale) } });
   });
   await page.route("**/api/preview/**", route => {
     if (route.request().url().includes("?cover")) return route.fulfill({ path: "public/art/superhero.webp", contentType: "image/webp" });
@@ -38,13 +67,16 @@ export async function checkBundle(browser, dispatch, origin) {
     if (req.headers()["content-type"]?.startsWith("multipart/")) {
       const form = await new Response(req.postDataBuffer(), { headers: { "Content-Type": req.headers()["content-type"] } }).formData();
       checkouts.push({ ...JSON.parse(form.get("order")), type: form.get("photo").type });
-      return route.fulfill({ json: { url: origin + "/checkout-fixture" } });
+      const { locale } = JSON.parse(form.get("order"));
+      return route.fulfill({ json: { url: origin + "/checkout-fixture",
+        events: [...action("PhotoAdded", locale, "video"), ...action("InitiateCheckout", locale, "video")] } });
     }
     const order = req.postDataJSON();
     checkouts.push(order);
     if (activeCheckouts.has(order.projectId)) return route.fulfill({ status: 409, json: { error: "checkoutActive" } });
     activeCheckouts.add(order.projectId);
-    return route.fulfill({ json: { url: origin + "/checkout-fixture" } });
+    return route.fulfill({ json: { url: origin + "/checkout-fixture",
+      events: action("InitiateCheckout", new URL(page.url()).pathname.split("/")[1], order.offer) } });
   });
   await page.route(origin + "/checkout-fixture", route => route.fulfill({ contentType: "text/html", body: "<h1>Checkout</h1>" }));
   const fit = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), page.url());
@@ -243,6 +275,11 @@ export async function checkBundle(browser, dispatch, origin) {
       assert.deepEqual(checkouts.at(-1).video.story, { voice: "warm", subtitles: true });
       assert.deepEqual(errors, []);
       assert.deepEqual(renders, []);
+    }
+    if (marketing) {
+      assert.ok(expected.length >= 20);
+      assert.deepEqual(expected.filter(event => !received.includes(event)), [], "Missing Pixel events");
+      assert.deepEqual(received.sort(), expected.sort(), "Each server-supplied event must be dispatched once, including on redirect.");
     }
     console.log("Passed standalone video, book-first and video-first checkout, consent, resume and deferral in all five languages.");
   } catch (error) {

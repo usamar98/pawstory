@@ -33,8 +33,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       for (const tier of tiers) available[tier] = item.canOrder && !controls.paused && available[tier]
         && !controls.disabledTiers.includes(tier);
     }
+    const waiting = item.status === "pending" || item.status === "generating";
+    const job = waiting ? (await db().from("generation_jobs").select("progress")
+      .eq("project_id", id).eq("kind", "preview").maybeSingle()).data : null;
     return noStore({
-      locale,
+      locale, ...(job && { progress: job.progress }),
       ...(item.status === "completed" && {
         pets: item.project.input.pets.map(({ name, habits }: { name: string; habits?: string }) => ({ name, habits })),
       }),

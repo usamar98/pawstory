@@ -2,16 +2,16 @@ import { z } from "zod";
 import { locales, offers, styles, themes, tiers } from "@/lib/core";
 import { privateServicesReady } from "@/lib/server/config";
 import { db } from "@/lib/server/db";
-import { comicIntent } from "@/lib/marketing/landing-paths";
-import { metaSettings, metaVisitor, sendMeta } from "@/lib/server/meta";
+import { marketingNavigation, marketingStep, metaVisitor } from "@/lib/server/meta";
 import { getOwnedPreview } from "@/lib/server/preview";
 import { attributionSchema } from "@/lib/server/input";
 import { assertOrigin, errorResponse, ipHash, noStore, rateLimit, readJson, session } from "@/lib/server/security";
 
 const eventSchema = z.object({
-  event: z.enum(["landing_viewed", "creation_started", "photo_uploaded", "theme_selected", "pricing_viewed", "cover_ready", "checkout_started", "social_share"]),
+  event: z.enum(["pixel_navigation", "landing_viewed", "creation_started", "photo_uploaded", "theme_selected", "pricing_viewed", "cover_ready", "checkout_started", "social_share"]),
   locale: z.enum(locales),
   attribution: attributionSchema,
+  navigationId: z.uuid().optional(),
   path: z.string().max(150).optional(), projectId: z.uuid().optional(),
   properties: z.object({
     theme: z.enum(themes).optional(), style: z.enum(styles).optional(), tier: z.enum(tiers).optional(), offer: z.enum(offers).optional(),
@@ -28,8 +28,14 @@ export async function POST(request: Request) {
     const event = eventSchema.safeParse(await readJson(request, 4000));
     if (!event.success) return noStore({ error: "invalid" }, 422);
     await rateLimit(`analytics:${ipHash(request)}`, 120, 60);
+    const { event: name, locale, path, projectId, navigationId } = event.data;
+    if (name === "pixel_navigation") {
+      if (!metaVisitor(request)) return new Response(null, { status: 204 });
+      if (!navigationId || !path) return noStore({ error: "invalid" }, 422);
+      const events = await marketingNavigation(request, await session(), locale, path, navigationId, event.data.properties.offer);
+      return noStore({ events });
+    }
     const visitor = await session(true);
-    const { event: name, locale, path, projectId } = event.data;
     if (name === "cover_ready") {
       const item = projectId && await getOwnedPreview(projectId);
       if (!item || item.status !== "completed" || !item.cover_path || item.project.locale !== locale) return noStore({ error: "invalid" }, 422);
@@ -42,15 +48,9 @@ export async function POST(request: Request) {
     });
     if (error?.code === "23505") return new Response(null, { status: 204 });
     if (error) throw error;
-    const person = metaVisitor(request);
-    const meta = metaSettings();
-    if (person && meta) {
-      if (meta.mode === "test" && name === "landing_viewed" && path && comicIntent(locale, path)) {
-        await sendMeta({ name: "ViewContent", visitor: person, locale, path });
-      }
-      const step = name === "photo_uploaded" ? "PhotoAdded" : name === "cover_ready" ? "CoverReady"
-        : name === "checkout_started" ? "InitiateCheckout" : undefined;
-      if (step) await sendMeta({ name: step, visitor: person, locale });
+    if (name === "cover_ready" && projectId && visitor) {
+      const events = await marketingStep(request, visitor, locale, projectId, "CoverReady");
+      if (events.length) return noStore({ events });
     }
     return new Response(null, { status: 204 });
   } catch (error) { return errorResponse(error); }

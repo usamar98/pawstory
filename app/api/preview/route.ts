@@ -1,3 +1,5 @@
+import { marketingStep } from "@/lib/server/meta";
+import { wakePreviewQueue } from "@/lib/generation/runner";
 import { previewEnabled } from "@/lib/server/config";
 import { imageEstimateCents } from "@/lib/generation/config";
 import { checkFalCredits } from "@/lib/server/fal-balance";
@@ -10,7 +12,7 @@ import { prepareComicReferences } from "@/lib/server/comic-references";
 import { adminPreviewOwner, assertOrigin, errorResponse, ipHash, isId, keyedHash, noStore, rateLimit, RequestError, session } from "@/lib/server/security";
 
 export const runtime = "nodejs";
-export const maxDuration = 30;
+export const maxDuration = 170;
 
 function field(form: FormData, key: string) {
   const value = form.get(key);
@@ -56,13 +58,18 @@ export async function POST(request: Request) {
     if (reservation.result === "limited" || reservation.result === "budget") throw new RequestError("limited", 429);
     if (reservation.result === "conflict") throw new RequestError("conflict", 409);
     if (!reservation.project_id) throw new RequestError("unavailable", 503);
-    if (reservation.result === "reserved" || reservation.status === "awaiting_upload") {
+    const needsUpload = reservation.result === "reserved" || reservation.status === "awaiting_upload";
+    if (needsUpload) {
       await Promise.all(images.map((file) => putPrivate(file.object_path, file.data, "image/jpeg")));
-      if (!await rpc<boolean>("activate_preview", { p_project_id: id, p_session_hash: sessionHash })) {
+      if (await rpc<boolean>("activate_preview", { p_project_id: id, p_session_hash: sessionHash })) {
+        wakePreviewQueue();
+      } else {
         const { data: current } = await db().from("previews").select("status").eq("project_id", id).maybeSingle();
         if (!current || current.status === "awaiting_upload") throw new RequestError("unavailable", 503);
       }
     }
-    return noStore({ projectId: reservation.project_id }, 202);
+    const events = !admin && needsUpload
+      ? await marketingStep(request, hash, input.locale, id, "PhotoAdded").catch(() => []) : [];
+    return noStore({ projectId: reservation.project_id, ...(events.length && { events }) }, 202);
   } catch (error) { return errorResponse(error); }
 }

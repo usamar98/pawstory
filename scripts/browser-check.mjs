@@ -250,7 +250,10 @@ try {
   const { siteUrl } = await tsImport("../lib/brand.ts", import.meta.url);
   const { formatPrice } = await tsImport("../lib/core.ts", import.meta.url);
   const { comicFeatures } = await tsImport("../lib/messages.ts", import.meta.url);
-  if (process.env.PAWSTORY_BROWSER_SUITE === "editor") {
+  if (process.env.PAWSTORY_BROWSER_SUITE === "marketing") {
+    await checkPixel(browser, route => serveBuild(route, siteUrl), siteUrl);
+    await checkBundle(browser, route => serveBuild(route, siteUrl), siteUrl, true);
+  } else if (process.env.PAWSTORY_BROWSER_SUITE === "editor") {
     await checkPhotoSelection(browser, dispatch, origin);
     await checkAdminBundle(browser, dispatch, origin);
     await checkBundle(browser, dispatch, origin);

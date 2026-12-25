@@ -19,31 +19,11 @@ All offers are digital. Comic orders include PDF, EPUB and the online reader. Bo
 
 ## Measurement
 
-The production site uses Pixel `29475574262107860` after marketing consent. A blank mode enables browser events alone. Set `META_EVENTS_MODE=off` to disable both channels. Test and preview builds never send live browser events. Rebuild after changing settings. The Conversions API requires the additional server settings below. Keep the access token private.
+See the [cover and conversion release report](cover-and-meta-release.md) for the audit, event triggers, consent rules, configuration, test results and exact dashboard checks. Production uses one Pixel, `29475574262107860`. The browser and Conversions API share event IDs for eligible PageView, ViewContent, PhotoAdded, CoverReady and InitiateCheckout events. Only verified paid orders qualify for the server-side Purchase event.
 
-| Variable | Test environment | Production |
-| --- | --- | --- |
-| `NEXT_PUBLIC_META_PIXEL_ID` | Numeric test dataset ID | Optional override for the public Pixel ID |
-| `META_ACCESS_TOKEN` | Server token for the test dataset | Server token for the production dataset |
-| `META_EVENTS_MODE` | `test` | `live` on Vercel production with a live Stripe key |
-| `META_TEST_EVENT_CODE` | Code from Test Events | Leave empty |
+Set `META_EVENTS_MODE=live` for both channels on Vercel production with the matching server token and live Stripe keys. Keep `META_TEST_EVENT_CODE` unset there. An empty mode enables only the production browser Pixel. Use `off` to disable both. Use `test` only with a separate dataset, token, test event code, test Stripe credentials and isolated database outside production. Rebuild after configuration changes.
 
-Essential-only visitors have no optional analytics or advertising. Analytics consent permits first-party diagnostics only. Marketing consent allows the optional events below. The verified payment ledger operates independently of marketing. The server accepts neither purchase amounts nor payment confirmation from browser analytics.
-
-| Event | Trigger | Channel |
-| --- | --- | --- |
-| PageView | A visitor opens a page or navigates to another page | Production browser Pixel only. The admin dashboard is excluded |
-| ViewContent | A comic offer is viewed with consent | Browser Pixel in production. Server test event in test mode |
-| PhotoAdded | The browser successfully processes the selected images | Conversions API |
-| CoverReady | The cover image loads and the server verifies the owned preview | Conversions API, once per preview |
-| InitiateCheckout | Stripe returns a usable hosted checkout link | Conversions API |
-| Purchase | The worker finds a consented order with a server-confirmed payment | Conversions API with actual total and ISO currency |
-
-There is no browser Purchase tag. Do not install a second pixel or partner Purchase integration. The [Meta event parameters](https://developers.facebook.com/docs/marketing-api/conversions-api/parameters/v25.0) are built from an allowlist. Browser and click identifiers and the browser user agent are used for matching. Customer emails, images, names, story content, private URLs and access tokens are excluded from event payloads. The visitor can change consent on the cookies page.
-
-The shared head initializes the browser script on public pages after consent. Creators, orders, recovery, sharing and URLs with unrecognized query strings use an image pixel with a generic page path and no referrer. With JavaScript disabled, a first-party endpoint checks the consent cookie before redirecting the image to a site-level PageView.
-
-The existing cron job looks for matching paid orders, claims a receipt once, and retries failed deliveries after the ten-minute lease. It reuses an opaque event ID derived from the order. Successful delivery clears the matching data. Pending receipts expire after six days and the cron job cleans them up. Keep the cron running. Check for repeated marketing warnings and confirm the events in the account before relying on attribution.
+Essential-only visits and administrator sessions do not send Meta events. Analytics-only consent permits first-party measurement. Marketing enables Meta events. The expanded matching fields require agreement to the updated notice. Withdrawal on the cookies page clears local identifiers and requests removal of pending marketing receipts for the current session. Payment processing and order fulfillment work independently of tracking.
 
 ## Verification
 
@@ -52,6 +32,6 @@ The existing cron job looks for matching paid orders, claims a receipt once, and
 - Run `npm run lint`, `npm run typecheck`, `npm run test`, `npm run build`, `npm run test:brand` and `npm run test:browser`. The browser checks use the built files with intercepted requests. Exercise the full purchase flow with previews and checkout enabled in the fixture build.
 - On physical iPhones and Android phones, open each ad in Facebook and Instagram. Try the camera and gallery, a rotated photo, HEIC, a large upload, a slow connection, retry and Back. Unsupported HEIC should explain how to export a JPEG. Verify the price and preview action remain accessible while the cookie choices are open.
 - Try declining and accepting marketing. Verify the selected offer, language and tier through upload, preview, checkout and cancellation. Confirm the actual story, illustrated lettering, dedication, delivery email, PDF, reader and recovery link in every language.
-- In the sandbox, complete one authorized purchase, refresh, and resend the signed webhook. Expect one paid order and one attributed purchase after cron. Cancel a separate checkout and confirm zero purchases. Confirm admin generation and essential-only visits send no ad events. Test the free video flow separately.
+- In the sandbox, complete one authorized purchase, refresh, and resend the signed webhook. Expect one paid order and one server Purchase after webhook processing or cron recovery. Cancel a separate checkout and confirm zero purchases. Confirm admin generation and essential-only visits send no ad events. Test standalone video checkout separately.
 
 The automated tests use local database fixtures, synthetic Stripe events and intercepted provider responses. They cannot establish real ad attribution, native device behavior, legal compliance, or the quality of actual generated artwork and translations.

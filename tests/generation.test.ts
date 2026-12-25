@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash, generateKeyPairSync, sign } from "node:crypto";
 import { test, type TestContext } from "node:test";
 import { PDFDocument } from "pdf-lib";
 import sharp from "sharp";
+import { POST as falCallback } from "../app/api/webhooks/fal-preview/route";
 import { GET as runCron } from "../app/api/cron/route";
 import { languageTags, locales, plans, type Locale, type ProjectInput } from "../lib/core";
 import { coverLayout, renderArtwork, renderPdf, renderShare } from "../lib/generation/compose";
@@ -177,6 +178,110 @@ test("OpenAI preview uses signed image input, disables storage, and checks outpu
   assert.equal(first.usage.outputTokens, 241);
   responseValue = { ...preview, characters: [{ ...preview.characters[0], petNumber: 3 }] };
   await assert.rejects(writePreview(project, [{ petIndex: 0, url }]), { message: "story_character_mismatch", retryable: true });
+});
+
+test("all five locales can finish a preview in one lease, reusing the same high-detail references and metering one image", async t => {
+  environment(t, {
+    NEXT_PUBLIC_SUPABASE_URL: "https://database.invalid", SUPABASE_SERVICE_ROLE_KEY: "fixture",
+    FAL_KEY: "fixture", FAL_PREVIEW_MODEL: "google/nano-banana-2.1/edit", OPENAI_API_KEY: "fixture",
+    VERCEL_ENV: "production",
+  });
+  let job: GenerationJob, locale: Locale = "de";
+  let signs = 0, charges = 0, statuses = 0;
+  const checkpoints: number[] = [];
+  const artwork = await sharp({ create: { width: 900, height: 1200, channels: 3, background: "#a33520" } }).jpeg().toBuffer();
+  const referenceUrls: string[] = [];
+  t.mock.method(globalThis, "fetch", async (input: URL | RequestInfo, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const url = new URL(request.url);
+    if (url.pathname.endsWith("/story_projects")) return Response.json([{ input: {
+      ...project, locale, theme: "superhero", pets: [{ ...pet, photoCount: 3 }],
+      ...(locale === "fr" ? { idea: "Find a bell" } : {}),
+    } }]);
+    if (url.pathname.endsWith("/pet_images")) return Response.json([0,1,2].map(position => ({
+      pet_index: 0, position, object_path: position + ".jpg",
+    })));
+    if (url.pathname.includes("/object/sign/")) {
+      signs++;
+      return Response.json({ signedURL: url.pathname.slice(11) + "?token=fixture" });
+    }
+    if (url.pathname.endsWith("/generation_jobs")) {
+      assert.equal(url.searchParams.get("run_token"), "eq." + job.run_token);
+      const patch = await request.json();
+      checkpoints.push(patch.progress);
+      return Response.json([{ id: job.id }]);
+    }
+    if (url.hostname === "api.openai.com") {
+      const body = await request.json();
+      const images = body.input[1].content.filter((entry: { type: string }) => entry.type === "input_image");
+      assert.equal(images.length, 3);
+      for (const image of images) { assert.equal(image.detail, "high"); referenceUrls.push(image.image_url); }
+      assert.match(body.input[1].content[0].text, new RegExp(languageTags[locale]));
+      return Response.json({ id: "fixture", model: body.model, status: "completed",
+        output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify(preview) }] }] });
+    }
+    if (url.hostname === "queue.fal.run" && request.method === "POST") {
+      const body = await request.json();
+      assert.deepEqual(body.image_urls, referenceUrls);
+      assert.equal(body.resolution, "1K");
+      assert.equal(body.thinking_level, locale === "fr" ? undefined : "minimal");
+      assert.equal(url.searchParams.get("fal_webhook"), "https://www.mypawstory.app/api/webhooks/fal-preview");
+      assert.match(body.prompt, /white blaze/);
+      charges++;
+      return Response.json(receipt);
+    }
+    if (url.href === receipt.status_url) {
+      assert.ok(checkpoints.includes(53));
+      return Response.json({ status: statuses++ === 0 ? "IN_PROGRESS" : "COMPLETED" });
+    }
+    if (url.href === receipt.response_url) return Response.json({ images: [{ url: "https://v3b.fal.media/files/b/mock/cover.jpg" }], usage });
+    if (url.hostname === "rest.fal.ai") return Response.json({ token: "fixture" });
+    if (url.hostname === "v3b.fal.media") return new Response(new Uint8Array(artwork), { headers: { "Content-Type": "image/jpeg" } });
+    if (url.pathname.includes("/storage/v1/object/") && request.method === "POST") return Response.json({ Key: "ok" });
+    throw new Error("Unexpected network call in cover test");
+  });
+  for (locale of locales) {
+    job = { id: randomUUID(), project_id: randomUUID(), run_token: randomUUID(), stage: "pending", kind: "preview", state: {},
+      order_item_id: null, deadline_at: new Date(Date.now() + 600_000).toISOString(), estimated_cents: 0, budget_cents: 20, progress: 0, failures: 0 };
+    referenceUrls.length = 0;
+    checkpoints.length = 0;
+    const result = await advanceJob(job, true);
+    assert.equal(result.stage, "completed");
+    assert.equal(result.preview?.cover_path, job.project_id + "/previews/cover.jpg");
+    assert.deepEqual(checkpoints, [6, 30, 30, 53, 85]);
+    assert.deepEqual(result.preview?.character, { characters: preview.characters, art_path: job.project_id + "/previews/cover-art.jpg" });
+  }
+  assert.equal(charges, locales.length);
+  assert.equal(statuses, locales.length + 1);
+  assert.equal(signs, locales.length * 3);
+});
+
+test("fal wake-up verifies the signed body and timestamp and ignores unrecognized receipts", async t => {
+  environment(t, { NEXT_PUBLIC_SUPABASE_URL: "https://database.invalid", SUPABASE_SERVICE_ROLE_KEY: "fixture" });
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const body = JSON.stringify({ status: "OK", payload: { url: "https://untrusted.invalid/" } });
+  const signed = [receipt.request_id, "fixture", timestamp, createHash("sha256").update(body).digest("hex")].join("\n");
+  const signature = sign(null, Buffer.from(signed), privateKey).toString("hex");
+  let lookups = 0;
+  t.mock.method(globalThis, "fetch", async (input: URL | RequestInfo, init?: RequestInit) => {
+    const url = new URL(new Request(input, init).url);
+    if (url.href === "https://rest.fal.ai/.well-known/jwks.json") return Response.json({ keys: [publicKey.export({ format: "jwk" })] });
+    assert.equal(url.hostname, "database.invalid");
+    assert.equal(url.searchParams.get("state->illustrations->cover->receipt->>request_id"), "eq." + receipt.request_id);
+    assert.equal(url.searchParams.get("status"), "eq.queued");
+    lookups++;
+    return Response.json([]);
+  });
+  const callback = (text: string, stamp = timestamp) => falCallback(new Request("https://storefront.invalid/api/webhooks/fal-preview", {
+    method: "POST", body: text, headers: { "x-fal-webhook-request-id": receipt.request_id, "x-fal-webhook-user-id": "fixture",
+      "x-fal-webhook-timestamp": stamp, "x-fal-webhook-signature": signature },
+  }));
+  assert.equal((await callback(body, "1000000000")).status, 401);
+  assert.equal((await callback(body + " ")).status, 401);
+  assert.equal(lookups, 0);
+  assert.equal((await callback(body)).status, 204);
+  assert.equal(lookups, 1);
 });
 
 test("worker records an outgoing submission before dispatch and fails closed after a lost response", async (t) => {

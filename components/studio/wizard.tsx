@@ -6,6 +6,8 @@ import { ArrowLeft, ArrowRight, Camera, Check, CircleCheck, CloudUpload, LockKey
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { addOnPrice, bookForPets, bookOffers, bundleSavings, formatPrice, formatUSD, fulfillmentTier, isLocale, isId, petLimits, styles, themes, traits, type BookOffer, type Locale, type PetInput, type ProjectInput, type Style, type Theme, type Tier } from "@/lib/core";
 import { comicFeatures, errorText, offerName, phrase, styleName, themeName, traitName, type PhraseKey } from "@/lib/messages";
+import { deliverPixel } from "@/lib/client/meta-pixel";
+import type { BrowserEvent } from "@/lib/marketing/meta-events";
 import { browserAttribution, rememberAttribution, track } from "@/lib/client/analytics";
 import { prepareComicPhoto, photoTypes } from "@/lib/client/photos";
 import { selectComicPhotos, type PhotoQuality } from "@/lib/client/photo-selection";
@@ -28,6 +30,7 @@ type Photo = { file: File; url: string; quality: PhotoQuality; pinned?: boolean 
 type PetDraft = Omit<PetInput, "photoCount"> & { photos: Photo[] };
 type Preview = {
   status: string;
+  progress?: number;
   title?: string;
   intro?: string;
   style?: Style;
@@ -188,7 +191,6 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
           setPermission(true);
           setHandoff(key);
           setStep(1);
-          if (!testing) track("photo_uploaded", locale);
         }
         const { story } = data.setup;
         setSetup({ ...data.setup, story: story && { voice: story.voice, subtitles: story.subtitles } });
@@ -238,7 +240,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
           return;
         }
         if (result.status === "failed") return;
-        timer = window.setTimeout(load, 7500);
+        timer = window.setTimeout(load, document.hidden ? 7500 : 1500);
       } catch {
         if (controller.signal.aborted) return;
         setError("network");
@@ -303,7 +305,6 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
         draftUrls.current.add(photo.url);
       }
       updatePet(index, { photos: [...pets[index].photos, ...newPhotos] });
-      if (!testRequested) track("photo_uploaded", locale);
     } catch { setError("photoInvalid"); }
     finally { uploadLock.current = false; setProcessing(undefined); }
   }
@@ -377,11 +378,15 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
       selectedPets.forEach((pet, index) => pet.photos.forEach((photo, position) => form.append(`photo-${index}-${position}`, photo.file)));
       const response = await fetch("/api/preview", { method: "POST", body: form, signal: AbortSignal.timeout?.(90_000),
         headers: testRequested ? { "x-pawstory-admin-preview": "1" } : undefined });
-      const output = await response.json() as { projectId?: string; error?: string };
+      const output = await response.json() as { projectId?: string; error?: string; events?: BrowserEvent[] };
       if (!response.ok || !output.projectId) {
         if (response.status === 409) requestId.current = undefined;
         setError(output.error || "unavailable");
         return;
+      }
+      if (!testRequested) {
+        track("photo_uploaded", locale);
+        void deliverPixel(output.events);
       }
       if (startVideo) {
         await saveSetup(output.projectId, { setup, enabled: true }).catch(() => undefined);
@@ -420,7 +425,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
         method: "POST", headers: { "Content-Type": "application/json" }, signal: AbortSignal.timeout?.(55_000),
         body: JSON.stringify(adminTest ? order : { ...order, email, consent }),
       });
-      const result = await response.json() as { url?: string; error?: string };
+      const result = await response.json() as { url?: string; error?: string; events?: BrowserEvent[] };
       if (!response.ok || !result.url) { setError(result.error || "unavailable"); return; }
       // An attempt rejected by an existing checkout must not discard or
       // replace the local soundtrack associated with the original order.
@@ -430,7 +435,10 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
       } else {
         await clearSetup(project).catch(() => undefined);
       }
-      if (!adminTest && result.url.startsWith("https://")) track("checkout_started", locale, { tier: selectedTier, offer: selectedOffer });
+      if (!adminTest && result.url.startsWith("https://")) {
+        track("checkout_started", locale, { tier: selectedTier, offer: selectedOffer });
+        await deliverPixel(result.events);
+      }
       location.assign(result.url);
     } catch { setError("network"); }
     finally { setSubmitting(false); }
@@ -446,13 +454,16 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
     </div></main>;
   }
   if (project && preview?.status !== "completed") {
+    const progress = preview?.progress ?? 0;
+    const label = t(progress >= 85 ? "coverLayout" : progress >= 30 ? "previewWait" : progress ? "coverPhotos" : "coverQueued");
     const failed = preview?.status === "failed" || error === "notFound";
     return <main className="studio-page"><div className="studio-shell narrow">
       <div className="studio-heading">
         <h1 ref={heading} tabIndex={-1}>{failed ? t("uploadTitle") : t("previewWait")}</h1>
         {!failed && <p>{t("previewWaitNote")}</p>}
       </div>
-      {!failed && <div className="studio-card" aria-live="polite"><progress className="studio-progress" aria-label={t("previewWait")} /></div>}
+      {!failed && <div className="studio-card" aria-live="polite"><p>{label}</p>
+        <progress className="studio-progress" aria-label={label} value={progress || undefined} max={100} /></div>}
       {preview?.status === "failed" && <p className="studio-error" role="alert">{t("previewFailed")}</p>}
       {feedback}
       {failed && <button type="button" className="site-button" onClick={newPreview}>{t("startOver")}</button>}

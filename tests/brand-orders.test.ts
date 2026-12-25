@@ -27,6 +27,8 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     STRIPE_WEBHOOK_SECRET: "fixture", NEXT_PUBLIC_ENABLE_ULTIMATE: "false", STRIPE_AUTOMATIC_TAX: "false",
     EMAIL_FROM: "Old name <verified@example.invalid>", SUPPORT_EMAIL: "help@example.invalid",
     RESEND_API_KEY: "fixture", MERCHANT_NAME: "", MERCHANT_ADDRESS: "",
+    META_ACCESS_TOKEN: "fixture", META_EVENTS_MODE: "test", NEXT_PUBLIC_META_PIXEL_ID: "123456789",
+    META_TEST_EVENT_CODE: "TEST123", VERCEL_ENV: "development",
   };
   for (const [key, value] of Object.entries(config)) {
     const old = process.env[key];
@@ -55,11 +57,21 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
   let activeOrder = id as string;
   const standalone: Record<string, unknown>[] = [];
   const markers: string[] = [];
+  const conversions: string[] = [];
+  const marketing = { cookie: "pawstory_consent=marketing; pawstory_meta_consent=v2", "user-agent": "browser" };
   let scheduled = false;
   const initialized: { p_items: { pages: number; offer: string }[]; p_tier: string; p_currency: string; p_subtotal_cents: number }[] = [];
   t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const req = new Request(input, init);
     const url = new URL(req.url);
+    if (url.hostname === "graph.facebook.com") {
+      const packet = await req.json();
+      assert.equal(packet.test_event_code, "TEST123");
+      assert.doesNotMatch(JSON.stringify(packet), /Luna|cat.jpg|Milo|private|@|checkout.invalid|cs_test_mock|payment_intent/);
+      const e = packet.data[0];
+      conversions.push(e.event_name === "InitiateCheckout" ? e.custom_data.content_ids[0] : e.event_name);
+      return Response.json({ events_received: 1 });
+    }
     if (url.origin === "https://api.resend.com") {
       const body = await req.json();
       assert.equal(body.from, "MyPawStory <verified@example.invalid>");
@@ -111,6 +123,7 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
       case "/rest/v1/analytics_events": {
         if (req.method === "POST") {
           const draft = await req.json();
+          if (draft.event_name === "meta_checkout") return Response.json([{ id: 1 }]);
           if (draft.event_name === "order_offer") {
             markers.push(draft.properties.offer);
             assert.equal(draft.order_id, activeOrder);
@@ -145,7 +158,7 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
   assert.equal(messages, 15);
   order.locale = "en";
   const post = (origin: string, path: string, body: unknown) => new Request(origin + path, {
-    method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(body),
+    method: "POST", headers: { origin, ...marketing, "content-type": "application/json" }, body: JSON.stringify(body),
   });
   const asset = () => download(new Request(previousOrigin + "/api/orders/" + id + "/asset?item=" + item + "&kind=pdf"),
     { params: Promise.resolve({ id }) });
@@ -172,7 +185,9 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
   const lookup = t.mock.method(stripe.prices, "retrieve", async () => assert.fail("Unexpected Stripe catalog request"));
   t.mock.method(stripe.checkout.sessions, "create", async (data: Stripe.Checkout.SessionCreateParams) => {
     sessions.push(data);
-    return { id: "cs_test_mock", url: "https://checkout.invalid/session" };
+    return { id: "cs_test_mock", url: "https://checkout.invalid/session", livemode: false, status: "open",
+      metadata: data.metadata, client_reference_id: data.client_reference_id, currency: "usd", mode: "payment",
+      amount_subtotal: data.line_items?.[0].price_data?.unit_amount, amount_total: data.line_items?.[0].price_data?.unit_amount };
   });
   const purchase = (origin: string, extra = {}) => checkout(post(origin, "/api/checkout", {
     projectId, email, offer: sku, tier: checkoutTier, consent: true, ...extra,
@@ -219,6 +234,7 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     scheduled = product !== "comic";
     const result = await purchase(origin, scheduled ? { video: { ...selected, duration: tier === "basic" ? "60" : "120" } } : {});
     assert.equal(result.status, 200, locale + "/" + tier);
+    assert.deepEqual(conversions.splice(0), [product]);
     const saved = initialized.shift()!;
     const session = sessions.shift()!;
     assert.equal(saved.p_tier, tier);
@@ -251,7 +267,7 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     const form = new FormData();
     form.append("order", JSON.stringify({ offer: "video", locale, species: "cat", email, consent: true, video: selected, ...extra }));
     form.append("photo", new Blob([new Uint8Array(bytes)], { type: "image/jpeg" }), "cat.jpg");
-    return checkout(new Request(siteUrl + "/api/checkout", { method: "POST", headers: { origin: siteUrl }, body: form }));
+    return checkout(new Request(siteUrl + "/api/checkout", { method: "POST", headers: { origin: siteUrl, ...marketing }, body: form }));
   };
   for (const change of [{ offer: "comic" }, { tier: "basic" }, { consent: false }, { price: 0 }, { admin: true },
     { video: { ...selected, pet: 1 } }, { video: { ...selected, duration: "120" } }]) {
@@ -263,6 +279,7 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     selected.id = randomUUID();
     const result = await solo(locale);
     assert.equal(result.status, 200);
+    assert.deepEqual(conversions.splice(0), ["PhotoAdded", "video"]);
     const sale = standalone.shift()!;
     assert.equal(sale.subtotal_cents, 1999);
     assert.equal(sale.currency, "usd");

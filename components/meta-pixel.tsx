@@ -5,7 +5,7 @@ export function MetaPixelHead({ id }: { id: string }) {
   return <script id="mypawstory-meta-pixel" dangerouslySetInnerHTML={{ __html: `
 (function () {
   var initialized = false;
-  window.pawstoryPixel = function (offer) {
+  window.pawstoryPixel = function (event, data, eventID) {
     if (!/(?:^|;\\s*)pawstory_consent=marketing(?:;|$)/.test(document.cookie)) return;
     if (!initialized) {
       !function(f,b,e,v,n,t,s) {
@@ -22,15 +22,15 @@ export function MetaPixelHead({ id }: { id: string }) {
       initialized = true;
     }
     fbq('consent', 'grant');
-    fbq('track', 'PageView');
-    if (offer) fbq('track', 'ViewContent');
+    if (event === "PhotoAdded" || event === "CoverReady") fbq('trackCustom', event, data, {eventID: eventID});
+    else fbq('track', event, data, {eventID: eventID});
   };
 })();` }} />;
 }
 
-export function MetaPixelFallback() {
+export function MetaPixelFallback({ locale }: { locale: string }) {
   // An image isn't valid inside <head>. Check the consent cookie at request
   // time instead of embedding an unconditional third-party URL in static HTML.
   // eslint-disable-next-line @next/next/no-img-element -- The browser must send the visitor's cookies to this route directly.
-  return <noscript><img src="/api/meta/pageview" width="1" height="1" alt="" hidden referrerPolicy="no-referrer" /></noscript>;
+  return <noscript><img src={`/api/meta/pageview?locale=${locale}`} width="1" height="1" alt="" hidden referrerPolicy="no-referrer" /></noscript>;
 }

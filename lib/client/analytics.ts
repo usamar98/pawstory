@@ -1,13 +1,8 @@
 import type { Locale } from "@/lib/core";
 import { apexOrigin } from "@/lib/brand";
-import { comicIntent } from "@/lib/marketing/landing-paths";
-
-export type Consent = "essential" | "analytics" | "marketing";
-export function browserConsent(): Consent | undefined {
-  if (typeof document === "undefined") return undefined;
-  const value = document.cookie.match(/(?:^|;\s*)pawstory_consent=(essential|analytics|marketing)(?:;|$)/)?.[1];
-  return value as Consent | undefined;
-}
+import { browserConsent } from "./consent";
+import { deliverPixel } from "./meta-pixel";
+export { browserConsent, type Consent } from "./consent";
 
 export function syncMarketing(enabled: boolean, publicPage: boolean) {
   const allowed = enabled && browserConsent() === "marketing";
@@ -25,13 +20,13 @@ export function syncMarketing(enabled: boolean, publicPage: boolean) {
         }
       }
     }
+    try {
+      for (const key of Object.keys(sessionStorage)) if (key.startsWith("pawstory_pixel:")) sessionStorage.removeItem(key);
+    } catch { /* Storage is optional. */ }
     return;
   }
-  if (!/(?:^|;\s*)_fbp=fb\.1\.\d{13}\.\d{1,16}(?:;|$)/.test(document.cookie)) {
-    write("_fbp", "fb.1." + Date.now() + "." + crypto.getRandomValues(new Uint32Array(1))[0]);
-  }
   const click = publicPage && new URLSearchParams(location.search).get("fbclid");
-  if (click && /^[\w-]{8,400}$/.test(click)) write("_fbc", "fb.1." + Date.now() + "." + click);
+  if (click && /^[\w-]{8,400}$/.test(click) && !document.cookie.split(";").some(v => v.trim().startsWith("_fbc=") && v.endsWith("." + click))) write("_fbc", "fb.1." + Date.now() + "." + click);
 }
 
 export function rememberAttribution(pathname: string) {
@@ -57,9 +52,10 @@ export function browserAttribution() {
 
 export function track(event: string, locale: Locale, properties: Record<string, string> = {}, projectId?: string) {
   if (!["analytics", "marketing"].includes(browserConsent() ?? "")) return;
-  const path = event === "landing_viewed" && comicIntent(locale, location.pathname) ? location.pathname : undefined;
-  const data = JSON.stringify({ event, locale, properties, projectId, path, attribution: browserAttribution() });
+  const data = JSON.stringify({ event, locale, properties, projectId, attribution: browserAttribution() });
   void fetch("/api/analytics", {
     method: "POST", body: data, headers: { "Content-Type": "application/json" }, keepalive: true,
+  }).then(async response => {
+    if (event === "cover_ready" && response.status === 200) await deliverPixel((await response.json()).events);
   }).catch(() => {});
 }

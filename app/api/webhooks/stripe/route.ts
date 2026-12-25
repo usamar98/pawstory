@@ -1,3 +1,4 @@
+import { queuePaidReceipt } from "@/lib/server/meta";
 import type Stripe from "stripe";
 import { setting } from "@/lib/server/config";
 import { db, rpc } from "@/lib/server/db";
@@ -34,6 +35,11 @@ async function applyPayment(event: Stripe.Event, checkout: Stripe.Checkout.Sessi
     total: checkout.amount_total, tax: checkout.total_details?.amount_tax,
     email: checkout.customer_details?.email,
   });
+  // Only a committed, verified payment can wake delivery. The worker
+  // independently checks the durable order and owns all retries.
+  if (paid) {
+    await queuePaidReceipt(orderId).catch(() => console.warn("Marketing delivery deferred"));
+  }
   const intentId = providerId(checkout.payment_intent);
   if (paid && intentId) {
     const intent = await stripeClient().paymentIntents.retrieve(intentId, { expand: ["latest_charge.balance_transaction"] });
@@ -94,6 +100,7 @@ export async function POST(request: Request) {
   let event: Stripe.Event;
   try { event = stripeEvent(stripeClient(), await request.text(), signature, secret); }
   catch { return noStore({ error: "unauthorized" }, 400); }
+  if (event.livemode !== /^(sk|rk)_live_/.test(setting("STRIPE_SECRET_KEY"))) return noStore({ error: "unauthorized" }, 400);
   try {
     switch (event.type) {
       case "checkout.session.completed":
