@@ -9,7 +9,7 @@ import { orderTerms } from "./order-offer";
 import { adminAddressAllowed } from "./admin";
 import { db, readPrivate } from "./db";
 import { beginFilm } from "./film";
-import { filmChoiceSchema } from "./input";
+import { storedFilmChoiceSchema } from "./input";
 import { paidVideoTier, setupKey, testVideoTier } from "./paid-video";
 import { keyedHash, RequestError } from "./security";
 
@@ -17,7 +17,7 @@ import { keyedHash, RequestError } from "./security";
 // selected film. No prompt, photo, music file or credential is sent to Stripe.
 const ledger = () => db().from("analytics_events");
 const privateKey = (orderId: string) => Buffer.from(keyedHash("bundle-video", orderId), "hex");
-const details = z.object({ video: filmChoiceSchema, owner: z.string(), ip: z.string(), founder: z.string().optional() });
+const details = z.object({ video: storedFilmChoiceSchema, owner: z.string(), ip: z.string(), founder: z.string().optional() });
 const founderProof = (orderId: string, email: string) => keyedHash("admin-bundle:" + orderId, email);
 function seal(orderId: string, settings: z.infer<typeof details>) {
   const nonce = randomBytes(12);

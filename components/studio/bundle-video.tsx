@@ -19,7 +19,7 @@ import { compressPhoto, photoTypes } from "@/lib/client/photos";
 import { readSetup, saveSetup, type VideoSetup } from "@/lib/client/video-draft";
 import { MusicPicker, musicReady } from "./music-picker";
 import { guide } from "@/lib/guide-copy";
-import { newProfile, sharedMovie, validProfile, type MovieProfile } from "@/lib/movie";
+import { isActiveAdventure, newProfile, sharedMovie, validProfile, type MovieProfile } from "@/lib/movie";
 import { movieTitle, movieWord } from "@/lib/movie-copy";
 import { MoviePoster } from "./story-controls";
 import { VideoControls } from "./video-controls";
@@ -44,7 +44,7 @@ export function validSetup(setup: VideoSetup) {
 type SetupProps = { locale: Locale; value: VideoSetup; change: (value: VideoSetup) => void };
 function Controls({ locale, value, change, tier, species }: SetupProps & { tier?: Tier; species?: "dog" | "cat" }) {
   const t = editorText(locale);
-  return <VideoControls t={t} tier={tier} {...value} locale={locale} standalone={!tier} species={species}
+  return <VideoControls t={t} tier={tier} {...value} locale={locale} standalone={!tier} editProfile={!tier} species={species}
     setStory={story => change({ ...value, story, motion: "tilt", customMotion: "" })}
     setMotion={motion => change({ ...value, motion })}
     setCustomMotion={customMotion => change({ ...value, customMotion })}
@@ -84,12 +84,15 @@ export function VideoStarter({ locale, sample, admin = false, store, guided }: {
     let active = true;
     void readSetup(key).then(draft => {
       if (!active || !draft?.photo || draft.setup.duration !== "60") return;
-      requestId.current = key;
+      // An unpaid draft can outlive its story. Ask for a new choice before checkout.
+      const saved = draft.setup.story?.profile;
+      const retired = saved && !isActiveAdventure(saved.adventure);
+      requestId.current = retired ? null : key;
       setPhoto({ file: draft.photo, url: URL.createObjectURL(draft.photo) });
       setSpecies(draft.species ?? "dog");
       change(draft.setup);
       agree(true);
-      setStep(3);
+      setStep(retired ? 1 : 3);
     }).catch(() => { if (active) setProblem(t.storage); });
     return () => { active = false; };
   }, [admin, guided, t.storage]);
@@ -151,7 +154,7 @@ export function VideoStarter({ locale, sample, admin = false, store, guided }: {
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || !photo || !agreed) return;
-    if (step === 1 && profile && !validProfile(profile)) return setProblem(word("invalid"));
+    if (step === 1 && profile && (!isActiveAdventure(profile.adventure) || !validProfile(profile))) return setProblem(word("invalid"));
     if (step === 1 && setup.motion === "custom" && !motionText(setup.customMotion)) return setProblem(t.badMotion);
     if (step < 2) return move(step + 1);
     if (!validSetup(setup)) return setProblem(t.badMusic);
@@ -282,7 +285,7 @@ export function VideoStarter({ locale, sample, admin = false, store, guided }: {
         <Link className="bundle-recover" href={`/${locale}/recover`}>{word("videoRecover")}</Link>}
     </div>
     <div className="movie-view">
-      {photo && profile && step > 0 ? <MoviePoster profile={profile} photo={photo.url} /> : photo ? <><div className="movie-screen movie-frame" data-ratio={setup.ratio}>
+      {photo && profile && isActiveAdventure(profile.adventure) && step > 0 ? <MoviePoster profile={profile} photo={photo.url} /> : photo ? <><div className="movie-screen movie-frame" data-ratio={setup.ratio}>
         <Image src={photo.url} width={720} height={900} unoptimized alt={t.preview} />
       </div><span>{t.preview}</span></> : sample}
     </div>

@@ -22,18 +22,18 @@ const tips = {
 type FilmLength = FilmChoice["duration"];
 type Props = {
   locale: Locale; story?: MovieChoice; setStory: (story?: MovieChoice) => void;
-  standalone?: boolean; species?: "dog" | "cat"; t: EditorText; tier?: Tier; legacy?: boolean;
+  standalone?: boolean; editProfile?: boolean; species?: "dog" | "cat"; t: EditorText; tier?: Tier; legacy?: boolean;
   motion: VideoMotion; setMotion: (value: VideoMotion) => void;
   customMotion: string; setCustomMotion: (value: string) => void;
   ratio: VideoRatio; setRatio: (value: VideoRatio) => void;
   duration: FilmLength; setDuration: (value: FilmLength) => void;
 };
 
-export function VideoControls({ locale, story, setStory, standalone, species, t, tier, legacy, motion, setMotion, customMotion, setCustomMotion,
+export function VideoControls({ locale, story, setStory, standalone, editProfile, species, t, tier, legacy, motion, setMotion, customMotion, setCustomMotion,
   ratio, setRatio, duration, setDuration }: Props) {
   const custom = motion === "custom" && motionText(customMotion);
   return <>
-    {!legacy && <StoryControls locale={locale} value={story} standalone={standalone} species={species} change={setStory} />}
+    {!legacy && <StoryControls locale={locale} value={story} standalone={standalone} editProfile={editProfile} species={species} change={setStory} />}
     {!story && <div className="movie-actions">
       <fieldset className="movie-looks">
         <legend>{t.motion}</legend>

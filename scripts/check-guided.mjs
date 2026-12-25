@@ -7,6 +7,7 @@ import { hdFixture } from "./hd-fixture.mjs";
 export async function checkGuided(browser, dispatch, origin) {
   const { locales, formatPrice, offers } = await tsImport("../lib/core.ts", import.meta.url);
   const { giftStories } = await tsImport("../lib/movie.ts", import.meta.url);
+  const { adventureName } = await tsImport("../lib/movie-copy.ts", import.meta.url);
   const { guide } = await tsImport("../lib/guide-copy.ts", import.meta.url);
   const context = await browser.newContext({ reducedMotion: "reduce" });
   await context.route("**/*", dispatch);
@@ -81,9 +82,12 @@ export async function checkGuided(browser, dispatch, origin) {
       await at("recipient");
       assert.equal(await page.locator(".story-question").innerText(), guide(locale, "recipient"));
       if (i === 0 || i === 1) await page.screenshot({ path: "test-results/guided-" + locale + ".png", fullPage: true });
-      await answer(1); await at("occasion"); await answer(i === 1 ? 1 : 3);
+      await answer(1); await at("occasion"); await answer(i === 4 ? 1 : 3);
       await at("story");
       assert.equal(await page.locator("[name=gift-story]").count(), 8);
+      assert.equal(await page.locator('input[value="heaven"]').count(), 0);
+      assert.equal(await page.locator('.story-shelf label:has(input[value="golden-butterfly"]) strong').innerText(), adventureName(locale, "golden-butterfly"));
+      if (i === 4) await page.locator('.story-shelf label:has(input[value="by-your-side"]) small').waitFor();
       assert.equal(await page.locator(".story-trailers video").count(), 2);
       await page.locator('[name=gift-story][value="' + story + '"]').check();
       if (i < 2) await page.locator(".story-guide").screenshot({ path: "test-results/stories-" + locale + ".png" });
@@ -144,7 +148,7 @@ export async function checkGuided(browser, dispatch, origin) {
         assert.equal(order.video.story.voice, "deep");
         assert.equal(order.video.story.subtitles, false);
         assert.equal(order.video.duration, "60");
-        if (i === 1) assert.equal(order.video.music, "gentle");
+        if (i === 4) assert.equal(order.video.music, "gentle");
         assert.equal(previews.length, before);
       } else {
         await page.locator(".studio-book img").first().waitFor();

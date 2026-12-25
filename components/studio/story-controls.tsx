@@ -86,8 +86,8 @@ function Profile({ profile, change, species }: { profile: MovieProfile; change: 
   </>;
 }
 
-export function StoryControls({ locale, value, change, standalone, species }: {
-  locale: Locale; value?: MovieChoice; change: (value?: MovieChoice) => void; standalone?: boolean; species?: "dog" | "cat";
+export function StoryControls({ locale, value, change, standalone, editProfile, species }: {
+  locale: Locale; value?: MovieChoice; change: (value?: MovieChoice) => void; standalone?: boolean; editProfile?: boolean; species?: "dog" | "cat";
 }) {
   const prior = useRef<MovieChoice | undefined>(undefined);
   return <>
@@ -102,7 +102,7 @@ export function StoryControls({ locale, value, change, standalone, species }: {
       }}><PawPrint size={17} />{movieWord(locale, "classic")}</button>
     </div>}
     {value && <div className="story-controls">
-      {value.profile?.gift ? <p className="story-teaser">{movieTitle(value.profile)}</p> : value.profile
+      {value.profile?.gift && !editProfile ? <p className="story-teaser">{movieTitle(value.profile)}</p> : value.profile
         ? <Profile profile={value.profile} species={!species} change={profile => change({ ...value, profile })} />
         : <p className="story-teaser">{movieWord(locale, "shared")}</p>}
       <label className="movie-format">{movieWord(locale, "voice")}

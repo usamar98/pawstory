@@ -32,6 +32,7 @@ function adventureDirection(theme: Theme, adventure?: Adventure) {
   if (!adventure || baseTheme(adventure) !== theme) return themes[theme];
   switch (adventure) {
     case "found-me": return "Tell the adoption day in the pet's voice, from tentative first contact to one concrete sign of trust at home. Do not assume a history of rescue or neglect.";
+    case "golden-butterfly": return "A golden butterfly leads the pet through a gap in a hedge to a hidden garden. Every paw print sprouts a flower. When the butterfly loses its way at dusk, a familiar pet habit inspires a winding trail of blossoms that guides it home. Give each pet a part in the discovery. End with a tiny golden flower blooming in the last paw print on the doorstep. Keep the tone playful and full of wonder.";
     case "heaven": return "A tender fictional letter from a remembered pet, told through bright vignettes of shared days. End with gratitude. No depiction of death, suffering, guilt, resurrection or claims about real afterlife beliefs.";
     case "human-birthday": return "It is the human's birthday. The pets secretly plan a handmade surprise, recover from a funny mishap and present their gift.";
     case "favorite-person": return "Follow small ways the human makes the pet feel safe. Let the pet return a kindness through a playful reversal of a familiar ritual.";

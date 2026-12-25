@@ -156,6 +156,36 @@ export async function checkBundle(browser, dispatch, origin, marketing = false) 
       await confirmations.first().waitFor();
       assert.equal(await confirmations.first().isChecked(), false);
       const count = checkouts.length;
+      if (!index && !marketing) {
+        // A customer returning from an old cancelled checkout keeps the photo and note,
+        // but has to pick a current story before seeing payment again.
+        await page.evaluate(id => new Promise((resolve, reject) => {
+          const open = indexedDB.open("pawstory.video.planner");
+          open.onerror = () => reject(open.error);
+          open.onsuccess = () => {
+            const db = open.result;
+            const tx = db.transaction("draft", "readwrite");
+            tx.oncomplete = () => { db.close(); resolve(); };
+            tx.onabort = () => { db.close(); reject(tx.error); };
+            const drafts = tx.objectStore("draft");
+            const get = drafts.get(id);
+            get.onsuccess = () => {
+              Object.assign(get.result.setup.story.profile, { adventure: "heaven", idea: "",
+                gift: { occasion: "memorial", recipient: "friend", message: "For you" } });
+              drafts.put(get.result, id);
+            };
+          };
+        }), standalone.video.id);
+        await page.reload();
+        const butterfly = page.locator('input[name=movie-adventure][value="golden-butterfly"]');
+        await butterfly.waitFor({ state: "attached" });
+        assert.equal(await page.locator("input[name=story-name]").inputValue(), "Milo");
+        assert.equal(await page.locator('input[value="heaven"], input[type=email], input[name=movie-adventure]:checked').count(), 0);
+        await butterfly.check();
+        await next.click();
+        assert.match(await page.locator(".story-poster").innerText(), /The Golden Butterfly/);
+        assert.equal(checkouts.length, count);
+      }
       await page.goto(url + "/pet-video-maker");
       await page.locator(".story-classic").click();
       await page.locator(".movie-starter input[type=file]").setInputFiles("public/art/milo-run.webp");

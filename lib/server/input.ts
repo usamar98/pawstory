@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { z } from "zod";
 import { bookOffers, locales, petLimits, storedThemes, styles, themes, tiers, traits } from "@/lib/core";
 import { maxComicPhotos, maxComicUploadBytes } from "@/lib/photo-limits";
-import { adventures, baseTheme, occasions, recipients, narrators, promptLimit, validProfile, validStory } from "@/lib/movie";
+import { adventures, storedAdventures, isActiveAdventure, baseTheme, occasions, recipients, narrators, promptLimit, validProfile, validStory } from "@/lib/movie";
 import { motionLimit, motionText, supportedFilms, videoMotions, videoMusic, videoRatios } from "@/lib/video";
 import { RequestError } from "./security";
 
@@ -21,16 +21,17 @@ const detail = (max: number) => z.string().trim().max(max).regex(/^[^\p{Cc}<>]*$
 const gift = z.strictObject({
   recipient: z.enum(recipients), occasion: z.enum(occasions), message: detail(200).default(""),
 }).optional();
-export const movieChoiceSchema = z.strictObject({
+const storedMovieChoiceSchema = z.strictObject({
   voice: z.enum(narrators), subtitles: z.boolean(),
   profile: z.strictObject({
     gift,
     locale: z.enum(locales), species: z.enum(["dog", "cat"]), name: detail(35),
-    adventure: z.enum(adventures).default("original"), style: z.enum([...styles, "realistic"]),
+    adventure: z.enum(storedAdventures).default("original"), style: z.enum([...styles, "realistic"]),
     personality: detail(100).default(""), toy: detail(60).default(""), owner: detail(35).default(""),
     memory: detail(200).default(""), idea: detail(promptLimit).default(""),
   }).refine(validProfile).optional(),
 });
+export const movieChoiceSchema = storedMovieChoiceSchema.refine(v => !v.profile || isActiveAdventure(v.profile.adventure));
 const projectFields = z.object({
   gift,
   adventure: z.enum(adventures).optional(), idea: detail(promptLimit).optional(),
@@ -40,13 +41,14 @@ const projectFields = z.object({
 });
 export const projectSchema = projectFields.refine(({ adventure, theme, idea }) =>
   (!adventure || baseTheme(adventure) === theme) && validStory(adventure ?? theme, idea));
-export const storedProjectSchema = projectFields.extend({ theme: z.enum(storedThemes) });
-export const filmChoiceSchema = z.strictObject({
+export const storedProjectSchema = projectFields.extend({ theme: z.enum(storedThemes), adventure: z.enum(storedAdventures).optional() });
+export const storedFilmChoiceSchema = z.strictObject({
   id: z.uuid().toLowerCase(), permission: z.literal(true), duration: z.enum(supportedFilms), ratio: z.enum(videoRatios),
-  story: movieChoiceSchema.optional(), motion: z.enum(videoMotions), customMotion: z.string().max(motionLimit).optional(),
+  story: storedMovieChoiceSchema.optional(), motion: z.enum(videoMotions), customMotion: z.string().max(motionLimit).optional(),
   pet: z.int().min(0).max(1), music: z.enum(videoMusic),
 }).refine(value => !value.story || (value.duration !== "30" && value.motion === "tilt"))
   .refine(value => value.motion === "custom" ? !!motionText(value.customMotion ?? "") : value.customMotion === undefined);
+export const filmChoiceSchema = storedFilmChoiceSchema.safeExtend({ story: movieChoiceSchema.optional() });
 
 export const checkoutSchema = z.strictObject({
   offer: z.enum(bookOffers), video: filmChoiceSchema.refine(v => !v.story?.profile).optional(),

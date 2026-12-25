@@ -47,7 +47,7 @@
 .story-shelf input { position: absolute; top: 14px; left: 14px; }
 .story-shelf small { display: block; background: #442330; color: white; border-radius: 8px 2px 8px 2px; position: absolute; top: 12px; right: 10px; max-width: calc(100% - 50px); padding: 4px 7px; font-size: .69rem; font-weight: 700; text-align: center; }
 .story-shelf img { width: 100%; aspect-ratio: 1.42; object-fit: cover; object-position: center 22%; border-radius: 9px; }
-.story-shelf img[data-cover="talk"], .story-shelf img[data-cover="heaven"] { object-position: center center; }
+.story-shelf img[data-cover="talk"], .story-shelf img[data-cover="golden-butterfly"] { object-position: center center; }
 .story-shelf img[data-cover="my-eyes"] { object-position: center 10%; }
 .story-links { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-bottom: clamp(26px, 3.5vw, 48px); }
 .story-links a {

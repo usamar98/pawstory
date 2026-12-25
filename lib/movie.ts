@@ -1,15 +1,15 @@
 import { themes, type ActiveTheme, type Locale, type Style } from "./core";
 
-export const giftStories = ["found-me", "heaven", "human-birthday", "favorite-person", "first-adventure", "talk", "my-eyes", "by-your-side"] as const;
+export const giftStories = ["found-me", "golden-butterfly", "human-birthday", "favorite-person", "first-adventure", "talk", "my-eyes", "by-your-side"] as const;
 export type GiftStory = (typeof giftStories)[number];
 export const recipients = ["myself", "partner", "family", "friend"] as const;
 export const occasions = ["celebration", "memorial", "adoption", "everyday"] as const;
 export type GiftDetails = { recipient: (typeof recipients)[number]; occasion: (typeof occasions)[number]; message: string };
 export const suggestedStory: Record<GiftDetails["occasion"], GiftStory> = {
-  celebration: "human-birthday", memorial: "heaven", adoption: "found-me", everyday: "favorite-person",
+  celebration: "human-birthday", memorial: "by-your-side", adoption: "found-me", everyday: "favorite-person",
 };
 export const giftArt: Record<GiftStory, string> = {
-  "found-me": "the-day-i-found-you", heaven: "watercolor", "human-birthday": "birthday",
+  "found-me": "the-day-i-found-you", "golden-butterfly": "watercolor", "human-birthday": "birthday",
   "favorite-person": "real-pet", "first-adventure": "milo-coast", talk: "secret-life",
   "my-eyes": "classic", "by-your-side": "milo-movie",
 };
@@ -17,7 +17,12 @@ export function isGiftStory(key: string): key is GiftStory {
   return giftStories.some(id => id === key);
 }
 export const adventures = [...giftStories, ...themes, "royal", "world", "letter", "original"] as const;
-export type Adventure = (typeof adventures)[number];
+// Keep the original premise for paid orders that are still rendering or retrying.
+export const storedAdventures = [...adventures, "heaven"] as const;
+export type Adventure = (typeof storedAdventures)[number];
+export function isActiveAdventure(key: string): key is (typeof adventures)[number] {
+  return adventures.some(id => id === key);
+}
 export const promptMin = 5;
 export const promptLimit = 240;
 export const narrators = ["warm", "deep", "off"] as const;
@@ -38,7 +43,7 @@ export function baseTheme(adventure: Adventure): ActiveTheme {
     case "found-me": case "heaven": case "favorite-person": case "by-your-side": return "the-day-i-found-you";
     case "human-birthday": return "birthday";
     case "first-adventure": return "pirate-treasure";
-    case "talk": case "my-eyes": return "secret-life";
+    case "golden-butterfly": case "talk": case "my-eyes": return "secret-life";
     case "royal": case "original": return "secret-life";
     case "world": return "pirate-treasure";
     case "letter": return "the-day-i-found-you";

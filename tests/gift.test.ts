@@ -3,10 +3,10 @@ import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import headers from "next/headers";
 import { siteUrl, locales, usdPrices, petLimits } from "../lib/core";
-import { giftStories, baseTheme, sharedMovie, newProfile } from "../lib/movie";
+import { adventures, giftStories, baseTheme, sharedMovie, newProfile, suggestedStory, isGiftStory } from "../lib/movie";
 import { adventureName, synopsis } from "../lib/movie-copy";
 import { guide } from "../lib/guide-copy";
-import { movieChoiceSchema, projectSchema } from "../lib/server/input";
+import { filmChoiceSchema, movieChoiceSchema, projectSchema, storedFilmChoiceSchema, storedProjectSchema } from "../lib/server/input";
 import { giftFile, deliverable } from "../lib/gift";
 import { privateSurface, pixelPath } from "../lib/marketing/meta-events";
 import { tokenHash } from "../lib/server/security";
@@ -36,6 +36,24 @@ test("every gift story has translated titles, distinct synopses and supported so
       }
     }
   }
+});
+
+test("retired stories are only accepted for existing books and scheduled movies", () => {
+  assert.ok(isGiftStory("golden-butterfly"));
+  assert.ok(!isGiftStory("heaven") && !adventures.some(id => String(id) === "heaven"));
+  assert.equal(suggestedStory.memorial, "by-your-side");
+  const legacy = { locale: "en", theme: "the-day-i-found-you", style: "classic", adventure: "heaven",
+    pets: [{ name: "Milo", species: "dog", traits: [], photoCount: 1 }] };
+  assert.equal(storedProjectSchema.parse(legacy).adventure, "heaven");
+  assert.equal(projectSchema.safeParse(legacy).success, false);
+  const film = { id: randomUUID(), duration: "60", permission: true, motion: "tilt", ratio: "auto", pet: 0, music: "gentle",
+    story: { ...sharedMovie(), profile: { ...newProfile("en"), name: "Milo", adventure: "heaven" } } };
+  assert.equal(storedFilmChoiceSchema.parse(film).story?.profile?.adventure, "heaven");
+  assert.equal(filmChoiceSchema.safeParse(film).success, false);
+  assert.equal(movieChoiceSchema.safeParse(film.story).success, false);
+  film.story.profile.adventure = "golden-butterfly";
+  assert.equal(filmChoiceSchema.parse(film).story?.profile?.adventure, "golden-butterfly");
+  assert.equal(filmChoiceSchema.safeParse({ ...film, duration: "30" }).success, false);
 });
 
 test("gift scopes stay within completed orders and exact delivered book paths", () => {

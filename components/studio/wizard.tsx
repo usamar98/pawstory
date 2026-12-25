@@ -19,7 +19,7 @@ import { BookPreview } from "@/components/book-preview";
 import { PhotoDeletion } from "./photo-deletion";
 import { GuidedStory } from "./guided-story";
 import { guide } from "@/lib/guide-copy";
-import { adventures, baseTheme, isGiftStory, validStory, type Adventure, type GiftDetails } from "@/lib/movie";
+import { adventures, baseTheme, isActiveAdventure, isGiftStory, validStory, type Adventure, type GiftDetails } from "@/lib/movie";
 import { adventureName, movieWord } from "@/lib/movie-copy";
 import { conceptArt, IdeaField } from "./story-controls";
 import { BundleVideo, fitSetup, initialSetup, validSetup } from "./bundle-video";
@@ -202,7 +202,7 @@ export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmP
           draftUrls.current.add(url);
           const profile = data.setup.story?.profile;
           if (profile) {
-            setAdventure(profile.adventure);
+            setAdventure(isActiveAdventure(profile.adventure) ? profile.adventure : undefined);
             setIdea(profile.idea);
             setStyle(profile.style === "realistic" ? "cinematic" : profile.style);
           }

@@ -5,7 +5,7 @@ import { isGiftStory, type Adventure, type MovieProfile } from "./movie";
 type Translations = [string, string, string, string, string];
 const words = {
   "found-me": ["The Day You Found Me","Als du mich gefunden hast","Le jour où tu m’as trouvé","O dia em que você me encontrou","El día que me encontraste"],
-  heaven: ["A Letter From Heaven","Ein Brief aus dem Himmel","Une lettre du ciel","Uma carta do céu","Una carta desde el cielo"],
+  "golden-butterfly": ["The Golden Butterfly","Der goldene Schmetterling","Le papillon doré","A borboleta dourada","La mariposa dorada"],
   "human-birthday": ["Happy Birthday, Human","Alles Gute zum Geburtstag, mein Mensch","Joyeux anniversaire, mon humain","Feliz aniversário, humano","Feliz cumpleaños, humano"],
   "favorite-person": ["My Favorite Person","Mein Lieblingsmensch","Ma personne préférée","Minha pessoa favorita","Mi persona favorita"],
   "first-adventure": ["Our First Adventure","Unser erstes Abenteuer","Notre première aventure","Nossa primeira aventura","Nuestra primera aventura"],
@@ -78,6 +78,8 @@ export function movieWord(locale: Locale, key: keyof typeof words) {
   return words[key][locales.indexOf(locale)];
 }
 export function adventureName(locale: Locale, key: Adventure) {
+  // A queued movie must keep the title its buyer chose.
+  if (key === "heaven") return ["A Letter From Heaven","Ein Brief aus dem Himmel","Une lettre du ciel","Uma carta do céu","Una carta desde el cielo"][locales.indexOf(locale)];
   return isGiftStory(key) || key === "world" || key === "letter" || key === "royal" || key === "original" || key === "superhero" || key === "birthday" || key === "secret-life"
     ? movieWord(locale, key) : themeName(locale, key);
 }
@@ -85,9 +87,9 @@ export function movieTitle(profile: MovieProfile) {
   return [profile.name.trim(), adventureName(profile.locale, profile.adventure)].filter(Boolean).join(" · ");
 }
 
-const synopses: Record<Exclude<Adventure, "original">, Translations> = {
+const synopses: Record<Exclude<Adventure, "original" | "heaven">, Translations> = {
   "found-me": ["A shy hello becomes a place called home.","Aus einem schüchternen Hallo wird ein Zuhause.","Un bonjour timide, puis le bonheur d’être chez soi.","Um oi tímido vira um lar.","Un saludo tímido se convierte en un hogar."],
-  heaven: ["A gentle farewell told through a cherished memory.","Ein liebevoller Abschied in einer kostbaren Erinnerung.","Un doux au revoir à travers un souvenir précieux.","Uma despedida carinhosa em uma lembrança querida.","Una despedida tierna a través de un recuerdo especial."],
+  "golden-butterfly": ["A golden butterfly leads your pet to a garden that blooms with every paw print.","Ein goldener Schmetterling zeigt deinem Tier einen Garten, der mit jedem Pfotenschritt aufblüht.","Un papillon doré guide ton animal vers un jardin qui fleurit à chaque pas.","Uma borboleta dourada guia seu pet até um jardim que floresce a cada pegada.","Una mariposa dorada guía a tu mascota a un jardín que florece con cada huellita."],
   "human-birthday": ["A secret birthday plan, complete with paw prints.","Ein geheimer Geburtstagsplan mit Pfotenabdrücken.","Un anniversaire surprise et des traces de pattes.","Uma surpresa de aniversário com marcas de patinhas.","Una sorpresa de cumpleaños con huellitas."],
   "favorite-person": ["A small daily ritual becomes a thank-you.","Ein kleines Ritual wird zum Dankeschön.","Un petit rituel devient un merci.","Um pequeno ritual vira um gesto de gratidão.","Un pequeño ritual se convierte en un agradecimiento."],
   "first-adventure": ["Two new friends brave a big first together.","Zwei neue Freunde wagen gemeinsam etwas Neues.","Deux amis relèvent leur premier défi ensemble.","Dois amigos encaram o primeiro desafio juntos.","Dos amigos superan juntos su primer reto."],
@@ -105,5 +107,5 @@ const synopses: Record<Exclude<Adventure, "original">, Translations> = {
   letter: ["The little everyday things your pet would thank you for.","Wofür dir dein Tier jeden Tag danken würde.","Ces petits gestes pour lesquels ton animal te remercierait.","As pequenas coisas que seu pet agradeceria.","Las pequeñas cosas que tu mascota te agradecería."],
 };
 export function synopsis(profile: MovieProfile) {
-  return profile.idea.trim() || (profile.adventure === "original" ? "" : synopses[profile.adventure][locales.indexOf(profile.locale)]);
+  return profile.idea.trim() || (profile.adventure === "original" || profile.adventure === "heaven" ? "" : synopses[profile.adventure][locales.indexOf(profile.locale)]);
 }

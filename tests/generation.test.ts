@@ -10,7 +10,8 @@ import { coverLayout, renderArtwork, renderPdf, renderShare } from "../lib/gener
 import { GenerationError } from "../lib/generation/config";
 import { imageProvider } from "../lib/generation/images";
 import { type StorySpec } from "../lib/generation/schemas";
-import { writePreview, writeStory } from "../lib/generation/story";
+import { writeMovie, writePreview, writeStory } from "../lib/generation/story";
+import { newProfile } from "../lib/movie";
 import { advanceJob, type GenerationJob } from "../lib/generation/worker";
 
 const pet = { name: "Nöel", species: "dog", photoCount: 1, traits: ["curious"] } as const;
@@ -53,6 +54,9 @@ test("the preview and both paid book lengths respect the language, prompt and ch
     if (selected.adventure === "original") {
       assert.match(instructions.text, /main plot/);
       assert.doesNotMatch(JSON.stringify(body.input), /secret-life|double life/);
+    } else if (selected.adventure === "golden-butterfly") {
+      assert.match(instructions.text, /golden butterfly.*hidden garden.*paw print/i);
+      assert.doesNotMatch(instructions.text, /farewell|remembered pet|double life/i);
     } else {
       assert.match(instructions.text, /superhero/);
       if (selected.idea) assert.match(instructions.text, /Weave the customer/);
@@ -70,6 +74,7 @@ test("the preview and both paid book lengths respect the language, prompt and ch
     for (const choice of [
       { theme: "superhero" }, { theme: "superhero", adventure: "superhero", idea },
       { theme: "secret-life", adventure: "original", idea },
+      { theme: "secret-life", adventure: "golden-butterfly" },
     ] as const) {
       count = 0;
       selected = { ...project, locale, ...choice };
@@ -83,6 +88,22 @@ test("the preview and both paid book lengths respect the language, prompt and ch
       }
     }
   }
+});
+
+test("new movies follow the butterfly and scheduled legacy movies keep their original title and premise", async t => {
+  environment(t, { OPENAI_API_KEY: "fixture" });
+  t.mock.method(globalThis, "fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+    const body = await new Request(input, init).json();
+    const [instructions, data] = body.input[1].content;
+    const { adventure } = JSON.parse(data.text);
+    assert.match(instructions.text, adventure === "heaven" ? /remembered pet/ : /golden butterfly.*hidden garden/i);
+    const shots = Array.from({ length: 6 }, () => ({ line: "Milo", scene: "Garden", action: "Run" }));
+    return Response.json({ id: "fixture", model: body.model, status: "completed",
+      output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify({ shots }) }] }] });
+  });
+  const profile = { ...newProfile("en"), name: "Milo" };
+  assert.equal((await writeMovie(6, { ...profile, adventure: "golden-butterfly" })).title, "Milo · The Golden Butterfly");
+  assert.equal((await writeMovie(6, { ...profile, adventure: "heaven" })).title, "Milo · A Letter From Heaven");
 });
 
 test("renders the PDF and correctly sized export JPEGs offline", async () => {
