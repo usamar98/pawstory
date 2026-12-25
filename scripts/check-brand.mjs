@@ -266,7 +266,7 @@ for (const path of social) {
   }
 }
 for (const locale of locales) {
-  for (const suffix of ["create","recover","admin/reset"]) {
+  for (const suffix of ["create","gift","recover","admin/reset"]) {
     const path = "/" + locale + "/" + suffix;
     const html = live ? await (await request(path)).text() : await body(path);
     assert.match(html, /<meta name="robots" content="noindex/);
@@ -274,8 +274,8 @@ for (const locale of locales) {
     checkCreatorLinks(html, path, locale);
   }
 }
-console.log(source, "passed 55 public pages, 4 icon assets, reciprocal alternates, JSON-LD, robots, 15 private pages, 70 localized creator menus and 11 social images");
-console.log(pixelId ? source + " includes Meta Pixel " + pixelId + " on 70 pages."
+console.log(source, "passed 55 public pages, 4 icon assets, reciprocal alternates, JSON-LD, robots, 20 private pages, 75 localized creator menus and 11 social images");
+console.log(pixelId ? source + " includes Meta Pixel " + pixelId + " on 75 pages."
   : "This local build omits Meta Pixel. Run npm run test:brand:live to check production.");
 if (live) {
   // Stop at our own response. Never follow the image redirect into a real ad account.

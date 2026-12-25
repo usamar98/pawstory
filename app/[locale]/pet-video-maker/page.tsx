@@ -10,7 +10,7 @@ import { brandName, isLocale, fulfillmentTier, languageTags, marketPricing, offe
 import { comicFeatures, offerName, phrase } from "@/lib/messages";
 import { offerPath } from "@/lib/marketing/landing-paths";
 import { storefrontMethods } from "@/lib/server/checkout-payments";
-import { offerAvailability, setting } from "@/lib/server/config";
+import { offerAvailability, previewEnabled, setting } from "@/lib/server/config";
 import { breadcrumbSchema, marketingMetadata, pageSchema, publicUrl, publisherId } from "@/lib/marketing/seo";
 import { ideaThemes, moviePath, sampleDate, sampleMovie, samplePoster, sampleSeconds, videoCopy } from "@/lib/marketing/video-copy";
 
@@ -66,7 +66,7 @@ export default async function MoviePage({ params }: Props) {
       <div className="ps-breadcrumb"><Link href={`/${locale}`}>{brandName}</Link><ChevronRight size={15} aria-hidden="true" />{phrase(locale, "video")}</div>
       <h1 className="ps-display" id="movie-heading">{copy.headline}</h1>
       <p>{copy.description}</p>
-      <VideoAccess locale={locale} store={{ seller, methods, available: available.video }} sample={<SampleVideo locale={locale} />} />
+      <VideoAccess previewEnabled={previewEnabled()} locale={locale} store={{ seller, methods, available: available.video }} sample={<SampleVideo locale={locale} />} />
     </section>
     <section className="ps-shell ps-block movie-ideas" aria-labelledby="ideas-heading">
       <h2 className="ps-display" id="ideas-heading">{copy.heading}</h2>

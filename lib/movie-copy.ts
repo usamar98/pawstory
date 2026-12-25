@@ -1,9 +1,17 @@
 import { locales, type Locale } from "./core";
 import { themeName } from "./messages";
-import type { Adventure, MovieProfile } from "./movie";
+import { isGiftStory, type Adventure, type MovieProfile } from "./movie";
 
 type Translations = [string, string, string, string, string];
 const words = {
+  "found-me": ["The Day You Found Me","Als du mich gefunden hast","Le jour où tu m’as trouvé","O dia em que você me encontrou","El día que me encontraste"],
+  heaven: ["A Letter From Heaven","Ein Brief aus dem Himmel","Une lettre du ciel","Uma carta do céu","Una carta desde el cielo"],
+  "human-birthday": ["Happy Birthday, Human","Alles Gute zum Geburtstag, mein Mensch","Joyeux anniversaire, mon humain","Feliz aniversário, humano","Feliz cumpleaños, humano"],
+  "favorite-person": ["My Favorite Person","Mein Lieblingsmensch","Ma personne préférée","Minha pessoa favorita","Mi persona favorita"],
+  "first-adventure": ["Our First Adventure","Unser erstes Abenteuer","Notre première aventure","Nossa primeira aventura","Nuestra primera aventura"],
+  talk: ["If I Could Talk","Wenn ich sprechen könnte","Si je pouvais parler","Se eu pudesse falar","Si pudiera hablar"],
+  "my-eyes": ["The World Through My Eyes","Die Welt durch meine Augen","Le monde à travers mes yeux","O mundo pelos meus olhos","El mundo a través de mis ojos"],
+  "by-your-side": ["Forever By Your Side","Für immer an deiner Seite","Pour toujours à tes côtés","Para sempre ao seu lado","Siempre a tu lado"],
   story: ["Story movie","Abenteuerfilm","Film narratif","Filme com história","Película con historia"],
   choose: ["Choose your adventure","Wähle dein Abenteuer","Choisis ton aventure","Escolha sua aventura","Elige tu aventura"],
   classic: ["Simple movement","Einfache Bewegung","Mouvement simple","Movimento simples","Movimiento sencillo"],
@@ -70,7 +78,7 @@ export function movieWord(locale: Locale, key: keyof typeof words) {
   return words[key][locales.indexOf(locale)];
 }
 export function adventureName(locale: Locale, key: Adventure) {
-  return key === "world" || key === "letter" || key === "royal" || key === "original" || key === "superhero" || key === "birthday" || key === "secret-life"
+  return isGiftStory(key) || key === "world" || key === "letter" || key === "royal" || key === "original" || key === "superhero" || key === "birthday" || key === "secret-life"
     ? movieWord(locale, key) : themeName(locale, key);
 }
 export function movieTitle(profile: MovieProfile) {
@@ -78,6 +86,14 @@ export function movieTitle(profile: MovieProfile) {
 }
 
 const synopses: Record<Exclude<Adventure, "original">, Translations> = {
+  "found-me": ["A shy hello becomes a place called home.","Aus einem schüchternen Hallo wird ein Zuhause.","Un bonjour timide, puis le bonheur d’être chez soi.","Um oi tímido vira um lar.","Un saludo tímido se convierte en un hogar."],
+  heaven: ["A gentle farewell told through a cherished memory.","Ein liebevoller Abschied in einer kostbaren Erinnerung.","Un doux au revoir à travers un souvenir précieux.","Uma despedida carinhosa em uma lembrança querida.","Una despedida tierna a través de un recuerdo especial."],
+  "human-birthday": ["A secret birthday plan, complete with paw prints.","Ein geheimer Geburtstagsplan mit Pfotenabdrücken.","Un anniversaire surprise et des traces de pattes.","Uma surpresa de aniversário com marcas de patinhas.","Una sorpresa de cumpleaños con huellitas."],
+  "favorite-person": ["A small daily ritual becomes a thank-you.","Ein kleines Ritual wird zum Dankeschön.","Un petit rituel devient un merci.","Um pequeno ritual vira um gesto de gratidão.","Un pequeño ritual se convierte en un agradecimiento."],
+  "first-adventure": ["Two new friends brave a big first together.","Zwei neue Freunde wagen gemeinsam etwas Neues.","Deux amis relèvent leur premier défi ensemble.","Dois amigos encaram o primeiro desafio juntos.","Dos amigos superan juntos su primer reto."],
+  talk: ["The words behind a familiar look, at last.","Was dieser vertraute Blick wirklich sagt.","Ce que dit enfin ce regard familier.","O que aquele olhar sempre quis dizer.","Lo que siempre quiso decir esa mirada."],
+  "my-eyes": ["An ordinary day becomes a world of scents and sounds.","Ein Alltag voller Gerüche und Geräusche.","Une journée pleine de sons et de parfums.","Um dia cheio de cheiros e sons.","Un día lleno de aromas y sonidos."],
+  "by-your-side": ["Through changing seasons, one constant companion.","Die Jahreszeiten wechseln, die Freundschaft bleibt.","Les saisons passent, la tendresse reste.","As estações mudam, a amizade fica.","Las estaciones cambian, la amistad permanece."],
   superhero: ["A tiny act of courage saves the neighborhood.","Eine kleine Mutprobe rettet das Viertel.","Un petit geste de courage sauve le quartier.","Um pequeno ato de coragem salva o bairro.","Un pequeño gesto de valor salva al barrio."],
   "secret-life": ["A familiar habit gives away a double life.","Eine Gewohnheit verrät ein Doppelleben.","Une petite manie révèle une double vie.","Uma mania revela uma vida dupla.","Una costumbre revela una doble vida."],
   birthday: ["One little slip nearly spoils a surprise party.","Fast fliegt die Überraschungsparty auf.","Une gaffe menace la fête surprise.","Um deslize quase estraga a festa surpresa.","Un despiste casi arruina la fiesta sorpresa."],

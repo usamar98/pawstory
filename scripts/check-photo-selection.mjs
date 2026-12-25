@@ -89,27 +89,23 @@ export async function checkPhotoSelection(browser, dispatch, origin) {
   }
 
   try {
-    // Simulate a person finishing a selection while the app scripts are still downloading.
-    let releaseScripts;
-    const pending = new Promise(resolve => { releaseScripts = resolve; });
-    const scripts = url => url.pathname.endsWith(".js");
-    await page.route(scripts, async route => { await pending; await route.fallback(); });
-    try {
-      await page.goto(origin + "/en/create?species=cat", { waitUntil: "domcontentloaded" });
-      await picker.setInputFiles(files.slice(0, 4));
-      assert.equal(await picker.evaluate(input => input.files.length), 4);
-    } finally {
-      releaseScripts();
-    }
+    // The picker now mounts after the customer chooses a story. Exercise
+    // an immediate multi-file selection on that first guided upload.
+    await page.goto(origin + "/en/create?species=cat", { waitUntil: "domcontentloaded" });
+    await page.locator('[data-question=recipient] .story-answers button').first().click();
+    await page.locator('[data-question=occasion] .story-answers button').first().click();
+    await page.locator('input[name=gift-story]').first().check();
+    await next.click();
+    await picker.setInputFiles(files.slice(0, 4));
     await photos.nth(3).waitFor();
     assert.equal(await picker.evaluate(input => input.files.length), 0);
     assert.equal(await selected.count(), 4);
     assert.equal(uploads, 0);
-    await page.unroute(scripts);
 
     for (const locale of ["en", "de", "fr", "pt-br", "es"]) {
       const before = uploads;
       await page.goto(origin + "/" + locale + "/create");
+      await page.locator(".story-classic").click();
       await picker.setInputFiles([...files, files[0]]);
       assert.equal(await page.locator(".studio-error").innerText(), phrase(locale, "photoLimit"));
       assert.equal(await photos.count(), 0);
@@ -136,6 +132,7 @@ export async function checkPhotoSelection(browser, dispatch, origin) {
     }
 
     await page.goto(origin + "/en/create");
+    await page.locator(".story-classic").click();
     await picker.setInputFiles(files.slice(0, 8));
     await photos.nth(7).waitFor();
     await page.locator(".studio-actions button").click();
@@ -153,6 +150,7 @@ export async function checkPhotoSelection(browser, dispatch, origin) {
     await checkSubmission("en");
     for (const locale of ["en", "de", "fr", "pt-br", "es"]) {
       await page.goto(origin + "/" + locale + "/create?offer=comic");
+      await page.locator(".story-classic").click();
       for (let i = 0; i < 5; i++) {
         if (i) await page.locator(".studio-actions button").click();
         await page.locator(".studio-drop input").last().setInputFiles(files.slice(i * 2, i * 2 + 2));

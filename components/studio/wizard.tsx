@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Camera, Check, CircleCheck, CloudUpload, LockKeyhole, PawPrint, Sparkles, Star, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { addOnPrice, bookForPets, bookOffers, bundleSavings, formatPrice, formatUSD, fulfillmentTier, isLocale, isId, petLimits, styles, themes, traits, type BookOffer, type Locale, type PetInput, type ProjectInput, type Style, type Theme, type Tier } from "@/lib/core";
@@ -16,7 +17,9 @@ import { BookIntro, BookSpread, Hardcover } from "@/components/book";
 import { AdventureCover } from "@/components/adventure-cover";
 import { BookPreview } from "@/components/book-preview";
 import { PhotoDeletion } from "./photo-deletion";
-import { adventures, baseTheme, validStory, type Adventure } from "@/lib/movie";
+import { GuidedStory } from "./guided-story";
+import { guide } from "@/lib/guide-copy";
+import { adventures, baseTheme, isGiftStory, validStory, type Adventure, type GiftDetails } from "@/lib/movie";
 import { adventureName, movieWord } from "@/lib/movie-copy";
 import { conceptArt, IdeaField } from "./story-controls";
 import { BundleVideo, fitSetup, initialSetup, validSetup } from "./bundle-video";
@@ -58,8 +61,15 @@ function PetExtras({ group, label, children }: { group: boolean; label: string; 
 const stepTitles = ["uploadTitle", "detailsTitle", "themeTitle", "styleTitle"] as const;
 const stepDescriptions = ["uploadSubtitle", "detailsSubtitle", "themeSubtitle", "styleSubtitle"] as const;
 
-export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; enabled: boolean; seller: string[]; methods: PaymentMethod[] }) {
+export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmPage }: {
+  videoAvailable: boolean; filmPage?: { classic: () => void }; locale: Locale; enabled: boolean; seller: string[]; methods: PaymentMethod[] }) {
   const t = (key: PhraseKey) => phrase(locale, key);
+  const router = useRouter();
+  const [guided, setGuided] = useState(true);
+  const [guidedReview, setGuidedReview] = useState(false);
+  const [videoFirst, setVideoFirst] = useState(!!filmPage);
+  const [adminPlan, setAdminPlan] = useState<string>();
+  const [checkingAccess, setCheckingAccess] = useState(!filmPage);
   const [setup, setSetup] = useState(initialSetup);
   // This preference only selects the UI. The private preview response and
   // the authenticated submit route independently decide whether it is a test.
@@ -76,7 +86,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
   const [idea, setIdea] = useState("");
   const adventure = selectedAdventure ?? (idea.trim() ? "original" : undefined);
   const storyReady = validStory(adventure, idea);
-  const [style, setStyle] = useState<Style>("classic");
+  const [style, setStyle] = useState<Style>(filmPage ? "cinematic" : "classic");
   const [offer, setOffer] = useState<BookOffer>("comic");
   const [project, setProject] = useState<string>();
   const [preview, setPreview] = useState<Preview>();
@@ -90,6 +100,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
   const heading = useRef<HTMLHeadingElement>(null);
   const requestId = useRef<string | undefined>(undefined);
   const uploadLock = useRef(false);
+  const lastStory = useRef<string>("");
   const mounted = useRef(true);
   const draftUrls = useRef(new Set<string>());
   const trackedPricing = useRef(false);
@@ -132,28 +143,39 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
   useEffect(() => {
     const initial = new URLSearchParams(location.search);
     const testing = initial.get("test") === "bundle";
-    if (!testing) {
+    if (!testing && !filmPage) {
       rememberAttribution(`/${locale}/create`);
       track("creation_started", locale);
     }
     const controller = new AbortController();
     const frame = requestAnimationFrame(async () => {
-      if (testing) {
-        setTestMode("checking");
+      if (!filmPage && (testing || (!initial.has("preview") && !location.hash.includes("video=")))) {
+        if (testing) setTestMode("checking");
         try {
           const response = await fetch("/api/admin/video", { cache: "no-store",
             signal: AbortSignal.any?.([controller.signal, AbortSignal.timeout(10_000)]) ?? controller.signal });
           if (!response.ok) throw new Error();
           const { tests } = await response.json();
           if (controller.signal.aborted) return;
-          if (!tests?.length) { setTestMode("signin"); return; }
+          if (testing && !tests?.length) { setTestMode("signin"); return; }
+          setAdminPlan(tests?.find((plan: { tier: string }) => plan.tier === "basic")?.id);
         } catch {
-          if (!controller.signal.aborted) setTestMode("network");
-          return;
+          if (controller.signal.aborted) return;
+          if (testing) { setTestMode("network"); return; }
+        } finally {
+          if (!controller.signal.aborted) setCheckingAccess(false);
         }
-        setTestMode("ready");
-        setWithVideo(true);
+        if (testing) {
+          setTestMode("ready");
+          setWithVideo(true);
+        }
       }
+      setCheckingAccess(false);
+      setGuidedReview(initial.get("guided") === "1");
+      setVideoFirst(!!filmPage || initial.get("offer") === "video");
+      setGuided(initial.get("editor") !== "classic" && !location.hash.includes("video="));
+      const story = initial.get("story");
+      if (story && isGiftStory(story)) setAdventure(story);
       const initialTheme = themes.find((choice) => choice === initial.get("theme"));
       const initialStyle = styles.find((choice) => choice === initial.get("style"));
       const selected = bookOffers.find(choice => choice === initial.get("offer"))
@@ -199,7 +221,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
         .finally(() => { if (mounted.current) setRestoringVideo(false); });
     });
     return () => { cancelAnimationFrame(frame); controller.abort(); };
-  }, [locale]);
+  }, [locale, filmPage]);
 
   useEffect(() => {
     const goBack = (event: PopStateEvent) => {
@@ -360,40 +382,56 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
     if (step === 1 && pets.some((pet) => !pet.name.trim())) { setError("invalid"); return; }
     if (step >= 2 && !storyReady) { setError("chooseStory"); return; }
     if (step < 3) { move(step + 1); return; }
-    if (!enabled || !adventure) return;
+    await createPreview(draftOffer);
+  }
+
+  async function createPreview(choice: BookOffer, gift?: GiftDetails) {
+    if (!enabled || !adventure || !storyReady || !permission || submitting || processing !== undefined) return;
+    const movieSetup = gift && gift.occasion === "memorial" ? { ...setup, sound: { music: "gentle" as const } } : setup;
+    if (gift) {
+      setOffer(choice);
+      setGuidedReview(true);
+      selectVideo(choice !== "comic");
+      setSetup(movieSetup);
+    }
     setError("");
     setSubmitting(true);
     try {
       const selectedPets = pets.map((pet, index) => ({ ...pet, photos: picks[index] }));
       const input: ProjectInput = {
-        locale, theme: baseTheme(adventure), style, adventure, idea: idea.trim() || undefined,
+        locale, theme: baseTheme(adventure), style, adventure, gift, idea: idea.trim() || undefined,
         pets: selectedPets.map(({ photos, ...pet }) => ({ ...pet, photoCount: photos.length })),
       };
       const form = new FormData();
+      const identity = JSON.stringify(input);
+      if (lastStory.current !== identity) requestId.current = undefined;
+      lastStory.current = identity;
       requestId.current ??= crypto.randomUUID();
       form.append("id", requestId.current);
-      form.append("project", JSON.stringify(input));
+      form.append("project", identity);
       form.append("permission", permission ? "yes" : "no");
       form.append("attribution", JSON.stringify(browserAttribution()));
       selectedPets.forEach((pet, index) => pet.photos.forEach((photo, position) => form.append(`photo-${index}-${position}`, photo.file)));
       const response = await fetch("/api/preview", { method: "POST", body: form, signal: AbortSignal.timeout?.(90_000),
-        headers: testRequested ? { "x-pawstory-admin-preview": "1" } : undefined });
+        headers: testRequested || adminPlan ? { "x-pawstory-admin-preview": "1" } : undefined });
       const output = await response.json() as { projectId?: string; error?: string; events?: BrowserEvent[] };
       if (!response.ok || !output.projectId) {
         if (response.status === 409) requestId.current = undefined;
         setError(output.error || "unavailable");
         return;
       }
-      if (!testRequested) {
+      if (!testRequested && !adminPlan) {
         track("photo_uploaded", locale);
         void deliverPixel(output.events);
       }
-      if (startVideo) {
-        await saveSetup(output.projectId, { setup, enabled: true }).catch(() => undefined);
+      if (choice !== "comic" && (gift || withVideo)) {
+        await saveSetup(output.projectId, { setup: movieSetup, enabled: true }).catch(() => undefined);
         if (handoff) void clearSetup(handoff).catch(() => undefined);
       }
+      const url = `/${locale}/create?preview=${output.projectId}&offer=${choice}${testRequested || adminPlan ? "&test=bundle" : ""}${gift ? "&guided=1" : ""}`;
+      if (filmPage) { router.push(url); return; }
       setProject(output.projectId);
-      history.replaceState(null, "", `/${locale}/create?preview=${output.projectId}&offer=${draftOffer}${testRequested ? "&test=bundle" : ""}`);
+      history.replaceState(null, "", url);
       requestAnimationFrame(() => heading.current?.focus());
     } catch { setError("network"); }
     finally { setSubmitting(false); }
@@ -445,6 +483,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
   }
 
   const feedback = error && <p role="alert" className="studio-error">{error === "badMusic" || error === "storage" ? choices[error] : errorText(locale, error)}</p>;
+  if (checkingAccess && !testMode) return <div className="studio-page" role="status"><div className="studio-shell">{t("busy")}</div></div>;
   if (restoringVideo || testMode === "checking") return <main className="studio-page"><div className="studio-shell" role="status">{t("busy")}</div></main>;
   if (testRequested && (testMode === "signin" || testMode === "network" || error === "adminRequired" ||
     error === "notFound" || (preview?.status === "completed" && !adminTest))) {
@@ -502,6 +541,8 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
     {adminTest && preview.adminOrderId ? (
       <Link className="site-button" href={`/${locale}/orders/${preview.adminOrderId}`}>{t("openTestComic")} <ArrowRight size={16} aria-hidden="true"/></Link>
     ) : <form onSubmit={submitOrder}>
+      <OfferReview compact={guidedReview && canChoose(offer)} title={[offerName(locale, selectedOffer),
+        !adminTest && formatPrice(locale, selectedOffer), guide(locale, "extras")].filter(Boolean).join(" · ")}>
       <fieldset className="studio-options studio-offers studio-offer-options">
         <legend className="sr-only">{t(adminTest ? "adminComic" : "pricing")}</legend>
         {bookOffers.map(option => {
@@ -528,12 +569,13 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
           </label>;
         })}
       </fieldset>
+      </OfferReview>
       {canChoose(selectedOffer) && (hasVideo ? <>
         <p className="studio-note">{adminTest ? choices.adminNote : t("deliverySteps")}</p>
         <BundleVideo locale={locale} admin={adminTest} tier={selectedTier} project={project!} value={settings} enabled={startVideo}
           pets={preview.pets?.map(pet => pet.name) ?? [t("details")]} toggle={selectVideo}
           change={value => { setSetup(value); setVideoConfirmed(false); }} confirmed={videoConfirmed} confirm={setVideoConfirmed} />
-      </> : canChoose("bundle") && <button className="site-button secondary" type="button" onClick={() => chooseOffer("bundle")}>
+      </> : !guidedReview && canChoose("bundle") && <button className="site-button secondary" type="button" onClick={() => chooseOffer("bundle")}>
         {adminTest ? t("adminBundle") : t("addFilm").replace("{price}", formatUSD(locale, addOnPrice))}
       </button>)}
       {canChoose(selectedOffer) ? <section className="studio-card">
@@ -556,6 +598,7 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
             : t("bundleLater")}</p>}
           {!adminTest && <>
             <p>{t("digitalFormat")}</p>
+            <p>{guide(locale, "delivery")}</p>
             <Link className="underline" href={`/${locale}/legal/contact#impressum`}>{t("sellerInfo")}</Link>
             {seller.map((line, index) => <span key={index}>{line}</span>)}
           </>}
@@ -578,19 +621,8 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
       setPreview({ ...preview, removalRequested: true, available: { basic: false, premium: false, ultimate: false } })}/>
   </div></main>;
 
-  return <main className="studio-page"><div className="studio-shell">
-    {(handoff || testRequested) && <p className="bundle-summary">{handoff
-      ? t(testRequested ? "adminBundleSaved" : "bundleSaved") : t(offer === "comic" ? "testBook" : "adminBundle") + " · " + t("adminTestNote")}</p>}
-    <ol className="studio-steps">
-      {stepLabels.map((label, index) => <li key={label}>
-        {index < step ? <button type="button" onClick={() => move(index)}>{t(label)} <CircleCheck size={14} aria-hidden="true"/></button>
-          : <span className="studio-step-label" aria-current={index === step ? "step" : undefined}>{t(label)}</span>}
-      </li>)}
-    </ol>
-    <div className="studio-heading"><h1 ref={heading} tabIndex={-1}>{t(step === 1 && pets.length > 1 ? "castTitle" : stepTitles[step])}</h1><p>{t(step === 1 && pets.length > 1 ? "castSubtitle" : stepDescriptions[step])}</p></div>
-    <form onSubmit={continueWizard}>
-      {step === 0 && <>
-        {!testRequested && <p className="studio-upload-price">{offerName(locale, draftOffer)} · {formatPrice(locale, draftOffer)} · {t("digitalFormat")}</p>}
+  const upload = <>
+        {!guided && !testRequested && <p className="studio-upload-price">{offerName(locale, draftOffer)} · {formatPrice(locale, draftOffer)} · {t("digitalFormat")}</p>}
         {pets.map((pet, index) => <section key={index} className="studio-card">
           {pets.length > 1 && <div className="studio-card-head"><h2>{t("petNumber").replace("{n}", String(index + 1))}</h2><button type="button" className="site-button quiet" disabled={processing !== undefined} onClick={() => {
             pet.photos.forEach(releasePhoto); setPets((current) => current.filter((_, i) => i !== index)); requestId.current = undefined;
@@ -647,10 +679,35 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
           </button>
           <span className="studio-note">{capacity(-1) < 1 ? t("makeRoom") :
             [offerName(locale, nextOffer), comicFeatures(locale, fulfillmentTier(nextOffer), nextOffer).pets,
-              !testRequested && formatPrice(locale, nextOffer)].filter(Boolean).join(" · ")}</span>
+              !(testRequested || adminPlan) && formatPrice(locale, nextOffer)].filter(Boolean).join(" · ")}</span>
         </div>}
-        <label className="studio-checkbox"><input required type="checkbox" checked={permission} onChange={(event) => setPermission(event.target.checked)} /><span>{t("permissions")} <Link className="underline" href={`/${locale}/legal/privacy`}>{t("privacy")}</Link></span></label>
-      </>}
+        <label className="studio-checkbox"><input required type="checkbox" checked={permission} onChange={(event) => setPermission(event.target.checked)} /><span>{guided ? guide(locale, "rights") : t("permissions")} <Link className="underline" href={`/${locale}/legal/privacy`}>{t("privacy")}</Link></span></label>
+      </>;
+  if (guided) {
+    const Frame = filmPage ? "div" : "main";
+    return <Frame className="studio-page guide-frame"><div className="studio-shell">
+      <GuidedStory locale={locale} initial={videoFirst ? "video" : offer} admin={adminPlan}
+        store={{ seller, methods, available: videoAvailable }} enabled={enabled}
+        pets={pets} update={updatePet} leads={picks.map(pick => pick[0])} permission={permission}
+        adventure={adventure} choose={chooseAdventure} idea={idea} prompt={value => { setIdea(value); setError(""); }}
+        busy={processing !== undefined || submitting} upload={upload} error={feedback}
+        style={style} changeStyle={setStyle}
+        classic={() => { if (filmPage) filmPage.classic(); else setGuided(false); }}
+        submit={(choice, gift) => void createPreview(choice, gift)} />
+    </div></Frame>;
+  }
+  return <main className="studio-page"><div className="studio-shell">
+    {(handoff || testRequested) && <p className="bundle-summary">{handoff
+      ? t(testRequested ? "adminBundleSaved" : "bundleSaved") : t(offer === "comic" ? "testBook" : "adminBundle") + " · " + t("adminTestNote")}</p>}
+    <ol className="studio-steps">
+      {stepLabels.map((label, index) => <li key={label}>
+        {index < step ? <button type="button" onClick={() => move(index)}>{t(label)} <CircleCheck size={14} aria-hidden="true"/></button>
+          : <span className="studio-step-label" aria-current={index === step ? "step" : undefined}>{t(label)}</span>}
+      </li>)}
+    </ol>
+    <div className="studio-heading"><h1 ref={heading} tabIndex={-1}>{t(step === 1 && pets.length > 1 ? "castTitle" : stepTitles[step])}</h1><p>{t(step === 1 && pets.length > 1 ? "castSubtitle" : stepDescriptions[step])}</p></div>
+    <form onSubmit={continueWizard}>
+      {step === 0 && upload}
       {step === 1 && handoff && pets.length === 1 && <div className="studio-actions">
         <button type="button" className="site-button secondary" onClick={addPet}>
           <PawPrint size={17} aria-hidden="true" />{t("addPet")}
@@ -713,6 +770,11 @@ export function Wizard({ locale, enabled, seller, methods }: { locale: Locale; e
     </form>
     <p className="studio-disclosure"><LockKeyhole size={15} aria-hidden="true"/>{t("photoPrivate")}</p>
   </div></main>;
+}
+
+function OfferReview({ title, compact, children }: { title: string; compact: boolean; children: ReactNode }) {
+  if (!compact) return children;
+  return <details className="story-drawer"><summary>{title}</summary>{children}</details>;
 }
 
 function ArtOption({ choice, label, note, name, selected, onSelect, children }: {

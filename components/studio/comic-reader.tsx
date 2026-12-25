@@ -15,9 +15,10 @@ function subscribeToWidth(notify: () => void) {
   return () => query.removeEventListener("change", notify);
 }
 
-type ReaderProps = { locale: Locale; title: string; pages: ComicPage[]; source: string };
+type ReaderProps = { locale: Locale; title: string; pages: ComicPage[] } &
+  ({ source: string; illustration?: never } | { source?: never; illustration: (page: number, alt: string) => React.ReactNode });
 
-export function ComicReader({ locale, title, pages, source }: ReaderProps) {
+export function ComicReader({ locale, title, pages, source, illustration }: ReaderProps) {
   const t = (key: PhraseKey) => phrase(locale, key);
   const wide = useSyncExternalStore(subscribeToWidth, () => window.matchMedia(spreadQuery).matches, () => false);
   const [{ position, direction }, setCursor] = useState({ position: 0, direction: 0 });
@@ -33,7 +34,7 @@ export function ComicReader({ locale, title, pages, source }: ReaderProps) {
     if (next >= 0 && next < pages.length) setCursor({ position: next, direction: delta });
   }
 
-  const pageArt = (page: ComicPage) => (
+  const pageArt = (page: ComicPage) => illustration ? illustration(page.number, `${t("page")} ${page.number} · ${title}`) : (
     <Image unoptimized src={`${source}&page=${page.number}`} width={900} height={1200}
       alt={`${t("page")} ${page.number} · ${title}`} draggable={false} />
   );
@@ -65,7 +66,7 @@ export function ComicReader({ locale, title, pages, source }: ReaderProps) {
         <summary>{t("pageText")}</summary>
         {visible.map((page) => <p key={page.number}><strong>{page.number}.</strong> {page.text} {page.dialogue && <q>{page.dialogue}</q>}</p>)}
       </details>
-      {visible.map((page) => (
+      {source && visible.map((page) => (
         <a key={page.number} className="site-button quiet" href={`${source}&page=${page.number}&download=1`}>
           <Download size={16} aria-hidden="true"/>{t("downloadPage")}{second && ` · ${page.number}`}
         </a>

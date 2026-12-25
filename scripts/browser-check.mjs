@@ -13,6 +13,7 @@ import { hdFixture } from "./hd-fixture.mjs";
 import { checkStoryMovie } from "./check-story-movie.mjs";
 import { checkAdminVideo } from "./check-admin-video.mjs";
 import { checkAdminBundle } from "./check-admin-bundle.mjs";
+import { checkGuided } from "./check-guided.mjs";
 import { checkBundle } from "./check-bundle.mjs";
 
 const origin = "https://pawstory.test";
@@ -250,7 +251,9 @@ try {
   const { siteUrl } = await tsImport("../lib/brand.ts", import.meta.url);
   const { formatPrice } = await tsImport("../lib/core.ts", import.meta.url);
   const { comicFeatures } = await tsImport("../lib/messages.ts", import.meta.url);
-  if (process.env.PAWSTORY_BROWSER_SUITE === "marketing") {
+  if (process.env.PAWSTORY_BROWSER_SUITE === "guided") {
+    await checkGuided(browser, dispatch, origin);
+  } else if (process.env.PAWSTORY_BROWSER_SUITE === "marketing") {
     await checkPixel(browser, route => serveBuild(route, siteUrl), siteUrl);
     await checkBundle(browser, route => serveBuild(route, siteUrl), siteUrl, true);
   } else if (process.env.PAWSTORY_BROWSER_SUITE === "editor") {
@@ -258,19 +261,27 @@ try {
     await checkAdminBundle(browser, dispatch, origin);
     await checkBundle(browser, dispatch, origin);
     await checkFunnel(browser, dispatch, origin);
+  } else if (process.env.PAWSTORY_BROWSER_SUITE === "delivery") {
+    await checkFounderRecovery(browser, siteUrl);
+    await checkPayments(browser, dispatch, origin);
+    await checkBookDownloads(browser, dispatch, origin);
+    await checkAdminVideo(browser, dispatch, origin);
   } else if (process.env.PAWSTORY_BROWSER_SUITE === "story") {
     await checkStoryMovie(browser, dispatch, origin);
   } else {
-  await checkPixel(browser, route => serveBuild(route, siteUrl), siteUrl);
-  await checkFounderRecovery(browser, siteUrl);
-  await checkPhotoSelection(browser, dispatch, origin);
-  await checkPayments(browser, dispatch, origin);
-  await checkBookDownloads(browser, dispatch, origin);
-  await checkAdminVideo(browser, dispatch, origin);
-  await checkStoryMovie(browser, dispatch, origin);
-  await checkAdminBundle(browser, dispatch, origin);
-  await checkBundle(browser, dispatch, origin);
-  await checkFunnel(browser, dispatch, origin);
+    if (process.env.PAWSTORY_BROWSER_SUITE !== "storefront") {
+      await checkPixel(browser, route => serveBuild(route, siteUrl), siteUrl);
+      await checkFounderRecovery(browser, siteUrl);
+      await checkGuided(browser, dispatch, origin);
+      await checkPhotoSelection(browser, dispatch, origin);
+      await checkPayments(browser, dispatch, origin);
+      await checkBookDownloads(browser, dispatch, origin);
+      await checkAdminVideo(browser, dispatch, origin);
+      await checkStoryMovie(browser, dispatch, origin);
+      await checkAdminBundle(browser, dispatch, origin);
+      await checkBundle(browser, dispatch, origin);
+      await checkFunnel(browser, dispatch, origin);
+    }
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 980 } });
   await desktop.route("**/*", dispatch);
   await desktop.addCookies([{ name: "pawstory_consent", value: "essential", url: origin }]);
@@ -309,6 +320,7 @@ try {
     assert.deepEqual(await page.locator(".ps-theme-grid a").evaluateAll((links) => links.map((link) => link.getAttribute("href"))),
       adventures.map((theme) => `/${locale}/create?theme=${theme}`));
     assert.equal(await page.locator(".ps-theme-grid .book-jacket").count(), 6);
+    assert.equal(await page.locator(".story-links a[href*=story]").count(), 8);
     await checkShowcase(page, locale, 1440);
     const prices = page.locator("#pricing");
     const comicLinks = await prices.locator('.ps-plan a[href*="offer="]').evaluateAll(links => links.map(link => link.href));
@@ -377,6 +389,7 @@ try {
     assert.equal(webApp.isAccessibleForFree, false);
     assert.equal(webApp.offers.length, Math.max(0, comicLinks.length - 1));
     assert.ok(webApp.offers.every(offer => Number(offer.price) > 0));
+    await page.locator(".story-classic").click();
     await page.locator('.movie-starter input[type="file"]').waitFor({ state: "attached" });
     assert.equal(await page.locator('.movie-starter .bundle-steps li').count(), 4);
     assert.equal(await page.locator('.movie-starter a[href*="/create"]').count(), 0);
@@ -391,7 +404,7 @@ try {
     assert.match(await page.locator(".movie-entitlement").innerText(), selectedOrder === basicOrder ? /1 [mM]in.*1080p/ : /2 [mM]in.*1080p/);
     assert.equal(await page.locator('input[type="file"][multiple]').count(), 0);
     if (selectedOrder !== ultimateOrder) {
-      assert.equal(await page.locator(".story-grid label").count(), 10);
+      assert.equal(await page.locator(".story-grid label").count(), 18);
       await checkFit(page);
       await page.locator(".story-modes button").last().click();
     }
@@ -531,6 +544,7 @@ try {
   const wizard = await phone.goto(`${origin}/en/create?theme=christmas&style=watercolor`);
   assert.equal(wizard?.ok(), true);
   assert.match(await phone.locator('meta[name="robots"]').getAttribute("content") ?? "", /noindex/);
+  await phone.locator(".story-classic").click();
   await phone.getByRole("heading", { name: "Start with a photo" }).waitFor();
   await phone.getByRole("checkbox").check();
   await phone.getByRole("button", { name: "Continue" }).click();
@@ -549,8 +563,8 @@ try {
   assert.equal(await phone.locator('input[name="adventure"]:checked').inputValue(), "original");
   assert.ok(await phone.locator('[name="story-idea"]').evaluate(e => e.validity.valid));
   await phone.locator('[name="story-idea"]').fill("");
-  assert.equal(await phone.getByRole("radio").count(), 10);
-  assert.equal(await phone.locator(".studio-option .book-jacket").count(), 10);
+  assert.equal(await phone.getByRole("radio").count(), 18);
+  assert.equal(await phone.locator(".studio-option .book-jacket").count(), 18);
   for (const theme of adventures) {
     await phone.locator(`input[name="adventure"][value="${theme}"]`).check();
   }
@@ -636,6 +650,7 @@ try {
     assert.equal(await basic.locator("input").isDisabled(), true);
     assert.equal(await bundle.locator("input").isDisabled(), count > 2);
     assert.equal(await (count === 2 ? bundle : premium).locator("input").isChecked(), true);
+    await phone.locator(".bundle-editor details.story-drawer:not([open]) > summary").click();
     await phone.getByText(/Your movie follows the same adventure/).waitFor();
     const group = phone.locator(".bundle-pets figcaption");
     await group.waitFor();

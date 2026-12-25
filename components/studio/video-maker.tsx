@@ -24,21 +24,22 @@ import {
 
 type Photo = { file: File; url: string };
 
-export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, started, adminOrder, legacy, groupSize, book, bookReady }: {
+export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, started, adminOrder, legacy, groupSize, book, bookReady, guided }: {
+  guided?: import("./bundle-video").GuidedVideo;
   locale: Locale; text: EditorText; sample: ReactNode; tier: Tier; started: boolean; adminOrder?: boolean; legacy?: boolean; groupSize?: number; book?: boolean; bookReady?: boolean;
 } & MovieSource) {
   const [restoring, setRestoring] = useState(true);
   const [used, setUsed] = useState(started);
   const [deleted, setDeleted] = useState(false);
-  const [photo, setPhoto] = useState<Photo>();
+  const [photo, setPhoto] = useState<Photo | undefined>(guided?.photo);
   const [story, setStory] = useState<MovieChoice | undefined>(() => legacy || started || (groupSize && !book) ? undefined :
-    { ...sharedMovie(), profile: book ? undefined : newProfile(locale) });
+    { ...sharedMovie(), profile: book ? undefined : guided?.profile ?? newProfile(locale) });
   const useBook = !!story && !!book;
   const [motion, setMotion] = useState<VideoMotion>("tilt");
   const [ratio, setRatio] = useState<VideoRatio>("auto");
   const [duration, setDuration] = useState<FilmChoice["duration"]>(includedDurations(tier, legacy)[0]);
   const [customMotion, setCustomMotion] = useState("");
-  const [sound, setSound] = useState<Soundtrack>({ music: "playful" });
+  const [sound, setSound] = useState<Soundtrack>({ music: guided?.profile.gift?.occasion === "memorial" ? "gentle" : "playful" });
   const [editing, setEditing] = useState(false);
   const custom = motion === "custom" ? motionText(customMotion) : undefined;
   const ready = (!useBook || bookReady) && (!story?.profile || validProfile(story.profile)) && (motion !== "custom" || !!custom) && musicReady(sound);
@@ -78,7 +79,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
     draft: draft?.plan.id, needed: total - done,
   });
 
-  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
+  useEffect(() => () => { if (photo && photo !== guided?.photo) URL.revokeObjectURL(photo.url); }, [photo, guided?.photo]);
   useEffect(() => {
     if (!result) return;
     download.current?.focus();

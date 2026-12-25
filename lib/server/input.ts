@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { z } from "zod";
 import { bookOffers, locales, petLimits, storedThemes, styles, themes, tiers, traits } from "@/lib/core";
 import { maxComicPhotos, maxComicUploadBytes } from "@/lib/photo-limits";
-import { adventures, baseTheme, narrators, promptLimit, validProfile, validStory } from "@/lib/movie";
+import { adventures, baseTheme, occasions, recipients, narrators, promptLimit, validProfile, validStory } from "@/lib/movie";
 import { motionLimit, motionText, supportedFilms, videoMotions, videoMusic, videoRatios } from "@/lib/video";
 import { RequestError } from "./security";
 
@@ -18,9 +18,13 @@ const petSchema = z.object({
 });
 
 const detail = (max: number) => z.string().trim().max(max).regex(/^[^\p{Cc}<>]*$/u);
+const gift = z.strictObject({
+  recipient: z.enum(recipients), occasion: z.enum(occasions), message: detail(200).default(""),
+}).optional();
 export const movieChoiceSchema = z.strictObject({
   voice: z.enum(narrators), subtitles: z.boolean(),
   profile: z.strictObject({
+    gift,
     locale: z.enum(locales), species: z.enum(["dog", "cat"]), name: detail(35),
     adventure: z.enum(adventures).default("original"), style: z.enum([...styles, "realistic"]),
     personality: detail(100).default(""), toy: detail(60).default(""), owner: detail(35).default(""),
@@ -28,6 +32,7 @@ export const movieChoiceSchema = z.strictObject({
   }).refine(validProfile).optional(),
 });
 const projectFields = z.object({
+  gift,
   adventure: z.enum(adventures).optional(), idea: detail(promptLimit).optional(),
   locale: z.enum(locales), theme: z.enum(themes), style: z.enum(styles),
   pets: z.array(petSchema).min(1).max(petLimits.premium).refine((pets) => pets.reduce((count, pet) => count + pet.photoCount, 0) <= maxComicPhotos),

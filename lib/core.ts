@@ -46,6 +46,7 @@ export type PetInput = {
 };
 
 export type ProjectInput = {
+  gift?: import("./movie").GiftDetails;
   adventure?: import("./movie").Adventure;
   idea?: string;
   locale: Locale;

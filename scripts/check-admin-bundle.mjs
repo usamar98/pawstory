@@ -149,6 +149,7 @@ export async function checkAdminBundle(browser, dispatch, origin) {
       // Dashboard entry with an existing cover. Test a deliberate deferral.
       projectId = randomUUID();
       await page.goto(url + "/create?test=bundle");
+      await page.locator(".story-classic").click();
       await page.locator(".studio-shell > .bundle-summary").waitFor();
       assert.ok((await page.locator(".studio-shell > .bundle-summary").innerText()).includes(t("adminBundle")));
       await page.goto(url + "/create?test=bundle&preview=" + projectId + "&tier=basic");

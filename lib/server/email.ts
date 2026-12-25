@@ -1,6 +1,7 @@
 import "server-only";
 import { publicUrl } from "@/lib/brand";
 import { brandName, isLocale, languageTags, type Locale } from "@/lib/core";
+import { guide } from "@/lib/guide-copy";
 import { phrase } from "@/lib/messages";
 import { requireSetting, setting } from "./config";
 import { db } from "./db";
@@ -41,7 +42,7 @@ export async function sendOrderEmail(kind: MailKind, order: QueueOrder, locale: 
   const total = new Intl.NumberFormat(languageTags[locale], { style: "currency", currency: order.currency.toUpperCase() })
     .format((order.total_cents ?? order.subtotal_cents) / 100);
   const consent = kind === "confirmation" ? `${new Date(order.consent_at).toISOString()} · ${t(offer === "video" ? "videoConsent" : "payConsent")}` : "";
-  const paragraphs = [intro, ...(kind === "confirmation" ? [total, consent] : [])];
+  const paragraphs = [intro, ...(kind === "video" || kind === "completion" ? [guide(locale, "emailGift")] : []), ...(kind === "confirmation" ? [total, consent] : [])];
   const text = [brandName, heading, ...paragraphs, url, t("linkExpires"), `${t("terms")} — ${terms}`,
     `${t("refunds")} — ${refunds}`, support].filter(Boolean).join("\n\n");
   const html = `<!doctype html><html lang="${languageTags[locale]}"><body style="margin:0;background:#fff8eb;color:#29221e;font:16px Arial,sans-serif">

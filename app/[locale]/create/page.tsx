@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Wizard } from "@/components/studio/wizard";
 import { isLocale } from "@/lib/core";
 import { phrase } from "@/lib/messages";
-import { previewEnabled, salesAvailability, setting } from "@/lib/server/config";
+import { previewEnabled, offerAvailability, setting } from "@/lib/server/config";
 import { storefrontMethods } from "@/lib/server/checkout-payments";
 
 type Props = { params: Promise<{ locale: string }> };
@@ -17,6 +17,7 @@ export default async function CreatePage({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) notFound();
   const seller = [setting("MERCHANT_NAME"), setting("MERCHANT_ADDRESS"), setting("MERCHANT_DETAILS"), setting("SUPPORT_EMAIL")].filter(Boolean);
-  const methods = Object.values(salesAvailability(locale)).some(Boolean) ? await storefrontMethods(locale) : [];
-  return <Wizard locale={locale} enabled={previewEnabled()} seller={seller} methods={methods} />;
+  const available = offerAvailability(locale);
+  const methods = Object.values(available).some(Boolean) ? await storefrontMethods(locale) : [];
+  return <Wizard videoAvailable={available.video} locale={locale} enabled={previewEnabled()} seller={seller} methods={methods} />;
 }

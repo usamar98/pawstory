@@ -1,6 +1,6 @@
 # MyPawStory
 
-MyPawStory turns dog and cat photos into personalized digital comics and AI-generated videos up to two minutes long. Customers can choose from six adventures and see a free watermarked comic cover before buying. The storefront, creation studio, checkout handoff, order reader, download interface, policies, and transactional emails support English, German, French, Brazilian Portuguese, and Mexican Spanish.
+MyPawStory turns dog and cat photos into personalized digital comics and AI-generated videos up to two minutes long. Customers can choose from eight featured stories, download a free photo poster and preview a watermarked comic cover before buying a book. The storefront, creation studio, checkout handoff, gift page, order reader, download interface, policies, and transactional emails support English, German, French, Brazilian Portuguese, and Mexican Spanish.
 
 The [MyPawStory migration guide](docs/domain-migration.md) covers the www domain, provider compatibility, Search Console submission and rollback. The checkout and preview switches default to off. A credential-free build includes the storefront, example video, bundle details and comic creation steps. AI generation and checkout require hosted credentials.
 
@@ -13,6 +13,14 @@ The [MyPawStory migration guide](docs/domain-migration.md) covers the www domain
 - Guest checkout, localized emails, expiring recovery links, private downloads, and an opt-in public cover link that can be revoked.
 - First-party conversion events, consent preferences, referral attribution, optional Meta measurement and a protected founder dashboard for orders, estimated spend, job retries, budgets, theme toggles, and advertising costs. See the [comic launch checklist](docs/comic-launch.md) for setup and QA.
 - Localized canonicals, hreflang and x-default, a [multilingual sitemap](https://www.mypawstory.app/sitemap.xml) with images and video, robots rules, a plain-text guide and linked page, publisher, product and video structured data.
+
+## Guided creation and gift delivery
+
+The localized creation and movie pages ask one question at a time. The eight featured stories work alongside the original adventures and custom prompts. Each has its own story direction and uses an existing database theme. The browser makes a 1200 × 1600 JPEG poster from the selected photos, title and pet names without an upload or an AI call. A bundle adapts the comic into a movie. The private gift message stays separate from the story prompt.
+
+From a completed order, choose **Send this as a gift** to create, copy or revoke a link. The recipient can open the message, read and download the book, and prepare the movie if it was ready when the link was created. To add a later movie, revoke the old link and create a new one. Book links last 30 days. Movie source files are available for 24 hours from the start of generation. Save the movie before the time displayed on the page. Music uploaded by the buyer stays in the original browser.
+
+The link uses a separate access token in the URL fragment. The server checks the grant and the order on each request. The existing private event table stores the grant under `gift_access`. No new migration or environment variable is required. Signed-in admins can start free tests at `/{locale}/create?test=bundle` or `/{locale}/create?test=bundle&offer=video`. Test gifts require the admin session.
 
 ## Verify without a server
 

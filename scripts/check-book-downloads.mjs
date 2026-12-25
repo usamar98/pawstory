@@ -11,6 +11,7 @@ import { tsImport } from "tsx/esm/api";
 // intercepted order assets and inspect the actual bytes saved by the browser.
 export async function checkBookDownloads(browser, dispatch, origin) {
   const { locales, languageTags } = await tsImport("../lib/core.ts", import.meta.url);
+  const { guide } = await tsImport("../lib/guide-copy.ts", import.meta.url);
   const { phrase } = await tsImport("../lib/messages.ts", import.meta.url);
   const { renderEpub } = await tsImport("../lib/generation/epub.ts", import.meta.url);
   const { renderBookPdf } = await tsImport("../lib/generation/book-pdf.ts", import.meta.url);
@@ -87,6 +88,14 @@ export async function checkBookDownloads(browser, dispatch, origin) {
           body: interrupt === kind ? body.subarray(0, 512) : body,
         });
       });
+      const giftKey = "j".repeat(43);
+      const giftActions = [];
+      await page.route(endpoint + "/gift", route => {
+        const method = route.request().method();
+        giftActions.push(method);
+        return route.fulfill({ json: { message: "Milo ♥", book: true,
+          ...(method === "POST" && { token: giftKey, expires: Date.now() + 86400000 }) } });
+      });
       const url = origin + "/" + locale + "/orders/" + id;
       await page.route(url, route => route.fulfill({ contentType: "text/html", body:
         `<!doctype html><html lang="${locale}"><head>${styles}</head><body><div id="app"></div></body></html>` }));
@@ -96,6 +105,15 @@ export async function checkBookDownloads(browser, dispatch, origin) {
       const pdf = page.getByRole("button", { name: t("downloadBookPdf"), exact: true });
       const epub = page.getByRole("button", { name: t("downloadEpub"), exact: true });
       await pdf.waitFor();
+      const sender = page.locator(".story-sender");
+      await sender.getByRole("button", { name: guide(locale, "gift") }).click();
+      await sender.getByRole("button", { name: guide(locale, "createLink") }).click();
+      assert.equal(await sender.locator("#gift-url").inputValue(), origin + "/" + locale + "/gift#" + giftKey);
+      assert.equal(await sender.locator("blockquote").innerText(), "Milo ♥");
+      assert.equal(await sender.locator("a").getAttribute("rel"), "noreferrer");
+      await sender.getByRole("button", { name: guide(locale, "revoke") }).click();
+      await sender.locator("#gift-url").waitFor({ state: "detached" });
+      assert.deepEqual(giftActions, ["GET","POST","DELETE"]);
       assert.equal(await page.locator(".bundle-status .studio-card").count(), 2);
       assert.equal(await page.locator('.bundle-status a[href="#my-book"]').count(), 1);
       const videoLink = page.locator(`[data-video-status="${videoProgress}"] a.site-button`);

@@ -8,6 +8,7 @@ import type { Locale, Theme, Tier, Offer } from "@/lib/core";
 import { comicFeatures, errorText, phrase, themeName, type PhraseKey } from "@/lib/messages";
 import type { BundleProgress } from "@/lib/video";
 import { track } from "@/lib/client/analytics";
+import { SendGift } from "./send-gift";
 import { PhotoDeletion } from "./photo-deletion";
 import { ComicReader, type ComicPage } from "./comic-reader";
 
@@ -108,6 +109,8 @@ export function Order({ locale, id, initialStatus, adminTest, initialOffer }: { 
         <Link className="site-button secondary" href={standalone ? `/${locale}/pet-video-maker#resume=${snapshot?.projectId ?? ""}` : `/${locale}/create${snapshot ? `?preview=${snapshot.projectId}&offer=${offer ?? "bundle"}` : ""}`}>{t("back")}</Link>
       </div>}
       {status === "refunded" && <div className="studio-card"><p>{t("refunded")}</p></div>}
+      {finished && snapshot && (!standalone || film === "ready") && <SendGift key={id + film} id={id}
+        locale={locale} admin={adminTest} bundle={!standalone && !!video}/>}
       {finished && !standalone && <div id="my-book" />}
       {finished && !snapshot && <p role="status">{t("busy")}</p>}
       {finished && !standalone && snapshot?.items?.map((item) => <Comic key={item.id} locale={locale} id={id} item={item}/>)}

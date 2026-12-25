@@ -2,7 +2,7 @@ import { marketPricing, type Locale, type Offer } from "../core";
 import { findIntent, legalPages } from "./landing-paths";
 
 export function privateSurface(path: string) {
-  return /^\/[^/]+\/(create|orders|recover|share|admin|pet-video-maker)(?:[/?#]|$)/.test(path);
+  return /^\/[^/]+\/(create|gift|orders|recover|share|admin|pet-video-maker)(?:[/?#]|$)/.test(path);
 }
 
 export function pixelPath(locale: Locale, pathname: string) {

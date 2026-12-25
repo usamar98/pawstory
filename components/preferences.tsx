@@ -12,7 +12,7 @@ export function Preferences({ locale, marketingEnabled, pixelId }: { locale: Loc
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const reducedMotion = useReducedMotion();
-  const privatePath = /^\/[^/]+\/(create|orders|recover|admin|share)(\/|$)/.test(pathname);
+  const privatePath = /^\/[^/]+\/(create|gift|orders|recover|admin|share)(\/|$)/.test(pathname);
 
   const creator = /^\/[^/]+\/(create|pet-video-maker)$/.test(pathname);
 

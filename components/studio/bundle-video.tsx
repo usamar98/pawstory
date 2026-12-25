@@ -18,7 +18,8 @@ import { availableRatios, filmSpec, includedDurations, motionText } from "@/lib/
 import { compressPhoto, photoTypes } from "@/lib/client/photos";
 import { readSetup, saveSetup, type VideoSetup } from "@/lib/client/video-draft";
 import { MusicPicker, musicReady } from "./music-picker";
-import { newProfile, sharedMovie, validProfile } from "@/lib/movie";
+import { guide } from "@/lib/guide-copy";
+import { newProfile, sharedMovie, validProfile, type MovieProfile } from "@/lib/movie";
 import { movieTitle, movieWord } from "@/lib/movie-copy";
 import { MoviePoster } from "./story-controls";
 import { VideoControls } from "./video-controls";
@@ -52,21 +53,23 @@ function Controls({ locale, value, change, tier, species }: SetupProps & { tier?
 }
 
 export type VideoStore = { seller: string[]; methods: PaymentMethod[]; available: boolean };
-export function VideoStarter({ locale, sample, admin = false, store }: { locale: Locale; sample: ReactNode; admin?: boolean; store?: VideoStore }) {
+export type GuidedVideo = { profile: MovieProfile; photo: { file: File; url: string }; back: () => void };
+export function VideoStarter({ locale, sample, admin = false, store, guided }: { guided?: GuidedVideo; locale: Locale; sample: ReactNode; admin?: boolean; store?: VideoStore }) {
   const router = useRouter();
   const t = editorText(locale);
   const word = (key: PhraseKey) => phrase(locale, key);
-  const [step, setStep] = useState(0);
-  const [photo, setPhoto] = useState<{ file: File; url: string }>();
-  const [setup, change] = useState<VideoSetup>(() => ({ ...initialSetup(), story: { ...sharedMovie(), profile: newProfile(locale) } }));
+  const [step, setStep] = useState(guided ? 3 : 0);
+  const [photo, setPhoto] = useState<GuidedVideo["photo"] | undefined>(guided?.photo);
+  const [setup, change] = useState<VideoSetup>(() => ({ ...initialSetup(), ...(guided?.profile.gift?.occasion === "memorial" && { sound: { music: "gentle" } }),
+    story: { ...sharedMovie(), profile: guided?.profile ?? newProfile(locale) } }));
   const [book, setBook] = useState(false);
-  const [species, setSpecies] = useState<"cat" | "dog">("dog");
+  const [species, setSpecies] = useState<"cat" | "dog">(guided?.profile.species ?? "dog");
   const [email, setEmail] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [consent, setConsent] = useState(false);
   const requestId = useRef<string | null>(null);
   const solo = !admin && !book && setup.duration === "60";
-  const [agreed, agree] = useState(false);
+  const [agreed, agree] = useState(!!guided);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -75,7 +78,7 @@ export function VideoStarter({ locale, sample, admin = false, store }: { locale:
   const description = profile ? movieTitle(profile) + " · " + movieWord(locale, setup.story!.voice) : t[setup.motion];
   const tier = setup.duration === "60" ? "basic" : "premium";
   useEffect(() => {
-    if (admin) return;
+    if (admin || guided) return;
     const key = new URLSearchParams(location.hash.slice(1)).get("resume");
     if (!isId(key)) return;
     let active = true;
@@ -89,8 +92,8 @@ export function VideoStarter({ locale, sample, admin = false, store }: { locale:
       setStep(3);
     }).catch(() => { if (active) setProblem(t.storage); });
     return () => { active = false; };
-  }, [admin, t.storage]);
-  useEffect(() => () => { if (photo) URL.revokeObjectURL(photo.url); }, [photo]);
+  }, [admin, guided, t.storage]);
+  useEffect(() => () => { if (photo && !guided) URL.revokeObjectURL(photo.url); }, [photo, guided]);
 
   async function choose(file: File) {
     setBusy(true);
@@ -174,9 +177,9 @@ export function VideoStarter({ locale, sample, admin = false, store }: { locale:
   if (!admin) labels.push(word("bundleReview"));
   return <form className="movie-maker movie-starter" onSubmit={submit}>
     <div className="movie-controls">
-      <ol className="bundle-steps">
+      {!guided && <ol className="bundle-steps">
         {labels.map((label, i) => <li key={label} aria-current={step === i ? "step" : undefined} data-past={step > i}>{i + 1} · {label}</li>)}
-      </ol>
+      </ol>}
       <h2 className="ps-display" ref={heading} tabIndex={-1}>
         {step === 0 ? word(admin ? "adminBundle" : "videoOrder") : step === 1 ? setup.story ? movieWord(locale, "story") : t.motion : word(step === 2 ? "bundleMusicTitle" : "bundleReview")}
       </h2>
@@ -236,6 +239,22 @@ export function VideoStarter({ locale, sample, admin = false, store }: { locale:
             <strong>{offerName(locale, "video")} · {formatPrice(locale, "video")} · {word("payOnce")}</strong>
             <p>{word("videoShort")} · {description} · {t[setup.sound.music]}</p>
           </div>
+          {guided && <>
+            <details className="story-drawer">
+              <summary>{guide(locale, "customize")} · {word("optional")}</summary>
+              <Controls locale={locale} tier="basic" value={setup} change={next => {
+                requestId.current = null;
+                setConfirmed(false);
+                change(next);
+              }} />
+              <MusicPicker t={t} value={setup.sound} duration={60} change={sound => {
+                requestId.current = null;
+                setConfirmed(false);
+                change({ ...setup, sound });
+              }} />
+            </details>
+            <p className="studio-note">{guide(locale, "delivery")}</p>
+          </>}
           <label className="studio-field">{word("email")}
             <input type="email" required autoComplete="email" maxLength={254} value={email}
               onChange={e => setEmail(e.target.value.trimStart())} />
@@ -252,9 +271,9 @@ export function VideoStarter({ locale, sample, admin = false, store }: { locale:
       </fieldset>
       {problem && <p className="studio-error" role="alert">{problem}</p>}
       <div className="bundle-actions">
-        {step > 0 && <button type="button" className="site-button quiet" disabled={busy} onClick={() => { requestId.current = null; setConfirmed(false); setConsent(false); move(step - 1); }}>
+        {step > 0 && <button type="button" className="site-button quiet" disabled={busy} onClick={() => { requestId.current = null; setConfirmed(false); setConsent(false); if (guided) guided.back(); else move(step - 1); }}>
           <ArrowLeft size={16} />{word("back")}</button>}
-        <button type="submit" className="site-button" disabled={busy || !photo || !agreed || (step === 2 && !validSetup(setup)) || (step === 3 && !store?.available)}>
+        <button type="submit" className="site-button" disabled={busy || !photo || !agreed || (step >= 2 && !validSetup(setup)) || (step === 3 && !store?.available)}>
           {busy ? <LoaderCircle className="animate-spin" size={17}/> : step === 2 && !solo ? <BookOpen size={17}/> : null}
           {word(step === 3 ? "goCheckout" : step === 2 ? solo ? "continueVideo" : "bundleContinue" : "next")}<ArrowRight size={16} />
         </button>
@@ -298,8 +317,11 @@ export function BundleVideo({ locale, value, change, tier, enabled, toggle, proj
           {!value.story && pets.length === 1 && <p className="studio-note">{word("bundlePhoto")}</p>}
         </div>
         <div className="movie-controls">
-          <Controls locale={locale} value={value} tier={tier} change={change} />
+          <details className="story-drawer" open={!value.story || !validSetup(value)}>
+            <summary>{guide(locale, "customize")} · {word("optional")}</summary>
+            <Controls locale={locale} value={value} tier={tier} change={change} />
           <MusicPicker t={t} value={value.sound} duration={Number(value.duration)} change={sound => change({ ...value, sound })} />
+          </details>
           <label className="studio-checkbox">
             <input type="checkbox" required checked={confirmed} onChange={event => confirm(event.target.checked)} />
             <span>{t.permission} {word(admin ? "adminConfirm" : "bundleConfirm")}</span>

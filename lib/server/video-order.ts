@@ -46,7 +46,7 @@ export async function videoOrder(request: Request, owner: string) {
   const { error: createError } = await db().from("story_projects").insert({
     id, session_hash: owner, ip_hash: ip, request_hash: fingerprint, locale, attribution,
     theme: profile ? baseTheme(profile.adventure) : themes[0],
-    style: profile && profile.style !== "realistic" ? profile.style : styles[0], input: { product: offer, locale, pets: [{ species, photoCount: 1 }] },
+    style: profile && profile.style !== "realistic" ? profile.style : styles[0], input: { product: offer, locale, gift: profile?.gift, pets: [{ species, photoCount: 1 }] },
   });
   if (createError) {
     if (createError.code !== "23505") throw createError;

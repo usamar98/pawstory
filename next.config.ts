@@ -12,6 +12,7 @@ const config: NextConfig = {
     "/api/webhooks/fal-preview": ["./lib/generation/fonts/**/*"],
     "/api/preview": ["./lib/generation/fonts/**/*"],
     "/api/cron": ["./lib/generation/fonts/**/*"],
+    "/api/gift": ["./lib/generation/book-frames/*"],
     "/api/orders/*/asset": ["./lib/generation/book-frames/*"],
   },
   serverExternalPackages: ["fontkit"],
@@ -24,7 +25,7 @@ const config: NextConfig = {
         { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
       ] },
       { source: "/api/:path*", headers: privateHeaders },
-      { source: "/:locale/:privatePath(create|orders|recover|admin|checkout|comic|uploads)/:path*", headers: privateHeaders },
+      { source: "/:locale/:privatePath(create|gift|orders|recover|admin|checkout|comic|uploads)/:path*", headers: privateHeaders },
       { source: "/:locale/share/:path*", headers: privateHeaders },
     ];
   },

@@ -4,8 +4,10 @@ import { ArrowRight } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { isId, tiers, type Locale, type Tier } from "@/lib/core";
 import { comicFeatures, phrase } from "@/lib/messages";
+import { guide } from "@/lib/guide-copy";
 import { editorText } from "@/lib/marketing/video-editor";
 import { VideoStarter, type VideoStore } from "./bundle-video";
+import { Wizard } from "./wizard";
 import { VideoMaker } from "./video-maker";
 
 type Access = { orderId: string; tier: Tier; started: boolean; scheduled?: boolean; adminOrder?: boolean; legacy?: boolean; book?: boolean; bookReady?: boolean; groupSize?: number };
@@ -32,6 +34,7 @@ function AdminVideo({ locale, plans, sample }: { locale: Locale; plans: AdminPla
   if (!selected) return <div className="movie-maker movie-plans">
     <section className="movie-controls movie-bundles">
       <h2>{text.adminTitle}</h2>
+      <a className="site-button secondary" href={`/${locale}/create?test=bundle&offer=video`}>{guide(locale, "guided")} <ArrowRight size={16}/></a>
       <a className="site-button" href="#admin=bundle">{phrase(locale, "adminBundle")} <ArrowRight size={16} /></a>
       <p>{text.adminIntro}</p>
       <ul>{plans.map(({ tier }) => <li key={tier}>
@@ -58,11 +61,12 @@ function AdminVideo({ locale, plans, sample }: { locale: Locale; plans: AdminPla
 
 // An order ID points to the private order, it never authorizes generation.
 // Keep it out of public page requests, analytics and shared marketing URLs.
-export function VideoAccess({ locale, sample, store }: { locale: Locale; sample: ReactNode; store: VideoStore }) {
+export function VideoAccess({ locale, sample, store, previewEnabled }: { previewEnabled: boolean; locale: Locale; sample: ReactNode; store: VideoStore }) {
   const [access, setAccess] = useState<Access>();
   const [tests, setTests] = useState<AdminPlan[]>();
   const [checked, setChecked] = useState(false);
   const [adminError, setAdminError] = useState(false);
+  const [classic, setClassic] = useState(false);
   const [newOrder, setNewOrder] = useState(false);
   const [problem, setProblem] = useState<string>();
   useEffect(() => {
@@ -73,6 +77,7 @@ export function VideoAccess({ locale, sample, store }: { locale: Locale; sample:
       const signal = AbortSignal.any?.([controller.signal, AbortSignal.timeout(10_000)]) ?? controller.signal;
       const fragment = new URLSearchParams(location.hash.slice(1));
       const fromOrder = fragment.get("order");
+      setClassic(fragment.has("resume") || new URLSearchParams(location.search).get("editor") === "classic");
       // A direct paid link always opens that order. An admin visiting the
       // general video page must never consume an old order from sessionStorage.
       if (!fromOrder) {
@@ -131,7 +136,11 @@ export function VideoAccess({ locale, sample, store }: { locale: Locale; sample:
   </div>;
   if (!access) return <>
     {problem && <p role="alert" className="studio-error">{problem}</p>}
-    {checked && !problem ? <VideoStarter locale={locale} sample={sample} store={store} /> : problem ?
+    {checked && !problem ? classic ? <VideoStarter locale={locale} sample={sample} store={store} /> : <>
+      <Wizard locale={locale} seller={store.seller} methods={store.methods} videoAvailable={store.available}
+        enabled={previewEnabled} filmPage={{ classic: () => setClassic(true) }} />
+      <div className="story-example">{sample}</div>
+    </> : problem ?
       <a className="site-button" href={`/${locale}/recover`}>{phrase(locale, "videoRecover")}</a>
       : <p role="status">{phrase(locale, "busy")}</p>}
   </>;

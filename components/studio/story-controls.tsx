@@ -5,11 +5,11 @@ import { useId, useRef } from "react";
 import { Film, PawPrint } from "lucide-react";
 import { styles, type Locale } from "@/lib/core";
 import { phrase, styleName } from "@/lib/messages";
-import { adventures, hasPreset, narrators, newProfile, promptLimit, promptMin, sharedMovie, validStory, type Adventure, type MovieChoice, type MovieProfile } from "@/lib/movie";
+import { adventures, giftArt, isGiftStory, hasPreset, narrators, newProfile, promptLimit, promptMin, sharedMovie, validStory, type Adventure, type MovieChoice, type MovieProfile } from "@/lib/movie";
 import { adventureName, movieTitle, movieWord, synopsis } from "@/lib/movie-copy";
 
 export function conceptArt(key: Adventure) {
-  const image = key === "letter" ? "watercolor" : key === "world" ? "milo-coast" :
+  const image = isGiftStory(key) ? giftArt[key] : key === "letter" ? "watercolor" : key === "world" ? "milo-coast" :
     key === "royal" ? "cinematic" : key === "original" ? "classic" : key;
   return "/art/" + image + ".webp";
 }
@@ -91,7 +91,7 @@ export function StoryControls({ locale, value, change, standalone, species }: {
 }) {
   const prior = useRef<MovieChoice | undefined>(undefined);
   return <>
-    <div className="story-modes" role="group" aria-label={movieWord(locale, "format")}>
+    {!value?.profile?.gift && <div className="story-modes" role="group" aria-label={movieWord(locale, "format")}>
       <button type="button" aria-pressed={!!value} onClick={() => {
         if (value) return;
         const profile = newProfile(locale);
@@ -100,9 +100,9 @@ export function StoryControls({ locale, value, change, standalone, species }: {
       <button type="button" aria-pressed={!value} onClick={() => {
         if (value) { prior.current = value; change(); }
       }}><PawPrint size={17} />{movieWord(locale, "classic")}</button>
-    </div>
+    </div>}
     {value && <div className="story-controls">
-      {value.profile
+      {value.profile?.gift ? <p className="story-teaser">{movieTitle(value.profile)}</p> : value.profile
         ? <Profile profile={value.profile} species={!species} change={profile => change({ ...value, profile })} />
         : <p className="story-teaser">{movieWord(locale, "shared")}</p>}
       <label className="movie-format">{movieWord(locale, "voice")}

@@ -78,6 +78,7 @@ export async function checkFunnel(browser, dispatch, origin) {
     await page.locator(".site-consent-actions button").last().click();
     await page.locator(".ps-offer-copy a").click();
     await page.waitForURL(origin + comicPath("de","cat"));
+    await page.locator(".story-classic").click();
     await priceIn(".studio-upload-price","de","basic");
     await priceIn(".studio-actions","de","bundle");
     const picker = page.locator('input[type="file"][multiple]').first();
@@ -169,6 +170,7 @@ export async function checkFunnel(browser, dispatch, origin) {
     assert.equal(events.filter(e => e.event === "photo_uploaded").length, 1);
     assert.doesNotMatch(JSON.stringify(events), /TestCat|finds socks|private-camera|test@example|valid-click-123|discard/);
     await page.goto(origin + comicPath("de","dog"));
+    await page.locator(".story-classic").click();
     await picker.setInputFiles("public/art/real-pet.webp");
     await photo.waitFor();
     await page.locator(".studio-checkbox input").check();

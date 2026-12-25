@@ -99,6 +99,7 @@ export async function checkBundle(browser, dispatch, origin, marketing = false) 
       // The standalone product never creates a cover, consumes a preview or starts an unpaid render.
       const before = uploads.length, beforeCheckout = checkouts.length;
       await page.goto(url + "/pet-video-maker?offer=video");
+      await page.locator(".story-classic").click();
       await page.locator(".movie-starter .studio-field select").selectOption("cat");
       await page.locator(".movie-starter input[type=file]").setInputFiles("public/art/milo-run.webp");
       await page.locator(".movie-starter .movie-pick img").waitFor();
@@ -156,6 +157,7 @@ export async function checkBundle(browser, dispatch, origin, marketing = false) 
       assert.equal(await confirmations.first().isChecked(), false);
       const count = checkouts.length;
       await page.goto(url + "/pet-video-maker");
+      await page.locator(".story-classic").click();
       await page.locator(".movie-starter input[type=file]").setInputFiles("public/art/milo-run.webp");
       await page.locator(".movie-starter .movie-pick img").waitFor();
       await page.locator(".movie-starter input[type=checkbox]").check();
@@ -238,6 +240,7 @@ export async function checkBundle(browser, dispatch, origin, marketing = false) 
         assert.ok(await download.evaluate(async link =>
           new TextDecoder().decode(await (await fetch(link.href)).arrayBuffer()).includes("mp4a")));
         await page.getByRole("button", { name: phrase(locale, "bundleStartOver") }).click();
+        await page.locator(".story-classic").click();
         await page.locator(".movie-starter").waitFor();
         await page.goto(cancel);
         await videoConsent.waitFor();

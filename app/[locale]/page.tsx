@@ -20,10 +20,14 @@ import { Compare } from "../../components/marketing/compare";
 import { ProductStructuredData } from "../../components/marketing/product-structured-data";
 import { StructuredData } from "../../components/marketing/structured-data";
 
+import { guide } from "@/lib/guide-copy";
+import { giftArt, giftStories } from "@/lib/movie";
+import { adventureName } from "@/lib/movie-copy";
+
 const styleOrder: Style[] = ["classic", "cinematic", "watercolor"];
 const heroImage = "/art/superhero.webp";
 const stripArt = ["birthday", "space-explorer", "superhero", "pirate-treasure", "the-day-i-found-you", "secret-life"];
-const stepImages = ["/art/real-pet.webp", "/art/comic-pet.webp", "/art/hero-book.webp"];
+const stepImages = ["/art/birthday.webp", "/art/real-pet.webp", "/art/hero-book.webp"];
 const trustIcons = [LockKeyhole, ShieldCheck, Mail];
 
 type PageProps = { params: Promise<{ locale: string }> };
@@ -71,6 +75,7 @@ export default async function HomePage({ params }: PageProps) {
               </div>
               <ul className="ps-hero-notes">
                 <li><Check size={16} aria-hidden="true" />{copy.free}</li>
+                <li><Check size={16} aria-hidden="true" />{guide(locale, "free")}</li>
                 <li><Check size={16} aria-hidden="true" />{copy.guest}</li>
               </ul>
             </div>
@@ -137,6 +142,13 @@ export default async function HomePage({ params }: PageProps) {
             <h2 id="ps-gallery-title" className="ps-display">{copy.galleryTitle}</h2>
             <p>{copy.galleryIntro}</p>
           </header>
+          <div className="story-links">
+            {giftStories.map(id => <Link key={id} href={createUrl + "?story=" + id}>
+              <Image src={"/art/" + giftArt[id] + ".webp"} alt="" width={84} height={84}/>
+              {adventureName(locale, id)}
+              <ArrowUpRight aria-hidden="true" size={16}/>
+            </Link>)}
+          </div>
           <div className="ps-theme-grid">
             {themes.map((theme) => {
               const story = copy.themes[theme];

@@ -74,7 +74,7 @@ export async function checkAdminVideo(browser, dispatch, origin) {
       await page.getByRole("heading", { name: t.adminTitle }).waitFor();
       const offers = page.locator(".movie-bundles li a");
       assert.deepEqual(await offers.evaluateAll(links => links.map(a => a.hash)), ["#admin=basic", "#admin=premium"]);
-      assert.equal(await page.locator(".movie-bundles a[href*='/create']").count(), 0);
+      assert.deepEqual(await page.locator(".movie-bundles a[href*='/create']").evaluateAll(links => links.map(a => a.search)), ["?test=bundle&offer=video"]);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       if (locale === "en") await page.screenshot({ path: "test-results/admin-video-plans.png" });
       for (const plan of tests) {
@@ -86,7 +86,7 @@ export async function checkAdminVideo(browser, dispatch, origin) {
         assert.match(await page.locator(".movie-submit").innerText(), /1080p/);
         assert.equal(await page.locator('.movie-options option[value="1:1"]').count(), 0);
         assert.deepEqual(await lengths.locator("option").evaluateAll(options => options.map(o => o.value)), values);
-        assert.equal(await page.locator(".story-grid input").count(), 10);
+        assert.equal(await page.locator(".story-grid input").count(), 18);
         assert.equal(await page.locator("select[name=narrator]").inputValue(), "warm");
         assert.ok(await page.locator("input[name=subtitles]").isChecked());
         await page.locator(".story-modes button").last().click();
