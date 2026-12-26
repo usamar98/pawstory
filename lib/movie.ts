@@ -26,7 +26,9 @@ export function isActiveAdventure(key: string): key is (typeof adventures)[numbe
 export const promptMin = 5;
 export const promptLimit = 240;
 export const narrators = ["warm", "deep", "off"] as const;
+export type MovieCompanion = { name: string; species: "dog" | "cat"; personality: string };
 export type MovieProfile = {
+  companions?: MovieCompanion[];
   locale: Locale; name: string; species: "dog" | "cat"; adventure: Adventure; style: Style | "realistic";
   gift?: GiftDetails;
   personality: string; toy: string; memory: string; owner: string; idea: string;

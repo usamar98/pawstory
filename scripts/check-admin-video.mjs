@@ -74,7 +74,8 @@ export async function checkAdminVideo(browser, dispatch, origin) {
       await page.getByRole("heading", { name: t.adminTitle }).waitFor();
       const offers = page.locator(".movie-bundles li a");
       assert.deepEqual(await offers.evaluateAll(links => links.map(a => a.hash)), ["#admin=basic", "#admin=premium"]);
-      assert.deepEqual(await page.locator(".movie-bundles a[href*='/create']").evaluateAll(links => links.map(a => a.search)), ["?test=bundle&offer=video"]);
+      assert.equal(await page.locator(".movie-bundles a[href*='/create']").count(), 0);
+      assert.equal(await page.locator(".movie-bundles a[href*='?offer=video']").getAttribute("href"), "/" + locale + "/pet-video-maker?offer=video");
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       if (locale === "en") await page.screenshot({ path: "test-results/admin-video-plans.png" });
       for (const plan of tests) {

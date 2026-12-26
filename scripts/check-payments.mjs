@@ -30,7 +30,7 @@ export async function checkPayments(browser, dispatch, origin) {
       const label = phrase(locale, "paymentHeading");
       const panel = page.locator(".payment-options");
       await page.goto(origin + "/" + locale);
-      if (await page.locator("#pricing .ps-plan a").count()) {
+      if (await page.locator("#pricing .film-plans a").count()) {
         assert.equal(await panel.getAttribute("aria-label"), label);
         assert.equal(await panel.locator("p").innerText(), phrase(locale, "paymentAvailability"));
       }

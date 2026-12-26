@@ -58,7 +58,7 @@ export async function submitBatch<T>(jobs: Promise<T>[]): Promise<T[]> {
   return results.map(job => (job as PromiseFulfilledResult<T>).value);
 }
 
-export async function produce(plan: VideoPlan, count: number, photo: Buffer): Promise<Production> {
+export async function produce(plan: VideoPlan, count: number, photo: Buffer, others: Buffer[] = []): Promise<Production> {
   const indices = Array.from({ length: count }, (_, i) => i);
   if (!plan.story) return { shots: await submitBatch(indices.map(index => submitShot(photo, { ...plan, index }))) };
   const { voice, subtitles, profile }: MovieChoice = plan.story;
@@ -72,15 +72,18 @@ export async function produce(plan: VideoPlan, count: number, photo: Buffer): Pr
   const frames = comic ? chapters(comic.book, count) : [];
   const art = comic && await Promise.all(frames.map(async ({ frame }) =>
     Buffer.from(await readPrivate(comic.prefix + frame + "-art.jpg"))));
-  const reference = profile ? "data:image/jpeg;base64," + photo.toString("base64") : "";
+  const referenceUrls = profile ? [photo, ...others].map(bytes => "data:image/jpeg;base64," + bytes.toString("base64")) : [];
+  const identity = others.length
+    ? "Show exactly " + referenceUrls.length + " pets together in every shot, one per reference photo in cast order. Match their species, markings, relative sizes and fur. Never merge or duplicate them."
+    : "Keep exactly the same pet from the photo, fur, markings, size and eye color.";
   const dimensions = profile && plan.ratio === "auto" ? await sharp(photo).metadata() : undefined;
   const portrait = dimensions ? dimensions.height > dimensions.width : plan.ratio === "9:16";
   const visuals = shots.map(async ({ scene, action }, index) => {
     if (art) return submitShot(art[index], { ...plan, index }, action);
     const style = profile!.style === "realistic" ? "Photorealistic film still, natural cinematic lighting." : artStyle(profile!.style);
     const still = await imageProvider.submit({
-      prompt: [style, "Keep exactly the same pet from the photo, fur, markings, size and eye color. One continuous scene. No humans' faces, typography, logos, borders or panels.", scene].join(" "),
-      quality: "standard", referenceUrls: [reference], aspectRatio: portrait ? "9:16" : "16:9",
+      prompt: [style, identity, "One continuous scene. No humans' faces, typography, logos, borders or panels.", scene].join(" "),
+      quality: "standard", referenceUrls, aspectRatio: portrait ? "9:16" : "16:9",
       sceneKey: plan.id + "/movie/" + index,
     });
     return { still, action };

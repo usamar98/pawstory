@@ -3,12 +3,12 @@ import { z } from "zod";
 import { GenerationError } from "@/lib/generation/config";
 import { readVideo, submitVideo } from "@/lib/generation/video";
 import { requireAdminVideo } from "@/lib/server/admin-video";
-import { groupArtwork } from "@/lib/server/bundle-video";
+import { groupArtwork, movieReferences } from "@/lib/server/bundle-video";
 import { readPrivate } from "@/lib/server/db";
 import { beginFilm } from "@/lib/server/film";
 import { videoEnabled } from "@/lib/server/config";
 import { claimScene, deliverScene, releaseScene, requireVideoOrder, videoScheduled } from "@/lib/server/paid-video";
-import { movieChoiceSchema, maxPhotoBytes, normalizePhoto, parseUpload } from "@/lib/server/input";
+import { movieChoiceSchema, maxPhotoBytes, maxSubmitBytes, normalizePhoto, parseUpload } from "@/lib/server/input";
 import { assertOrigin, errorResponse, ipHash, noStore, rateLimit, RequestError, session } from "@/lib/server/security";
 import { nextScene, verifyContinuation, videoForTicket, videoTicket } from "@/lib/server/video";
 import { movieSource, reserveVideo } from "@/lib/server/video-budget";
@@ -23,7 +23,7 @@ const submission = z.strictObject({
   index: z.string().regex(/^(0|[1-9]\d?)$/).default("0").transform(Number),
   motion: z.enum(videoMotions), ratio: z.enum(videoRatios),
   customMotion: z.string().optional(),
-  story: z.string().max(4096).transform((raw, ctx) => {
+  story: z.string().max(8192).transform((raw, ctx) => {
     try { return JSON.parse(raw) as unknown; }
     catch { ctx.addIssue({ code: "custom", message: "Invalid movie" }); return z.NEVER; }
   }).pipe(movieChoiceSchema).optional(),
@@ -42,12 +42,18 @@ export async function POST(request: Request) {
       if (continuation) await rateLimit("video:continuation:" + ip, 45, 300, "burstLimit");
       else await rateLimit("video:ingress:" + ip, 12, 300, "burstLimit");
     }
-    const form = await parseUpload(request, maxPhotoBytes * 2 + 16_384);
+    const form = await parseUpload(request, source.adminTest && tier === "premium" ? maxSubmitBytes : maxPhotoBytes * 2 + 16_384);
     const input = submission.safeParse(Object.fromEntries(form));
-    if (!input.success || form.getAll("photo").length !== (groupSize || (input.data.story && book) ? 0 : 1) || form.getAll("motion").length !== 1) {
+    if (!input.success || form.getAll("motion").length !== 1) throw new RequestError("invalid", 422);
+    const { id, motion, ratio, duration, index, anchor, story } = input.data;
+    const photos = form.getAll("photo");
+    const companions = story?.profile?.companions?.length ?? 0;
+    const savedGroup = !!groupSize && !book && !legacy;
+    const adminGroup = !!source.adminTest && tier === "premium" && companions > 0;
+    if ((companions && !adminGroup && !savedGroup) || (savedGroup && (!story || (companions && companions + 1 !== groupSize))) ||
+        photos.length !== (groupSize || (story && book) ? 0 : 1 + companions) || photos.some(file => !(file instanceof File))) {
       throw new RequestError("invalid", 422);
     }
-    const { id, photo, motion, ratio, duration, index, anchor, story } = input.data;
     if (story && (legacy || !!story.profile === book || motion !== "tilt" || index || continuation || form.getAll("story").length !== 1))
       throw new RequestError("invalid", 422);
     if (story && book && !bookReady) throw new RequestError("unavailable", 503);
@@ -61,17 +67,23 @@ export async function POST(request: Request) {
       form.getAll("customMotion").length !== (motion === "custom" ? 1 : 0) || (motion === "custom" && !customMotion)) {
       throw new RequestError("badMotion", 422);
     }
-    const plan = { ...source, id, motion, ratio, duration, index, groupSize, story, ...(customMotion && { customMotion }) };
+    const plan = { ...source, id, motion, ratio, duration, index, groupSize: adminGroup ? 1 + companions : groupSize, story, ...(customMotion && { customMotion }) };
     if (index >= sceneCount(duration) || !!anchor !== needsAnchor(plan) || form.getAll("anchor").length > 1) {
       throw new RequestError("invalid", 422);
     }
     const owner = (await session(true))!;
     verifyContinuation(owner, plan, continuation);
-    const jpeg = story && book ? Buffer.alloc(0) : groupSize && projectId
-      ? Buffer.from(await readPrivate(groupArtwork(projectId)))
-      : await normalizePhoto(photo!, !index && duration !== "30" ? 1920 : 1200);
+    const references: Buffer[] = [];
+    if (story && book) references.push(Buffer.alloc(0));
+    else if (groupSize && projectId) {
+      if (savedGroup) references.push(...await movieReferences(projectId, groupSize));
+      else references.push(Buffer.from(await readPrivate(groupArtwork(projectId))));
+    } else {
+      for (const photo of photos) references.push(await normalizePhoto(photo as File, !index && duration !== "30" ? 1920 : 1200));
+    }
+    const [jpeg, ...others] = references;
     if (!index && source.orderId && await videoScheduled(source.orderId)) throw new RequestError("videoUsed", 409);
-    if (!index) return noStore(await beginFilm(owner, ip, plan, tier, jpeg, input.data.music, adminOrder), 202);
+    if (!index) return noStore(await beginFilm(owner, ip, plan, tier, jpeg, input.data.music, adminOrder, others), 202);
     const end = anchor ? await normalizePhoto(anchor) : undefined;
     // Only a purchase consumes a fulfillment receipt or customer quota.
     const receipt = source.orderId ? await claimScene(source.orderId, index) : undefined;

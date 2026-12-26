@@ -7,7 +7,7 @@ import { discardDraft, draftKey, loadDraft, readMusic, readVoice, readScene, rea
 export type MovieStage = VideoProgress | "preparing" | "mixing" | "submitting" | "assembling";
 type MusicChoice = { music: VideoMusic; upload?: CustomTrack };
 type MovieAction =
-  | ({ kind: "new"; plan: Omit<VideoPlan, keyof MovieSource>; photo?: File } & MusicChoice)
+  | ({ kind: "new"; plan: Omit<VideoPlan, keyof MovieSource>; photo?: File; others?: File[] } & MusicChoice)
   | ({ kind: "remix"; id: string } & MusicChoice)
   | { kind: "restore"; started?: boolean }
   | { kind: "resume" | "partial" | "discard"; id: string };
@@ -112,7 +112,7 @@ export function runMovie(action: MovieAction, controls: Controls) {
       // Verify that the browser can save the draft before spending any credits.
       await saveDraft(draft, undefined, prepared);
       try {
-        await startVideo(action.photo, draft.plan, signal, undefined, undefined, action.music);
+        await startVideo(action.photo, draft.plan, signal, undefined, undefined, action.music, action.others);
       } catch (error) {
         if (error instanceof VideoError && error.reason !== "unconfirmed") await discardDraft(key);
         else update(draft);

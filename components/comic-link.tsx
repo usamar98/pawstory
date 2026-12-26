@@ -9,7 +9,9 @@ import { comicIntent, comicPath } from "@/lib/marketing/landing-paths";
 type Props = { locale: Locale; label: string };
 
 export function ComicLink({ locale, label }: Props) {
-  const intent = comicIntent(locale, usePathname());
+  const path = usePathname();
+  if (path === "/" + locale || path === "/" + locale + "/pet-video-maker") return null;
+  const intent = comicIntent(locale, path);
   return <Link className="site-button" href={comicPath(locale, intent)}>
     <BookOpen size={17} aria-hidden="true" />{label}
   </Link>;

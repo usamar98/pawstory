@@ -6,9 +6,9 @@ import { ArrowRight, ChevronRight, Plus } from "lucide-react";
 import { SampleVideo } from "@/components/marketing/sample-video";
 import { StructuredData } from "@/components/marketing/structured-data";
 import { VideoAccess } from "@/components/studio/video-access";
-import { brandName, isLocale, fulfillmentTier, languageTags, marketPricing, offers } from "@/lib/core";
-import { comicFeatures, offerName, phrase } from "@/lib/messages";
-import { offerPath } from "@/lib/marketing/landing-paths";
+import { brandName, isLocale, languageTags } from "@/lib/core";
+import { phrase } from "@/lib/messages";
+import { movieOffers } from "@/lib/marketing/movie-offers";
 import { storefrontMethods } from "@/lib/server/checkout-payments";
 import { offerAvailability, previewEnabled, setting } from "@/lib/server/config";
 import { breadcrumbSchema, marketingMetadata, pageSchema, publicUrl, publisherId } from "@/lib/marketing/seo";
@@ -31,11 +31,9 @@ export default async function MoviePage({ params }: Props) {
   if (!isLocale(locale)) notFound();
   const copy = videoCopy[locale];
   const url = publicUrl(moviePath(locale));
-  const market = marketPricing[locale];
   const available = offerAvailability(locale);
   const seller = [setting("MERCHANT_NAME"), setting("MERCHANT_ADDRESS"), setting("MERCHANT_DETAILS"), setting("SUPPORT_EMAIL")].filter(Boolean);
   const methods = available.video ? await storefrontMethods(locale) : [];
-  const packages = offers.filter(id => id !== "comic" && available[id]);
   return <main className="ps-home movie-page" id="main-content">
     <StructuredData value={pageSchema({
       locale, path: moviePath(locale), title: copy.title, description: copy.description, image: samplePoster, app: true,
@@ -46,14 +44,7 @@ export default async function MoviePage({ params }: Props) {
       publisher: { "@id": publisherId },
       url, name: copy.title, description: copy.description, inLanguage: languageTags[locale],
       applicationCategory: "MultimediaApplication", operatingSystem: "Web", isAccessibleForFree: false,
-      offers: packages.map(id => {
-        const features = comicFeatures(locale, fulfillmentTier(id), id);
-        return {
-          "@type": "Offer", name: offerName(locale, id), url: publicUrl(offerPath(locale, id)),
-          description: [features.lengths, phrase(locale, "videoExtras"), features.pets, id !== "video" && features.pages].filter(Boolean).join(" · "),
-          price: (market[id] / 100).toFixed(2), priceCurrency: "USD",
-        };
-      }),
+      offers: movieOffers(locale),
       video: {
         "@type": "VideoObject", "@id": url + "#milo", publisher: { "@id": publisherId },
         name: copy.sample, description: copy.sampleSummary, thumbnailUrl: publicUrl(samplePoster),

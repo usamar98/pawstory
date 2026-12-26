@@ -86,12 +86,12 @@ function Profile({ profile, change, species }: { profile: MovieProfile; change: 
   </>;
 }
 
-export function StoryControls({ locale, value, change, standalone, editProfile, species }: {
-  locale: Locale; value?: MovieChoice; change: (value?: MovieChoice) => void; standalone?: boolean; editProfile?: boolean; species?: "dog" | "cat";
+export function StoryControls({ locale, value, change, standalone, lockStory, editProfile, species }: {
+  locale: Locale; value?: MovieChoice; change: (value?: MovieChoice) => void; standalone?: boolean; lockStory?: boolean; editProfile?: boolean; species?: "dog" | "cat";
 }) {
   const prior = useRef<MovieChoice | undefined>(undefined);
   return <>
-    {!value?.profile?.gift && <div className="story-modes" role="group" aria-label={movieWord(locale, "format")}>
+    {!lockStory && !value?.profile?.gift && <div className="story-modes" role="group" aria-label={movieWord(locale, "format")}>
       <button type="button" aria-pressed={!!value} onClick={() => {
         if (value) return;
         const profile = newProfile(locale);

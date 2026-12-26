@@ -2,7 +2,7 @@ import "server-only";
 import { isIP } from "node:net";
 import { after } from "next/server";
 import { z } from "zod";
-import { isLocale, siteUrl, type Locale, type Offer } from "@/lib/core";
+import { isLocale, siteUrl, type Locale, type Offer, type Tier } from "@/lib/core";
 import { navigationEvents, pixelPath, productData, type BrowserEvent } from "@/lib/marketing/meta-events";
 import { setting } from "./config";
 import { db } from "./db";
@@ -122,10 +122,10 @@ async function dispatch(events: BrowserEvent[], visitor: Visitor, locale: Locale
   return browserPixelId() ? events : [];
 }
 
-export async function marketingNavigation(request: Request, hash: string | undefined, locale: Locale, path: string, id: string, offer?: Offer) {
+export async function marketingNavigation(request: Request, hash: string | undefined, locale: Locale, path: string, id: string, offer?: Offer, tier?: Tier) {
   const visitor = metaVisitor(request, hash);
   if (!visitor) return [];
-  return dispatch(navigationEvents(locale, path, id, offer), visitor, locale);
+  return dispatch(navigationEvents(locale, path, id, offer, tier), visitor, locale);
 }
 
 // Called only after storage succeeds or an owned, published cover is verified.

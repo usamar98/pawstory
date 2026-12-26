@@ -146,7 +146,7 @@ export async function checkBundle(browser, dispatch, origin, marketing = false) 
       await page.waitForURL(origin + "/checkout-fixture");
       const standalone = checkouts.at(-1);
       assert.match(standalone.video.id, /^[a-f0-9-]{36}$/);
-      assert.deepEqual(standalone, { offer: "video", type: "image/jpeg", species: "cat", email: "test@example.invalid", consent: true, locale,
+      assert.deepEqual(standalone, { offer: "video", tier: "basic", type: "image/jpeg", species: "cat", email: "test@example.invalid", consent: true, locale,
         video: { id: standalone.video.id, story: { voice: "deep", subtitles: false, profile: {
           locale, name: "Milo", species: "cat", adventure: "original", style: "cinematic", idea: "Milo finds a lost kite",
           personality: "", toy: "", memory: "", owner: "",
@@ -204,7 +204,7 @@ export async function checkBundle(browser, dispatch, origin, marketing = false) 
         await page.locator(".movie-audio-file span").waitFor();
       }
       await fit();
-      if (length === "60") await page.locator("input[name=product][value=bundle]").check();
+      await page.locator('input[name=product][value="' + offer + '"]').check();
       await next.click();
       await page.locator("input[name='pet-name']").fill("Milo");
       const nextComic = page.locator(".studio-footer button[type=submit]");

@@ -97,7 +97,9 @@ function checkCreatorLinks(html, path, locale) {
       assert.equal(entry, offer ? offerPath(locale, offer, intent) : comicPath(locale, intent, tier), path + " story or package mismatched");
     }
   }
-  for (const tool of ["pet-video-maker", "create"]) {
+  const moviesOnly = path === "/"+locale || path === "/"+locale+"/pet-video-maker";
+  if (moviesOnly) assert.equal(links.some(link => link.href?.includes("/create")), false);
+  for (const tool of moviesOnly ? ["pet-video-maker"] : ["pet-video-maker", "create"]) {
     const href = `/${locale}/${tool}`;
     const link = one(links.filter(link => link.href?.split("?")[0] === href), path + " header " + tool);
     assert.match(link.class ?? "", /\bsite-button\b/, path + " header " + tool);
@@ -184,7 +186,7 @@ for (const row of paths) {
     }
     const title = one([...html.matchAll(/<title>([^<]+)<\/title>/g)].map(m => m[1]), path + " title");
     assert.equal(title.split(brandName).length, 2);
-    if (path === "/en") assert.equal(title, "Personalized Pet Comics &amp; AI Pet Videos | MyPawStory");
+    if (path === "/en") assert.equal(title, "Personalized Pet Movies from Your Photos | MyPawStory");
     assert.doesNotMatch(values("robots").join(" "), /noindex/);
     assert.match(meta("robots"), /max-image-preview:large/);
     assert.equal(meta("og:site_name"), brandName);
@@ -232,7 +234,7 @@ for (const row of paths) {
       const editor = data.find(item => item["@type"] === "WebApplication");
       assert.equal(editor.isAccessibleForFree, false);
       assert.ok(editor.offers.every((offer, index) => offer.priceCurrency === "USD" &&
-        Number(offer.price) === [19.99, 29.99, 39.99][index] && offer.description.includes("1080p") && offer.description.startsWith(index === 2 ? "2 " : "1 ")));
+        Number(offer.price) === [19.99, 39.99][index] && offer.description.includes("1080p") && offer.description.startsWith(index === 1 ? "2 " : "1 ")));
       const movie = editor.video;
       assert.equal(movie.duration, "PT60S");
       assert.equal(movie.inLanguage, languages[i]);
@@ -253,7 +255,7 @@ for (const path of media) {
     assert.ok((await readFile("public" + path)).length > 0);
   }
 }
-assert.equal(social.size, 11);
+assert.equal(social.size, 10);
 for (const path of social) {
   assert.match(path, /^\/art\/[a-z-]+\.jpg$/);
   const local = await readFile("public" + path);
@@ -274,7 +276,7 @@ for (const locale of locales) {
     checkCreatorLinks(html, path, locale);
   }
 }
-console.log(source, "passed 55 public pages, 4 icon assets, reciprocal alternates, JSON-LD, robots, 20 private pages, 75 localized creator menus and 11 social images");
+console.log(source, "passed 55 public pages, 4 icon assets, reciprocal alternates, JSON-LD, robots, 20 private pages, 75 localized creator menus and 10 social images");
 console.log(pixelId ? source + " includes Meta Pixel " + pixelId + " on 75 pages."
   : "This local build omits Meta Pixel. Run npm run test:brand:live to check production.");
 if (live) {
@@ -318,5 +320,5 @@ if (live) {
   const home = await body("/en");
   for (const id of ["examples", "pricing", "how-it-works"]) assert.ok(home.includes('id="' + id + '"'));
   console.log("Live root language, campaign, assets and 404 checks passed. Unavailable English plans:",
-    (home.match(/class="ps-plan-unavailable"/g) ?? []).length);
+    2 - tags(home, /<a [^>]*>/g).filter(a => a.href?.includes("offer=video&amp;tier=")).length);
 }

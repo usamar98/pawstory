@@ -6,6 +6,8 @@ import { bookForPets, locales, petLimits, plans, themes } from "../lib/core";
 import { adventures } from "../lib/adventures";
 import { registerAdventures } from "../scripts/register-adventures";
 import { editorText } from "../lib/marketing/video-editor";
+import { navigationEvents } from "../lib/marketing/meta-events";
+import { movieLabels } from "../lib/marketing/movie-plans";
 import { videoCopy } from "../lib/marketing/video-copy";
 import { comicFeatures } from "../lib/messages";
 import { videoMotions, videoMusic, videoRatios } from "../lib/video";
@@ -71,13 +73,16 @@ test("all locales describe the AI clip and label every supported movement and sh
     const text = editorText(locale);
     for (const option of [...videoMotions, ...videoMusic, ...videoRatios]) assert.ok(text[option].trim());
     assert.match(text.permission, /fal/);
-    assert.match(videoCopy[locale].description, /1080p.*18.*2.*24/);
-    assert.ok(videoCopy[locale].answers.some(([, body]) => body.includes("LTX-2.3 Fast")));
+    const moviePath = "/" + locale + "/pet-video-maker";
+    assert.equal(navigationEvents(locale, moviePath, "example", "video")[1].data?.value, 19.99);
+    assert.equal(navigationEvents(locale, moviePath, "example", "video", "premium")[1].data?.value, 39.99);
+    assert.match(videoCopy[locale].description, /1080p.*19[,.]99.*39[,.]99/);
+    assert.ok(videoCopy[locale].answers.some(([, body]) => movieLabels[locale].plans.every(name => body.includes(name))));
     assert.equal(videoMotions.at(-1), "custom");
     assert.equal(videoMusic.at(-1), "upload");
     assert.ok(text.motionExample.length <= 180 && text.motionTip.includes("fal"));
     assert.equal(videoCopy[locale].ideas.length, 3);
     assert.ok(videoCopy[locale].answers.some(([, body]) => body.includes("MP3")));
-    assert.ok(videoCopy[locale].answers.some(([, body]) => body.includes("1080p") && body.includes("1") && body.includes("2")));
+    assert.ok(videoCopy[locale].answers.some(([, body]) => body.includes("1080p") && body.includes("MP4")));
   }
 });

@@ -84,7 +84,8 @@ export function adventureName(locale: Locale, key: Adventure) {
     ? movieWord(locale, key) : themeName(locale, key);
 }
 export function movieTitle(profile: MovieProfile) {
-  return [profile.name.trim(), adventureName(profile.locale, profile.adventure)].filter(Boolean).join(" · ");
+  const cast = [profile.name.trim(), ...(profile.companions ?? []).map(pet => pet.name)].filter(Boolean);
+  return [cast.join(", "), adventureName(profile.locale, profile.adventure)].filter(Boolean).join(" · ");
 }
 
 const synopses: Record<Exclude<Adventure, "original" | "heaven">, Translations> = {

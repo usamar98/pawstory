@@ -263,13 +263,13 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     assert.equal(session.adaptive_pricing?.enabled, false);
   }
   const bytes = await sharp({ create: { width: 320, height: 320, channels: 3, background: "orange" } }).jpeg().toBuffer();
-  const solo = (locale: Locale, extra = {}) => {
+  const solo = (locale: Locale, extra = {}, photos = 1) => {
     const form = new FormData();
     form.append("order", JSON.stringify({ offer: "video", locale, species: "cat", email, consent: true, video: selected, ...extra }));
-    form.append("photo", new Blob([new Uint8Array(bytes)], { type: "image/jpeg" }), "cat.jpg");
+    for (let n = 0; n < photos; n++) form.append("photo", new Blob([new Uint8Array(bytes)], { type: "image/jpeg" }), "cat.jpg");
     return checkout(new Request(siteUrl + "/api/checkout", { method: "POST", headers: { origin: siteUrl, ...marketing }, body: form }));
   };
-  for (const change of [{ offer: "comic" }, { tier: "basic" }, { consent: false }, { price: 0 }, { admin: true },
+  for (const change of [{ offer: "comic" }, { tier: "premium" }, { tier: "ultimate" }, { consent: false }, { price: 0 }, { admin: true },
     { video: { ...selected, pet: 1 } }, { video: { ...selected, duration: "120" } }]) {
     assert.equal((await solo("en", change)).status, 422);
   }
@@ -306,6 +306,25 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     assert.equal(standalone.shift()!.subtotal_cents, 1999);
     assert.equal(markers.pop(), "video");
     assert.doesNotMatch(JSON.stringify(sessions.shift()!), /Luna|favorite pillow|tiny compass|profile|warm|story-idea|sealed/);
+    const companions = Array.from({ length: 4 }, (_, n) => ({ name: "Milo" + n, species: "dog", personality: "bouncy" }));
+    const cast = { ...movie.story.profile, companions };
+    const video = { ...movie, id: randomUUID(), duration: "120", story: { ...movie.story, profile: cast } };
+    assert.equal((await solo(locale, { tier: "basic", video }, 5)).status, 422);
+    assert.equal((await solo(locale, { tier: "basic", video: { ...video, duration: "60" } }, 5)).status, 422);
+    assert.equal((await solo(locale, { tier: "premium", video }, 4)).status, 422);
+    const tooMany = { ...cast, companions: [...companions, companions[0]] };
+    assert.equal((await solo(locale, { tier: "premium", video: { ...video, story: { ...video.story, profile: tooMany } } }, 6)).status, 422);
+    assert.equal((await solo(locale, { tier: "premium", video }, 5)).status, 200);
+    const premium = standalone.shift()!;
+    assert.equal(premium.tier, "premium");
+    assert.equal(premium.subtotal_cents, 3999);
+    assert.equal(markers.pop(), "video");
+    const paid = sessions.shift()!;
+    assert.equal(paid.metadata?.offer, "video");
+    assert.equal(paid.line_items?.[0].price_data?.unit_amount, 3999);
+    assert.equal(paid.line_items?.[0].price_data?.currency, "usd");
+    assert.doesNotMatch(JSON.stringify(paid), /Luna|Milo|bouncy|tiny compass|sealed/);
+    assert.equal(initialized.length, 0);
   }
   sku = "comic";
   checkoutTier = "basic";

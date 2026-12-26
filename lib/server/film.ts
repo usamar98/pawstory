@@ -14,7 +14,7 @@ import { reserveFilm } from "./video-budget";
 
 // Only service-role code can read this ledger. Keep temporary private references,
 // never the input photo, movement text, audio upload or a CDN access token.
-type Film = Omit<FilmStatus, "ready"> & Production & { checked: number; animating?: boolean; adminOrder?: true };
+type Film = Omit<FilmStatus, "ready"> & Production & { groupSize?: number; checked: number; animating?: boolean; adminOrder?: true };
 type Row = { id: number; order_id: string | null; event_name: string; properties: Film };
 const fields = "id,order_id,event_name,properties";
 const ledger = () => db().from("analytics_events");
@@ -32,7 +32,7 @@ async function claimTest(owner: string, test: string, id: string) {
 }
 
 export async function beginFilm(owner: string, ip: string, plan: VideoPlan & MovieSource,
-  tier: Tier, photo: Buffer, music: VideoMusic, adminOrder = false) {
+  tier: Tier, photo: Buffer, music: VideoMusic, adminOrder = false, others: Buffer[] = []) {
   const { duration, id, motion, ratio } = plan;
   const { count } = filmSpec(duration, !!plan.story);
   const receipt = plan.orderId ? await claimScene(plan.orderId, 0) : await claimTest(owner, plan.adminTest!, id);
@@ -45,13 +45,13 @@ export async function beginFilm(owner: string, ip: string, plan: VideoPlan & Mov
   const startedAt = Date.now();
   let production: Production;
   try {
-    production = await produce(plan, count, photo);
+    production = await produce(plan, count, photo, others);
   } catch (error) {
     if (!(error instanceof GenerationError && error.submissionUncertain)) await releaseScene(receipt);
     throw error;
   }
   const properties: Film = { id, duration, motion, ratio, music, startedAt, checked: startedAt, ...production,
-    ...(adminOrder && { adminOrder: true }) };
+    ...(others.length && { groupSize: others.length + 1 }), ...(adminOrder && { adminOrder: true }) };
   const { data, error } = await ledger().update({ event_name: "video_rendering", properties })
     .eq("id", receipt).eq("event_name", "video_pending").select("id").maybeSingle();
   if (error || !data) throw new GenerationError("image_submission_unconfirmed", false, true);
@@ -113,7 +113,7 @@ async function advance(row: Row) {
     if (!marked.data) return film;
     try {
       shots = await submitBatch(frames.map(({ bytes, action }, index) =>
-        submitShot(bytes, { id: film.id, motion: film.motion, duration: film.duration, ratio: film.ratio, index }, action)));
+        submitShot(bytes, { id: film.id, motion: film.motion, duration: film.duration, ratio: film.ratio, index, groupSize: film.groupSize }, action)));
     } catch (error) {
       if (error instanceof GenerationError && error.submissionUncertain) throw error;
       shots = ["failed"];

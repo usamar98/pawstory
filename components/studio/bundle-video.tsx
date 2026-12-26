@@ -18,6 +18,7 @@ import { availableRatios, filmSpec, includedDurations, motionText } from "@/lib/
 import { compressPhoto, photoTypes } from "@/lib/client/photos";
 import { readSetup, saveSetup, type VideoSetup } from "@/lib/client/video-draft";
 import { MusicPicker, musicReady } from "./music-picker";
+import { movieLabels, moviePlanName, moviePrice, type MovieTier } from "@/lib/marketing/movie-plans";
 import { guide } from "@/lib/guide-copy";
 import { isActiveAdventure, newProfile, sharedMovie, validProfile, type MovieProfile } from "@/lib/movie";
 import { movieTitle, movieWord } from "@/lib/movie-copy";
@@ -53,14 +54,15 @@ function Controls({ locale, value, change, tier, species }: SetupProps & { tier?
 }
 
 export type VideoStore = { seller: string[]; methods: PaymentMethod[]; available: boolean };
-export type GuidedVideo = { profile: MovieProfile; photo: { file: File; url: string }; back: () => void };
+export type GuidedVideo = { tier?: MovieTier; others?: File[]; profile: MovieProfile; photo: { file: File; url: string }; back: () => void };
 export function VideoStarter({ locale, sample, admin = false, store, guided }: { guided?: GuidedVideo; locale: Locale; sample: ReactNode; admin?: boolean; store?: VideoStore }) {
   const router = useRouter();
   const t = editorText(locale);
   const word = (key: PhraseKey) => phrase(locale, key);
   const [step, setStep] = useState(guided ? 3 : 0);
   const [photo, setPhoto] = useState<GuidedVideo["photo"] | undefined>(guided?.photo);
-  const [setup, change] = useState<VideoSetup>(() => ({ ...initialSetup(), ...(guided?.profile.gift?.occasion === "memorial" && { sound: { music: "gentle" } }),
+  const [others, setOthers] = useState<File[]>(guided?.others ?? []);
+  const [setup, change] = useState<VideoSetup>(() => ({ ...initialSetup(), duration: guided?.tier === "premium" ? "120" : "60", ...(guided?.profile.gift?.occasion === "memorial" && { sound: { music: "gentle" } }),
     story: { ...sharedMovie(), profile: guided?.profile ?? newProfile(locale) } }));
   const [book, setBook] = useState(false);
   const [species, setSpecies] = useState<"cat" | "dog">(guided?.profile.species ?? "dog");
@@ -68,7 +70,7 @@ export function VideoStarter({ locale, sample, admin = false, store, guided }: {
   const [confirmed, setConfirmed] = useState(false);
   const [consent, setConsent] = useState(false);
   const requestId = useRef<string | null>(null);
-  const solo = !admin && !book && setup.duration === "60";
+  const solo = !admin && !book;
   const [agreed, agree] = useState(!!guided);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -83,12 +85,13 @@ export function VideoStarter({ locale, sample, admin = false, store, guided }: {
     if (!isId(key)) return;
     let active = true;
     void readSetup(key).then(draft => {
-      if (!active || !draft?.photo || draft.setup.duration !== "60") return;
+      if (!active || !draft?.photo || !["60", "120"].includes(draft.setup.duration)) return;
       // An unpaid draft can outlive its story. Ask for a new choice before checkout.
       const saved = draft.setup.story?.profile;
       const retired = saved && !isActiveAdventure(saved.adventure);
       requestId.current = retired ? null : key;
       setPhoto({ file: draft.photo, url: URL.createObjectURL(draft.photo) });
+      setOthers(draft.others ?? []);
       setSpecies(draft.species ?? "dog");
       change(draft.setup);
       agree(true);
@@ -130,10 +133,11 @@ export function VideoStarter({ locale, sample, admin = false, store, guided }: {
       } catch { setProblem(t.badMusic); return; }
     }
     const form = new FormData();
-    form.append("order", JSON.stringify({ offer: "video", email, consent, video, locale, species }));
+    form.append("order", JSON.stringify({ offer: "video", tier, email, consent, video, locale, species }));
     form.append("photo", file);
+    for (const other of others) form.append("photo", other);
     form.append("attribution", JSON.stringify(browserAttribution()));
-    try { await saveSetup(id, { setup, photo: file, species, enabled: true, prepared }); }
+    try { await saveSetup(id, { setup, photo: file, others, species, enabled: true, prepared }); }
     catch { setProblem(t.storage); return; }
     try {
       const response = await fetch("/api/checkout", { method: "POST", body: form, signal: AbortSignal.timeout(55000) });
@@ -144,7 +148,7 @@ export function VideoStarter({ locale, sample, admin = false, store, guided }: {
         return;
       }
       if (result.url.startsWith("https://")) {
-        track("checkout_started", locale, { offer: "video", tier: "basic" });
+        track("checkout_started", locale, { offer: "video", tier });
         await deliverPixel(result.events);
       }
       window.location.assign(result.url);
@@ -188,7 +192,7 @@ export function VideoStarter({ locale, sample, admin = false, store, guided }: {
       </h2>
       <fieldset disabled={busy}>
         {step === 0 && <>
-          <p>{word(admin ? "adminBundleIntro" : "standaloneInfo")}</p>
+          <p>{admin ? word("adminBundleIntro") : movieLabels[locale].note}</p>
           <label className="studio-field">{word("species")}
             <select value={species} onChange={e => {
               const next = e.target.value === "cat" ? "cat" : "dog";
@@ -215,48 +219,49 @@ export function VideoStarter({ locale, sample, admin = false, store, guided }: {
           </label>
         </>}
         {step === 1 && <>
-          <Controls locale={locale} species={species} value={setup} change={next => {
+          <Controls locale={locale} tier={others.length ? "premium" : undefined} species={species} value={setup} change={next => {
             const story = next.story;
             setProblem("");
             change(story?.profile ? { ...next, story: { ...story, profile: { ...story.profile, species } } } : next);
           }} />
-          {!admin && <p className="bundle-summary">{offerName(locale, tier === "premium" ? "premium" : "video")} · {formatPrice(locale, tier === "premium" ? "premium" : "video")}</p>}
+          {!admin && <p className="bundle-summary">{moviePlanName(locale, tier)} · {moviePrice(locale, tier)}</p>}
         </>}
         {step === 2 && <>
           <p className="bundle-summary">{description} · {t[setup.duration]} · {filmSpec(setup.duration).resolution} · {t[setup.ratio]}</p>
           <MusicPicker t={t} value={setup.sound} duration={Number(setup.duration)} change={sound => change({ ...setup, sound })} />
           {!solo && profile && <p className="studio-note">{movieWord(locale, "saved")}</p>}
-          {admin ? <p>{word("bundlePhoto")}</p> : tier === "premium" ?
-            <p className="bundle-summary">{offerName(locale, "premium")} · {formatPrice(locale, "premium")} · {word("bundlePhoto")}</p> :
+          {admin ? <p>{word("bundlePhoto")}</p> : !others.length &&
             <fieldset className="video-choices">
               <legend>{word("offerChoice")}</legend>
               <label><input type="radio" name="product" value="video" checked={!book} onChange={() => setBook(false)} />
-                <span>{offerName(locale, "video")} · {formatPrice(locale, "video")}</span></label>
-              <label><input type="radio" name="product" value="bundle" checked={book} onChange={() => setBook(true)} />
+                <span>{moviePlanName(locale, tier)} · {moviePrice(locale, tier)}</span></label>
+              {tier === "premium" ? <label><input type="radio" name="product" value="premium" checked={book} onChange={() => setBook(true)} />
+                <span>{offerName(locale, "premium")} · {formatPrice(locale, "premium")}<small>{word("bundlePhoto")}</small></span>
+              </label> : <label><input type="radio" name="product" value="bundle" checked={book} onChange={() => setBook(true)} />
                 <span>{word("addBook").replace("{price}", formatUSD(locale, addOnPrice))}
-                  <small>{formatPrice(locale, "bundle")} · {word("saveBoth").replace("{price}", formatUSD(locale, bundleSavings))}</small></span></label>
+                  <small>{formatPrice(locale, "bundle")} · {word("saveBoth").replace("{price}", formatUSD(locale, bundleSavings))}</small></span></label>}
             </fieldset>}
         </>}
         {step === 3 && solo && <>
           <div className="bundle-summary">
-            <strong>{offerName(locale, "video")} · {formatPrice(locale, "video")} · {word("payOnce")}</strong>
-            <p>{word("videoShort")} · {description} · {t[setup.sound.music]}</p>
+            <strong>{moviePlanName(locale, tier)} · {moviePrice(locale, tier)} · {word("payOnce")}</strong>
+            <p>{word(tier === "premium" ? "fullVideoLengths" : "basicVideoLengths")} · MP4 · {description} · {t[setup.sound.music]}</p>
           </div>
           {guided && <>
             <details className="story-drawer">
               <summary>{guide(locale, "customize")} · {word("optional")}</summary>
-              <Controls locale={locale} tier="basic" value={setup} change={next => {
+              <Controls locale={locale} tier={tier} value={setup} change={next => {
                 requestId.current = null;
                 setConfirmed(false);
                 change(next);
               }} />
-              <MusicPicker t={t} value={setup.sound} duration={60} change={sound => {
+              <MusicPicker t={t} value={setup.sound} duration={Number(setup.duration)} change={sound => {
                 requestId.current = null;
                 setConfirmed(false);
                 change({ ...setup, sound });
               }} />
             </details>
-            <p className="studio-note">{guide(locale, "delivery")}</p>
+            <p className="studio-note">{movieLabels[locale].del}</p>
           </>}
           <label className="studio-field">{word("email")}
             <input type="email" required autoComplete="email" maxLength={254} value={email}
@@ -274,7 +279,7 @@ export function VideoStarter({ locale, sample, admin = false, store, guided }: {
       </fieldset>
       {problem && <p className="studio-error" role="alert">{problem}</p>}
       <div className="bundle-actions">
-        {step > 0 && <button type="button" className="site-button quiet" disabled={busy} onClick={() => { requestId.current = null; setConfirmed(false); setConsent(false); if (guided) guided.back(); else move(step - 1); }}>
+        {step > 0 && (guided || !others.length || step > 1) && <button type="button" className="site-button quiet" disabled={busy} onClick={() => { requestId.current = null; setConfirmed(false); setConsent(false); if (guided) guided.back(); else move(step - 1); }}>
           <ArrowLeft size={16} />{word("back")}</button>}
         <button type="submit" className="site-button" disabled={busy || !photo || !agreed || (step >= 2 && !validSetup(setup)) || (step === 3 && !store?.available)}>
           {busy ? <LoaderCircle className="animate-spin" size={17}/> : step === 2 && !solo ? <BookOpen size={17}/> : null}

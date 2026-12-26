@@ -170,7 +170,10 @@ export async function writeMovie(count: number, source: MovieProfile | BookScrip
   const title = "pages" in source ? source.title : movieTitle(source);
   const brief = "pages" in source
     ? "Adapt the supplied comic chapter by chapter, one shot per chapter in exactly the supplied order. Preserve every pet's role, the events and ending. No new story, characters or locations. Animate the illustration of the numbered frame in that chapter. The voice line bridges the chapter's events."
-    : direction(baseTheme(source.adventure), source.adventure, source.idea) + " Personalize the plot around this pet's quirks and memories. The pet must be clearly visible and recognizable in every shot. Keep one consistent original costume accessory and color palette.";
+    : direction(baseTheme(source.adventure), source.adventure, source.idea) +
+      (source.companions?.length
+        ? " The lead and all companions share one story. Include every pet in every shot. Use each pet's name, species and personality. Match the order of the supplied photo references, lead first and then companions. Keep each distinct and recognizable."
+        : " Personalize the plot around this pet's quirks and memories. The pet must be clearly visible and recognizable in every shot. Keep one consistent original costume accessory and color palette.");
   const schema = z.object({ shots: z.array(z.object({
     line: z.string().min(1).max(125), scene: z.string().min(1).max(550), action: z.string().min(1).max(350),
   })).length(count) });

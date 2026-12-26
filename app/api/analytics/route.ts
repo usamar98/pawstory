@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     if (name === "pixel_navigation") {
       if (!metaVisitor(request)) return new Response(null, { status: 204 });
       if (!navigationId || !path) return noStore({ error: "invalid" }, 422);
-      const events = await marketingNavigation(request, await session(), locale, path, navigationId, event.data.properties.offer);
+      const events = await marketingNavigation(request, await session(), locale, path, navigationId, event.data.properties.offer, event.data.properties.tier);
       return noStore({ events });
     }
     const visitor = await session(true);

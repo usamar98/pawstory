@@ -58,12 +58,13 @@ async function setup(t: TestContext) {
   const orderId: string = randomUUID();
   const another = randomUUID();
   const photo = new File([new Uint8Array(image)], "test.png", { type: "image/png" });
-  function post(overrides: Record<string, string | File> = {}, from = origin, next?: string, order = orderId, adminTest?: string, group = false) {
+  function post(overrides: Record<string, string | File> = {}, from = origin, next?: string, order = orderId, adminTest?: string, group = false, companions = 0) {
     const body = new FormData();
     for (const [key, value] of Object.entries({ id, photo, permission: "yes", motion: "run", ratio: "9:16", duration: "60", ...overrides })) {
       body.set(key, value);
     }
     if (group) body.delete("photo");
+    for (let n = 0; n < companions; n++) body.append("photo", photo);
     return route.POST(new Request(origin + "/api/video", { method: "POST", headers: {
       origin: from, ...(order && { "x-pawstory-order": order }), ...(next && { "x-pawstory-next": next }),
       ...(adminTest && { "x-pawstory-admin-video": adminTest }),
@@ -178,7 +179,7 @@ async function setup(t: TestContext) {
       assert.equal(equals("position"), "0");
       return Response.json([{ object_path: id + "/photos/" + equals("pet_index") + "-0.jpg" }]);
     }
-    if (endpoint.pathname.endsWith("/photos/0-0.jpg")) return new Response(new Uint8Array(image));
+    if (/\/photos\/[0-4]-0\.jpg$/.test(endpoint.pathname)) return new Response(new Uint8Array(image));
     if (endpoint.pathname.endsWith("/previews/cover-art.jpg")) {
       assert.ok(endpoint.pathname.endsWith(id + "/previews/cover-art.jpg"));
       calls.groupReads++;
@@ -1134,6 +1135,62 @@ test("premium bundle waits for the delivered comic, uses its original pages and 
   sessions.clear();
   assert.equal((await audio(11)).status, 403);
 });
+
+for (const mode of ["customer", "admin"] as const) {
+  test(mode + " Premium movie uses all five private photos in 12 scenes without a comic", async t => {
+    const { calls, sessions, post, id, orderId, poll, tick, check } = await setup(t);
+    calls.tier = "premium";
+    calls.pets = 5;
+    calls.orderStatus = "paid";
+    const companions = Array.from({ length: 4 }, (_, index) => ({
+      name: "Luna" + index, species: "cat" as const, personality: "curious",
+    }));
+    const profile = { ...newProfile("de"), name: "Milo", adventure: "birthday" as const, companions };
+    const story = { voice: "warm" as const, subtitles: true, profile };
+    let admin: string | undefined;
+    if (mode === "admin") {
+      sessions.set("pawstory_admin_session", createAdminCookie(founder));
+      const { tests } = await (await adminPlans()).json();
+      const send = (plan: string, count: number) => post({
+        duration: "120", motion: "tilt", story: JSON.stringify(story),
+      }, origin, undefined, "", plan, false, count);
+      const plan = (tier: string) => tests.find((item: { tier: string }) => item.tier === tier).id as string;
+      admin = plan("premium");
+      assert.equal((await send(plan("basic"), 4)).status, 422);
+      assert.equal((await send(admin, 3)).status, 422);
+      assert.equal(calls.submissions.length, 0);
+      assert.equal((await send(admin, 4)).status, 202);
+      assert.equal(calls.orderReads + calls.testOrders.length, 0);
+      assert.ok(![...calls.counters.keys()].some(key => /^video:(?:session|ip|daily)/.test(key)));
+    } else {
+      await recordOffer(orderId, "de", "video", false, 5, "premium");
+      assert.equal((await (await check()).json()).groupSize, 5);
+      await bindBundleVideo(orderId, tokenHash(sessions.get("pawstory_session")!), "net", false, {
+        ...selected(), id, duration: "120", ratio: "auto", motion: "tilt", customMotion: undefined, story,
+      });
+      await startBundleFilms();
+    }
+    assert.equal(calls.groupReads + calls.books, 0);
+    assert.equal(calls.scripts.length, 1);
+    assert.match(calls.scripts[0], /Luna3/);
+    assert.equal(calls.submissions.length, 24);
+    const frames = calls.submissions.filter(req => req.url.endsWith("/fixture"));
+    assert.equal(frames.length, 12);
+    for (const frame of frames) {
+      const request = await frame.json();
+      assert.equal(request.image_urls.length, 5);
+      assert.match(request.prompt, /exactly 5 pets together/);
+    }
+    calls.status = "COMPLETED";
+    tick();
+    await poll(id, admin);
+    const shots = calls.submissions.filter(req => req.url.includes("ltx-2.3"));
+    assert.equal(shots.length, 12);
+    const animation = await shots[0].json();
+    assert.equal(animation.resolution, "1080p");
+    assert.match(animation.prompt, /exactly 5 pets together/);
+  });
+}
 
 test("admin standalone movie renders its own illustrated shots once, without payments, mail or a customer allowance", async t => {
   const { calls, sessions, post, id, poll, tick } = await setup(t);

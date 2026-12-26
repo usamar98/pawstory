@@ -44,7 +44,7 @@ async function checkLocale(browser, dispatch, origin, id, locale, cat, navigatio
           if (data.event === "pixel_navigation") {
             assert.doesNotMatch(JSON.stringify(data), /fixture|private|token|preview|utm_/);
             assert.equal(data.locale, locale);
-            return route.fulfill({ json: { events: navigationEvents(locale, data.path, data.navigationId, data.properties.offer) } });
+            return route.fulfill({ json: { events: navigationEvents(locale, data.path, data.navigationId, data.properties.offer, data.properties.tier) } });
           }
         }
         return route.fulfill({ status: 204 });
@@ -107,21 +107,24 @@ async function checkLocale(browser, dispatch, origin, id, locale, cat, navigatio
     assert.equal(await page.locator('head script[src*="fbevents.js"]').count(), 1);
     assert.deepEqual((await calls()).filter(([cmd]) => ["init", "track"].includes(cmd)).map(args => args.slice(0, 2)),
       [["init", id], ["track", "PageView"]]);
-    await page.locator('a[href="' + cat + '"]').first().click();
+    // Customers can still arrive directly on an indexed comic page.
+    const firstView = (await calls()).find(args => args[1] === "PageView");
+    await page.goto(origin + cat);
     await page.waitForFunction(() => window.fbq?.queue.some(args => args[1] === "ViewContent"));
-    assert.equal(scripts, 1);
-    const tracked = (await calls()).filter(([cmd]) => cmd === "track");
+    assert.equal(scripts, 2);
+    const tracked = [firstView, ...(await calls()).filter(([cmd]) => cmd === "track")];
     for (const args of tracked) assert.match(args[3].eventID, /^[a-f0-9-]{36}(-product)?$/);
     assert.equal(new Set(tracked.map(args => args[3].eventID)).size, 3);
-    assert.deepEqual((await calls()).filter(([cmd]) => cmd === "track").map(args => args[1]),
+    assert.deepEqual(tracked.map(args => args[1]),
       ["PageView", "PageView", "ViewContent"]);
     await page.evaluate(() => { document.cookie = "_fbc=fixture; Domain=mypawstory.app; Path=/; Secure"; });
     await choose(0);
     assert.deepEqual((await calls()).at(-1), ["consent", "revoke"]);
     assert.equal((await context.cookies()).some(c => ["_fbp", "_fbc"].includes(c.name)), false);
     await choose(2);
-    await page.locator(".site-header .site-creator-links a").last().click();
-    await page.waitForURL("**" + home + "/create?*");
+    await page.locator(".site-header .site-wordmark").click();
+    await page.locator(".front-lead a").click();
+    await page.waitForURL("**" + home + "/pet-video-maker?*");
     await page.waitForLoadState();
     assert.equal(await page.evaluate(() => typeof window.fbq), "undefined");
     const waitForBeacon = () => page.waitForFunction(() => performance.getEntriesByType("resource")
@@ -133,7 +136,7 @@ async function checkLocale(browser, dispatch, origin, id, locale, cat, navigatio
       await waitForBeacon();
       assert.equal(await page.evaluate(() => typeof window.fbq), "undefined");
     }
-    assert.equal(scripts, 1);
+    assert.equal(scripts, 2);
     const event = (path, ev = "PageView") => ({ id, ev, dl: origin + path });
     // A returning visitor can change the saved choice from the cookies page.
     await page.goto(origin + home + "/legal/cookies");
@@ -148,9 +151,9 @@ async function checkLocale(browser, dispatch, origin, id, locale, cat, navigatio
     await preferences.click();
     await page.locator(".site-consent").waitFor();
     assert.deepEqual(await calls(), []);
-    assert.equal(scripts, 2);
+    assert.equal(scripts, 3);
     assert.deepEqual(beacons, [
-      event(home + "/create"), event(home + "/create", "ViewContent"),
+      event(home + "/pet-video-maker"), event(home + "/pet-video-maker", "ViewContent"),
       event(home + "/create"), event(home + "/create", "ViewContent"), event(home + "/recover"),
       event(home + "/pet-video-maker"), event(home + "/pet-video-maker", "ViewContent"),
       event(cat), event(cat, "ViewContent"),

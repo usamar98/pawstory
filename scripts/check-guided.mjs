@@ -24,7 +24,8 @@ export async function checkGuided(browser, dispatch, origin) {
   async function payload(req) {
     return new Response(req.postDataBuffer(), { headers: { "Content-Type": req.headers()["content-type"] } }).formData();
   }
-  await page.route("**/api/admin/video", r => r.fulfill({ json: { tests: admin ? [{ tier: "basic", id: "x".repeat(43) }] : [] } }));
+  await page.route("**/api/admin/video", r => r.fulfill({ json: { tests: admin ? [{ tier: "basic", id: "x".repeat(43) }, { tier: "premium", id: "y".repeat(43) }] : [] } }));
+  await page.route("**/api/video/capacity", r => r.fulfill({ json: { remaining: 36, reserved: 0, falCents: 3000, sceneCents: 120 } }));
   await page.route("**/api/preview", async r => {
     const req = r.request(), body = await payload(req);
     previews.push({ data: JSON.parse(body.get("project")), admin: req.headers()["x-pawstory-admin-preview"], photo: body.get("photo-0-0").type });
@@ -37,7 +38,8 @@ export async function checkGuided(browser, dispatch, origin) {
   });
   await page.route("**/api/checkout", async r => {
     const req = r.request();
-    orders.push(req.headers()["content-type"].includes("multipart") ? JSON.parse((await payload(req)).get("order")) : req.postDataJSON());
+    const form = req.headers()["content-type"].includes("multipart") ? await payload(req) : undefined;
+    orders.push(form ? { ...JSON.parse(form.get("order")), photos: form.getAll("photo").length } : req.postDataJSON());
     return r.fulfill({ status: 409, json: { error: "checkoutActive" } });
   });
   await page.route("**/api/admin/comics", r => {
@@ -68,15 +70,17 @@ export async function checkGuided(browser, dispatch, origin) {
   };
   const answer = i => page.locator(".story-answers button").nth(i).click();
   try {
-    for (let i = 0; i < 8; i++) {
-      const locale = locales[i % 5], story = giftStories[i];
-      admin = i === 5 || i === 7;
-      const count = [1, 1, 2, 5, 1, 2, 1, 1][i];
-      const offer = ["comic", "video", "bundle", "premium", "video", "bundle", "comic", "video"][i];
-      const entry = i === 1 || i === 2 ? "pet-video-maker?offer=video" : "create" + (admin ? "?test=bundle" : "");
+    for (let i = 0; i < 13; i++) {
+      const locale = locales[i % 5], story = giftStories[i % giftStories.length];
+      admin = [5,7,10,12].includes(i);
+      const count = [1, 1, 2, 5, 1, 2, 1, 1, 5, 1, 5, 1, 1][i];
+      const offer = ["comic", "video", "bundle", "premium", "video", "bundle", "comic", "video", "video", "video", "video", "bundle", "video"][i];
+      const moviesOnly = i === 1 || i >= 8;
+      const premium = i === 8 || i === 9 || i === 10;
+      const entry = moviesOnly ? "pet-video-maker?offer=video&tier=" + (i === 9 ? "premium" : "basic") : "create" + (admin ? "?test=bundle" : "");
       const base = origin + "/" + locale;
       const before = previews.length, sales = orders.length;
-      const width = [1440,320,390,768,360,1280,414,390][i];
+      const width = [1440,320,390,768,360,1280,414,390,390,1440,390,390,320][i];
       await page.setViewportSize({ width, height: 900 });
       await page.goto(base + "/" + entry);
       await at("recipient");
@@ -96,6 +100,13 @@ export async function checkGuided(browser, dispatch, origin) {
         if (n) await page.locator(".studio-actions button").click();
         await page.locator(".studio-drop input").last().setInputFiles("public/art/milo-run.webp");
         await page.locator(".studio-photo").nth(n).waitFor();
+      }
+      if (i === 1) {
+        await page.locator(".studio-drop input").first().setInputFiles("public/art/real-pet.webp");
+        await page.locator(".studio-photo").nth(1).waitFor();
+        await page.locator(".studio-photo-choice").last().click();
+        assert.equal(await page.locator('.studio-photo[data-selected="true"]').count(), 1);
+        assert.equal(await page.locator(".studio-photo-choice").last().getAttribute("aria-pressed"), "true");
       }
       await page.locator(".studio-checkbox input").check();
       await next();
@@ -119,19 +130,50 @@ export async function checkGuided(browser, dispatch, origin) {
       assert.equal(orders.length, sales);
       if (i < 4) await page.locator(".story-guide").screenshot({ path: "test-results/poster-" + locale + ".png" });
       await next(); await at("choices");
-      for (const product of offers) {
-        const card = page.locator('.story-products label:has(input[value="' + product + '"])');
-        assert.equal((await card.textContent()).includes(formatPrice(locale, product)), !admin);
+      if (moviesOnly) {
+        const options = page.locator("input[name=movie-tier]");
+        assert.equal(await options.count(), 2);
+        assert.equal(await page.locator("input[name=story-product]").count(), 0);
+        assert.equal(await page.locator("input[name=movie-tier]:checked").inputValue(), premium ? "premium" : "basic");
+        assert.equal(await options.first().isDisabled(), count > 1);
+        if (i === 9) {
+          await options.first().check();
+          assert.equal(await page.locator(".story-guide .story-classic").count(), 1);
+          await options.last().check();
+          assert.equal(await page.locator(".story-guide .story-classic").count(), 0);
+        }
+        for (const [index, product] of ["video","premium"].entries()) {
+          assert.equal((await page.locator(".story-products label").nth(index).textContent()).includes(formatPrice(locale, product)), !admin);
+        }
+        if (i === 11) await page.locator(".story-guide .story-classic").click();
+        else await next();
+      } else {
+        for (const product of offers) {
+          const card = page.locator('.story-products label:has(input[value="' + product + '"])');
+          assert.equal((await card.textContent()).includes(formatPrice(locale, product)), !admin);
+        }
+        if (count > 1) assert.ok(await page.locator('[value=video]').isDisabled());
+        if (count === 5) assert.ok(await page.locator('[value=bundle]').isDisabled());
+        await page.locator('[name=story-product][value="' + offer + '"]').check();
+        await next();
       }
-      if (count > 1) assert.ok(await page.locator('[value=video]').isDisabled());
-      if (count === 5) assert.ok(await page.locator('[value=bundle]').isDisabled());
-      await page.locator('[name=story-product][value="' + offer + '"]').check();
-      await next();
       if (offer === "video") {
         await page.locator(".story-review").waitFor();
         if (admin) {
           await page.locator(".movie-submit").waitFor();
           assert.equal(await page.locator("input[type=email]").count(), 0);
+          if (moviesOnly) {
+            await page.route("**/api/video", route => route.fulfill({ status: 422, json: { error: "invalid" } }));
+            await page.locator(".movie-permission input").check();
+            const sent = page.waitForRequest(req => req.method() === "POST" && new URL(req.url()).pathname === "/api/video");
+            await page.locator(".movie-submit").click();
+            const req = await sent;
+            const body = await payload(req);
+            assert.equal(req.headers()["x-pawstory-admin-video"], (premium ? "y" : "x").repeat(43));
+            assert.equal(body.getAll("photo").length, count);
+            assert.equal(body.get("duration"), premium ? "120" : "60");
+            assert.equal(previews.length, before);
+          }
           assert.equal(orders.length, sales);
           continue;
         }
@@ -147,7 +189,11 @@ export async function checkGuided(browser, dispatch, origin) {
         assert.equal(order.video.story.profile.gift.message, "For you ♥");
         assert.equal(order.video.story.voice, "deep");
         assert.equal(order.video.story.subtitles, false);
-        assert.equal(order.video.duration, "60");
+        assert.equal(order.video.duration, premium ? "120" : "60");
+        assert.equal(order.tier, premium ? "premium" : "basic");
+        assert.equal(order.photos, count);
+        assert.deepEqual((order.video.story.profile.companions ?? []).map(p => p.name),
+          Array.from({length:count-1}, (_,n) => "Milo" + (n+1)));
         if (i === 4) assert.equal(order.video.music, "gentle");
         assert.equal(previews.length, before);
       } else {

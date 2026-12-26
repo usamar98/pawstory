@@ -67,6 +67,12 @@ export async function videoReference(projectId: string, pet: number) {
   return data.object_path as string;
 }
 
+// Standalone movies have no cover. Resolve only the paid project's own primary photos, in cast order.
+export async function movieReferences(projectId: string, count: number) {
+  return Promise.all(Array.from({ length: count }, async (_, index) =>
+    Buffer.from(await readPrivate(await videoReference(projectId, index)))));
+}
+
 // The raw, approved preview art is a single uninterrupted scene with the full cast.
 export const groupArtwork = (projectId: string) => projectId + "/previews/cover-art.jpg";
 
@@ -110,10 +116,14 @@ async function launch(task: Task) {
     const adaptation = video.story && !video.story.profile;
     if (adaptation && order.status !== "completed") throw new RequestError("unavailable", 503);
     const groupSize = !terms.legacy && count > 1 ? count : undefined;
-    const photo = adaptation ? Buffer.alloc(0) : await readPrivate(groupSize ? groupArtwork(order.project_id) : await videoReference(order.project_id, video.pet));
+    const standaloneGroup = terms.offer === "video" && !!groupSize;
+    if (standaloneGroup && (tier !== "premium" || (video.story?.profile?.companions?.length ?? 0) !== count - 1))
+      throw new RequestError("invalid", 422);
+    const [photo, ...others] = standaloneGroup ? await movieReferences(order.project_id, count)
+      : [adaptation ? Buffer.alloc(0) : Buffer.from(await readPrivate(groupSize ? groupArtwork(order.project_id) : await videoReference(order.project_id, video.pet)))];
     const { id: filmId, motion, duration, ratio, customMotion, music } = video;
     await beginFilm(owner, ip, { id: filmId, orderId, motion, duration, ratio, customMotion, story: video.story, groupSize, index: 0 },
-      tier, Buffer.from(photo), music, adminOrder);
+      tier, photo, music, adminOrder, others);
   } catch (error) {
     // Only retry admission. Once a job may have reached fal the fulfillment
     // claim remains authoritative. A confirmed rejection permits manual retry.

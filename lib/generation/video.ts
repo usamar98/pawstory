@@ -153,6 +153,7 @@ export async function submitShot(photo: Buffer, plan: VideoPlan, storyAction?: s
   const group = plan.groupSize && plan.groupSize > 1;
   const prompt = storyAction ? [
     "Animate this exact story illustration as a continuous cinematic shot. Preserve the location, composition, art style, fur markings, anatomy and costumes. Every pet in the frame must remain distinct and visible.",
+    ...(group ? [`Keep exactly ${plan.groupSize} pets together throughout the shot, one of each pet from the illustration.`] : []),
     storyAction, "Give the animals expressive natural movement with gentle camera motion. No extra subjects, cuts, writing, captions or logos.",
   ].join(" ") : [
     group && `Animate the entire illustrated group of exactly ${plan.groupSize} pets together. Apply each action to all pets. Keep every pet in frame throughout, with distinct markings, sizes and costumes. No new animals, merging or disappearing. Maintain a wide group composition even for close-up actions.`,

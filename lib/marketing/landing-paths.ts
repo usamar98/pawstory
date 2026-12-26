@@ -1,5 +1,7 @@
 import { bookOffers, type Offer, locales, styles, themes, tiers, type Tier, type Locale } from "../core";
 
+import { giftStories } from "../movie";
+
 // Only slugs travel with the language picker and the redirect handler.
 export const landingIntents = ["cat", "dog", "memorial", "superhero"] as const;
 export type LandingIntent = (typeof landingIntents)[number];
@@ -90,8 +92,16 @@ export function languagePath(locale: Locale, target: Locale, location: Pick<URL,
   }
   const intent = findIntent(locale, slug);
   if (intent) return landingPath(target, intent);
-  if (slug === "pet-video-maker" && new URLSearchParams(location.search).get("offer") === "video") return offerPath(target, "video");
-  if (slug === "pet-video-maker" || slug === "recover") return home + "/" + slug;
+  if (slug === "pet-video-maker") {
+    const original = new URLSearchParams(location.search);
+    const presets = new URLSearchParams();
+    for (const [key, choices] of Object.entries({ offer: ["video"], tier: ["basic", "premium"], story: giftStories, theme: themes })) {
+      const selected = choices.find(value => value === original.get(key));
+      if (selected) presets.set(key, selected);
+    }
+    return home + "/pet-video-maker" + (presets.size ? "?" + presets : "");
+  }
+  if (slug === "recover") return home + "/" + slug;
   if (slug !== "create") return home;
   const original = new URLSearchParams(location.search);
   const presets = new URLSearchParams();

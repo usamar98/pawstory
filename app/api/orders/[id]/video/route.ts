@@ -10,7 +10,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const id = (await params).id.toLowerCase();
     const { tier, adminOrder, groupSize, legacy, projectId, book, bookReady } = await requireVideoOrder(id);
     if (new URL(request.url).searchParams.has("art")) {
-      if (!groupSize && !book) throw new RequestError("notFound", 404);
+      if (!book && !(legacy && groupSize)) throw new RequestError("notFound", 404);
       return privateRedirect(await signPrivate(groupArtwork(projectId)));
     }
     const progress = await videoProgress(id);

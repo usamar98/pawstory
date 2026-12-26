@@ -80,9 +80,11 @@ export function pixelPageView(id: string | undefined, locale: Locale, pathname: 
   }
   if ((id && location.origin !== siteUrl) || location.pathname !== pathname || page === lastPage) return;
   lastPage = page;
-  const selected = new URLSearchParams(location.search).get("offer");
+  const query = new URLSearchParams(location.search);
+  const selected = query.get("offer");
+  const tier = page === `/${locale}/pet-video-maker` && query.get("tier") === "premium" ? "premium" : undefined;
   const offer = offers.find(o => o === selected);
-  const body = JSON.stringify({ event: "pixel_navigation", locale, path: page, properties: { offer }, attribution: {},
+  const body = JSON.stringify({ event: "pixel_navigation", locale, path: page, properties: { offer, tier }, attribution: {},
     navigationId: crypto.randomUUID() });
   // Server checks the HttpOnly admin cookie and consent before either channel.
   void fetch("/api/analytics", {

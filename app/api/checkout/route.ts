@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sessionOrigin } from "@/lib/brand";
 import { brandName, fulfillmentTier, type Locale } from "@/lib/core";
+import { moviePlanName } from "@/lib/marketing/movie-plans";
 import { offerName } from "@/lib/messages";
 import { recordOffer } from "@/lib/server/order-offer";
 import { videoOrder } from "@/lib/server/video-order";
@@ -38,7 +39,7 @@ async function bookOrder(request: Request, hash: string) {
   });
   if (order.result === "conflict") throw new RequestError("checkoutActive", 409);
   if (!order.order_id) throw new RequestError("unavailable", 503);
-  return { offer, email, projectId, video, locale, market, petCount, orderId: order.order_id, sessionId: order.stripe_session_id };
+  return { offer, email, projectId, video, locale, market, petCount, amount, movieTier: undefined, orderId: order.order_id, sessionId: order.stripe_session_id };
 }
 
 export async function POST(request: Request) {
@@ -48,11 +49,10 @@ export async function POST(request: Request) {
     const hash = await session(standalone);
     if (!hash) throw new RequestError("unauthorized", 403);
     await rateLimit(`checkout:${hash}`, 12, 600);
-    const { offer, email, projectId, video, locale, market, orderId, sessionId, petCount } = standalone
+    const { offer, email, projectId, video, locale, market, orderId, sessionId, petCount, amount, movieTier } = standalone
       ? await videoOrder(request, hash) : await bookOrder(request, hash);
-    const amount = market[offer];
     const stripe = stripeClient();
-    await recordOffer(orderId, locale, offer, !!sessionId, petCount);
+    await recordOffer(orderId, locale, offer, !!sessionId, petCount, movieTier);
     if (offer !== "comic") await bindBundleVideo(orderId, hash, ipHash(request), !!sessionId, video);
     const orderUrl = `/${locale}/orders/${orderId}`;
     const marketing = async (checkout: Stripe.Checkout.Session, fresh: boolean) => {
@@ -74,7 +74,7 @@ export async function POST(request: Request) {
       return noStore({ url: existing.status === "open" && existing.url ? existing.url : orderUrl });
     }
 
-    const metadata = { order_id: orderId, offer };
+    const metadata = { order_id: orderId, offer, ...(movieTier === "premium" && { movie_tier: movieTier }) };
     const siteUrl = sessionOrigin(new URL(request.url).origin);
     const checkout = await createComicCheckout(stripe, {
       mode: "payment", adaptive_pricing: { enabled: false },
@@ -83,7 +83,7 @@ export async function POST(request: Request) {
         price_data: {
           currency: market.currency,
           unit_amount: amount,
-          product_data: { name: `${brandName} · ${offerName(locale, offer)}` },
+          product_data: { name: `${brandName} · ${movieTier ? moviePlanName(locale, movieTier) : offerName(locale, offer)}` },
         },
       }],
       client_reference_id: orderId, metadata, payment_intent_data: { metadata },

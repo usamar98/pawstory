@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { isId, tiers, type Locale, type Tier } from "@/lib/core";
 import { comicFeatures, phrase } from "@/lib/messages";
 import { guide } from "@/lib/guide-copy";
+import { movieStart } from "@/lib/marketing/movie-plans";
 import { editorText } from "@/lib/marketing/video-editor";
 import { VideoStarter, type VideoStore } from "./bundle-video";
 import { Wizard } from "./wizard";
@@ -34,7 +35,7 @@ function AdminVideo({ locale, plans, sample }: { locale: Locale; plans: AdminPla
   if (!selected) return <div className="movie-maker movie-plans">
     <section className="movie-controls movie-bundles">
       <h2>{text.adminTitle}</h2>
-      <a className="site-button secondary" href={`/${locale}/create?test=bundle&offer=video`}>{guide(locale, "guided")} <ArrowRight size={16}/></a>
+      <a className="site-button secondary" href={movieStart(locale)}>{guide(locale, "guided")} <ArrowRight size={16}/></a>
       <a className="site-button" href="#admin=bundle">{phrase(locale, "adminBundle")} <ArrowRight size={16} /></a>
       <p>{text.adminIntro}</p>
       <ul>{plans.map(({ tier }) => <li key={tier}>
@@ -129,6 +130,10 @@ export function VideoAccess({ locale, sample, store, previewEnabled }: { preview
     return () => { controller.abort(); window.clearTimeout(timer); };
   }, [locale, newOrder]);
 
+  if (tests && !classic && !selectedTest() && new URLSearchParams(location.search).get("offer") === "video") {
+    return <Wizard locale={locale} seller={store.seller} methods={store.methods} videoAvailable={store.available}
+      enabled={previewEnabled} filmPage={{ plans: tests, classic: () => setClassic(true) }} />;
+  }
   if (tests) return <AdminVideo locale={locale} plans={tests} sample={sample} />;
   if (adminError) return <div className="movie-entitlement">
     <p role="alert">{problem ?? editorText(locale).adminRequired}</p>

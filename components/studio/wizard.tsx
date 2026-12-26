@@ -17,6 +17,7 @@ import { BookIntro, BookSpread, Hardcover } from "@/components/book";
 import { AdventureCover } from "@/components/adventure-cover";
 import { BookPreview } from "@/components/book-preview";
 import { PhotoDeletion } from "./photo-deletion";
+import { movieLabels, moviePrice } from "@/lib/marketing/movie-plans";
 import { GuidedStory } from "./guided-story";
 import { guide } from "@/lib/guide-copy";
 import { adventures, baseTheme, isActiveAdventure, isGiftStory, validStory, type Adventure, type GiftDetails } from "@/lib/movie";
@@ -62,7 +63,7 @@ const stepTitles = ["uploadTitle", "detailsTitle", "themeTitle", "styleTitle"] a
 const stepDescriptions = ["uploadSubtitle", "detailsSubtitle", "themeSubtitle", "styleSubtitle"] as const;
 
 export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmPage }: {
-  videoAvailable: boolean; filmPage?: { classic: () => void }; locale: Locale; enabled: boolean; seller: string[]; methods: PaymentMethod[] }) {
+  videoAvailable: boolean; filmPage?: { classic: () => void; plans?: { id: string; tier: Tier }[] }; locale: Locale; enabled: boolean; seller: string[]; methods: PaymentMethod[] }) {
   const t = (key: PhraseKey) => phrase(locale, key);
   const router = useRouter();
   const [guided, setGuided] = useState(true);
@@ -106,7 +107,11 @@ export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmP
   const trackedPricing = useRef(false);
   const [coverState, setCoverState] = useState<"loading" | "ready" | "error">("loading");
   const photoCount = pets.reduce((sum, pet) => sum + pet.photos.length, 0);
-  const picks = useMemo(() => selectComicPhotos(pets.map(pet => pet.photos)), [pets]);
+  const movieMode = !!filmPage;
+  const picks = useMemo(() => {
+    const ranked = selectComicPhotos(pets.map(pet => pet.photos));
+    return movieMode ? ranked.map(group => group.slice(0, 1)) : ranked;
+  }, [pets, movieMode]);
   const capacity = (index: number) => maxCandidates - photoCount - pets.filter((pet, i) => i !== index && !pet.photos.length).length;
   const adminTest = preview?.adminTest === true;
   const draftOffer = bookForPets(offer, pets.length);
@@ -650,7 +655,7 @@ export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmP
               {pet.photos.some(photo => photo.pinned) && <button type="button" disabled={processing !== undefined}
                 onClick={() => setPrimary(index)}>{t("resetPicks")}</button>}
             </div>
-            <p className="studio-note">{t("picksNote")}</p>
+            <p className="studio-note">{movieMode ? movieLabels[locale].photoNote : t("picksNote")}</p>
             <div className="studio-photo-grid">
               {pet.photos.map((photo, position) => {
                 const selected = picks[index].includes(photo);
@@ -678,6 +683,7 @@ export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmP
             <PawPrint size={17} aria-hidden="true"/>{t("addPet")}
           </button>
           <span className="studio-note">{capacity(-1) < 1 ? t("makeRoom") :
+            filmPage ? [movieLabels[locale].plans[1], movieLabels[locale].cast[1], !filmPage.plans && moviePrice(locale, "premium")].filter(Boolean).join(" · ") :
             [offerName(locale, nextOffer), comicFeatures(locale, fulfillmentTier(nextOffer), nextOffer).pets,
               !(testRequested || adminPlan) && formatPrice(locale, nextOffer)].filter(Boolean).join(" · ")}</span>
         </div>}
@@ -687,6 +693,7 @@ export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmP
     const Frame = filmPage ? "div" : "main";
     return <Frame className="studio-page guide-frame"><div className="studio-shell">
       <GuidedStory locale={locale} initial={videoFirst ? "video" : offer} admin={adminPlan}
+        movie={filmPage ? { initial: offer === "premium" ? "premium" : "basic", plans: filmPage.plans } : undefined}
         store={{ seller, methods, available: videoAvailable }} enabled={enabled}
         pets={pets} update={updatePet} leads={picks.map(pick => pick[0])} permission={permission}
         adventure={adventure} choose={chooseAdventure} idea={idea} prompt={value => { setIdea(value); setError(""); }}

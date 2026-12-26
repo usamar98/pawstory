@@ -103,6 +103,9 @@ test("language changes retain every localized topic and safe public choices", ()
     ["/en/create?theme=superhero&style=classic&tier=basic&secret=abc", "/de/create?theme=superhero&style=classic&tier=basic"],
     ["/en/create?theme=invalid&tier=unknown&style=other", "/de/create"],
     ["/en/pet-video-maker?resume=1", "/de/pet-video-maker"],
+    ["/en/pet-video-maker?offer=video&tier=premium&story=golden-butterfly&secret=x#order=private",
+      "/de/pet-video-maker?offer=video&tier=premium&story=golden-butterfly"],
+    ["/en/pet-video-maker?offer=comic&tier=ultimate&story=heaven&theme=superhero", "/de/pet-video-maker?theme=superhero"],
   ]) assert.equal(languagePath("en", "de", new URL(input, siteUrl)), expected);
 });
 

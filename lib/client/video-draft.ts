@@ -21,7 +21,7 @@ export type VideoDraft = {
 export type VideoSetup = Omit<FilmChoice, "id" | "permission" | "music" | "customMotion"> & {
   customMotion: string; sound: { music: VideoMusic; upload?: import("./custom-music").CustomTrack };
 };
-type SetupDraft = { photo?: File; species?: "dog" | "cat"; setup: VideoSetup; enabled: boolean; prepared?: Blob; updated: number };
+type SetupDraft = { photo?: File; others?: File[]; species?: "dog" | "cat"; setup: VideoSetup; enabled: boolean; prepared?: Blob; updated: number };
 
 export async function saveSetup(key: string, draft: Omit<SetupDraft, "updated">) {
   return store("planner", "readwrite", data => {

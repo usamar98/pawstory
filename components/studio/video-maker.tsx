@@ -3,6 +3,7 @@
 import { phrase } from "@/lib/messages";
 import { brandName } from "@/lib/brand";
 import type { Locale, Tier } from "@/lib/core";
+import { movieLabels } from "@/lib/marketing/movie-plans";
 import { useVideoCapacity } from "./video-capacity";
 import Image from "next/image";
 import { Check, Download, Film, ImagePlus, LoaderCircle, LockKeyhole, Music2, X } from "lucide-react";
@@ -32,7 +33,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
   const [used, setUsed] = useState(started);
   const [deleted, setDeleted] = useState(false);
   const [photo, setPhoto] = useState<Photo | undefined>(guided?.photo);
-  const [story, setStory] = useState<MovieChoice | undefined>(() => legacy || started || (groupSize && !book) ? undefined :
+  const [story, setStory] = useState<MovieChoice | undefined>(() => legacy || started ? undefined :
     { ...sharedMovie(), profile: book ? undefined : guided?.profile ?? newProfile(locale) });
   const useBook = !!story && !!book;
   const [motion, setMotion] = useState<VideoMotion>("tilt");
@@ -170,7 +171,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
     event.preventDefault();
     if (task.current || !permission || (!photo && !groupSize && !useBook) || locked || !ready || blocked) return;
     const plan = { id: crypto.randomUUID(), duration, motion, story, ratio, index: 0, customMotion: custom };
-    void run({ kind: "new", photo: useBook ? undefined : photo?.file, plan, ...sound });
+    void run({ kind: "new", photo: useBook ? undefined : photo?.file, others: guided?.others, plan, ...sound });
   }
 
   const reset = draft && <button type="button" className="movie-link"
@@ -215,7 +216,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
       </div> : <>
         {!generating && !draft && <fieldset disabled={locked}>
           <legend className="sr-only">{t.create}</legend>
-          {useBook ? !bookReady && <p className="movie-hint" role="status">{movieWord(locale, "waiting")}</p> : groupSize ? <p className="movie-hint">{phrase(locale, "groupVideo")}</p> : <div className="movie-upload" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+          {useBook ? !bookReady && <p className="movie-hint" role="status">{movieWord(locale, "waiting")}</p> : groupSize ? <p className="movie-hint">{book || legacy ? phrase(locale, "groupVideo") : movieLabels[locale].cast[1]}</p> : <div className="movie-upload" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
             event.preventDefault();
             void choose(Array.from(event.dataTransfer.files));
           }}>
@@ -232,7 +233,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
             </button>
             {photo && <button type="button" className="movie-delete" aria-label={t.remove} onClick={clearPhoto}><X size={18} /></button>}
           </div>}
-          <VideoControls locale={locale} story={story} standalone={!book && !groupSize}
+          <VideoControls locale={locale} story={story} standalone={!book} lockStory={!!groupSize && !book && !legacy}
             setStory={next => { setMotion("tilt"); setCustomMotion(""); setStory(next); }}
             {...{ t, tier, legacy, motion, setMotion, customMotion, setCustomMotion, ratio, setRatio, duration, setDuration }} />
           {panel}
@@ -269,7 +270,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
     <div className="movie-view">
       {result ? <video className="movie-screen" src={result} controls playsInline aria-label={t.yourMovie} />
         : photo && story?.profile && !draft ? <MoviePoster profile={story.profile} photo={photo.url} />
-        : photo || groupSize || useBook ? <>
+        : photo || (groupSize && (book || legacy)) || useBook ? <>
           <div className="movie-screen movie-frame" data-ratio={ratio}>
             <Image src={(!useBook && photo?.url) || `/api/orders/${orderId}/video?art`} width={720} height={900} alt={t.preview} unoptimized />
           </div>
