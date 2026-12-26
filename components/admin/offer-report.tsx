@@ -1,4 +1,4 @@
-import { languageTags, offers, type Locale } from "@/lib/core";
+import { baseLocale, languageTags, offers, type Locale } from "@/lib/core";
 import { offerName } from "@/lib/messages";
 import type { compareSales } from "@/lib/server/offer-report";
 
@@ -36,7 +36,7 @@ const labels = {
 };
 
 export function OfferReport({ rows, days, locale }: { rows?: ReturnType<typeof compareSales>; days: number; locale: Locale }) {
-  const t = labels[locale];
+  const t = labels[baseLocale(locale)];
   if (!rows) return <p className="admin-note" lang={locale}>{t.unavailable}</p>;
   return <section className="admin-panel" lang={locale}>
     <h2 id="admin-offers">{t.title}</h2>

@@ -12,14 +12,15 @@ const { comicIntent, comicPath, offerPath } = await tsImport("../lib/marketing/l
 // --live as a config flag instead of forwarding it to this process.
 const live = process.argv.includes("--live") ||
   (process.env.npm_lifecycle_event === "test:brand" && process.env.npm_config_live === "true");
-const languages = ["en", "de-DE", "fr-FR", "pt-BR", "es-MX"];
-const locales = ["en", "de", "fr", "pt-br", "es"];
+const languages = ["en", "de-DE", "fr-FR", "pt-BR", "es-MX", "es-ES"];
+const locales = ["en", "de", "fr", "pt-br", "es", "es-es"];
+const mediaLocale = locale => locale === "es-es" ? "es" : locale;
 const rows = [
   locales.map(() => ""), locales.map(() => "pet-video-maker"),
-  ["personalized-cat-comic", "personalisierter-katzen-comic", "bd-personnalisee-chat", "presente-para-quem-ama-gatos", "comic-personalizado-mascota"],
-  ["personalized-dog-comic", "personalisierter-hunde-comic", "bd-personnalisee-chien", "quadrinhos-personalizados-pet", "regalo-personalizado-perros"],
-  ["pet-memorial-book", "erinnerungsbuch-haustier", "livre-souvenir-animal", "livro-de-memorias-do-pet", "libro-recuerdos-mascota"],
-  ["pet-superhero", "haustier-superheld-comic", "bd-animal-super-heros", "quadrinho-pet-super-heroi", "comic-superheroe-mascota"],
+  ["personalized-cat-comic", "personalisierter-katzen-comic", "bd-personnalisee-chat", "presente-para-quem-ama-gatos", "comic-personalizado-mascota", "comic-personalizado-gato"],
+  ["personalized-dog-comic", "personalisierter-hunde-comic", "bd-personnalisee-chien", "quadrinhos-personalizados-pet", "regalo-personalizado-perros", "regalo-personalizado-perro"],
+  ["pet-memorial-book", "erinnerungsbuch-haustier", "livre-souvenir-animal", "livro-de-memorias-do-pet", "libro-recuerdos-mascota", "libro-de-recuerdos-mascota"],
+  ["pet-superhero", "haustier-superheld-comic", "bd-animal-super-heros", "quadrinho-pet-super-heroi", "comic-superheroe-mascota", "comic-mascota-superheroe"],
   ...["privacy", "terms", "refunds", "cookies", "contact"].map(page => locales.map(() => "legal/" + page)),
 ];
 const paths = rows.map(row => row.map((suffix, i) => "/" + locales[i] + (suffix ? "/" + suffix : "")));
@@ -142,9 +143,9 @@ for (const [,loc] of sitemap.matchAll(/<(?:loc|image:loc|video:content_loc|video
   if (/^\/(art|video)\//.test(url.pathname)) media.add(url.pathname);
 }
 const xmlPages = new Map([...sitemap.matchAll(/<url>\s*<loc>([^<]+)<\/loc>([\s\S]*?)<\/url>/g)].map(([,loc,xml]) => [loc,xml]));
-assert.equal(xmlPages.size, 55);
-assert.equal((sitemap.match(/<loc>/g) ?? []).length, 55);
-assert.equal((sitemap.match(/<video:duration>60<\/video:duration>/g) ?? []).length, 5);
+assert.equal(xmlPages.size, rows.length * locales.length);
+assert.equal((sitemap.match(/<loc>/g) ?? []).length, rows.length * locales.length);
+assert.equal((sitemap.match(/<video:duration>60<\/video:duration>/g) ?? []).length, locales.length);
 for (const [,link] of guide.matchAll(/\]\(([^)]+)\)/g)) assert.ok(xmlPages.has(link.split("#")[0]), link);
 const linkedPages = new Set();
 const social = new Set();
@@ -181,7 +182,7 @@ for (const row of paths) {
     const meta = key => one(values(key), path + " " + key);
     assert.equal(one(links.filter(t => t.rel === "canonical"), path + " canonical").href, url);
     for (const list of [links.filter(t => t.hreflang), tags(xml, /<xhtml:link [^>]+>/g)]) {
-      assert.equal(list.length, 6, path);
+      assert.equal(list.length, languages.length + 1, path);
       assert.deepEqual(alternateMap(list), expected, path);
     }
     const title = one([...html.matchAll(/<title>([^<]+)<\/title>/g)].map(m => m[1]), path + " title");
@@ -192,8 +193,8 @@ for (const row of paths) {
     assert.equal(meta("og:site_name"), brandName);
     assert.equal(meta("og:type"), "website");
     assert.equal(meta("og:url"), url);
-    assert.equal(meta("og:locale"), ["en_US", "de_DE", "fr_FR", "pt_BR", "es_MX"][i]);
-    assert.equal(values("og:locale:alternate").length, 4);
+    assert.equal(meta("og:locale"), ["en_US", "de_DE", "fr_FR", "pt_BR", "es_MX", "es_ES"][i]);
+    assert.equal(values("og:locale:alternate").length, locales.length - 1);
     assert.equal(meta("twitter:card"), "summary_large_image");
     for (const prefix of ["og", "twitter"]) {
       assert.equal(meta(prefix + ":title"), title);
@@ -224,7 +225,7 @@ for (const row of paths) {
       assert.equal(org.name, brandName);
       assert.equal(org.logo, host + "/art/publisher.png");
       const sample = one(tags(html, /<video [^>]*>/g), path + " movie");
-      assert.equal(sample.src, `/video/milo-story-${locales[i]}.mp4`);
+      assert.equal(sample.src, `/video/milo-story-${mediaLocale(locales[i])}.mp4`);
       assert.equal(sample.poster, "/art/milo-story.webp");
     } else {
       assert.equal(data.find(item => item["@type"] === "BreadcrumbList").itemListElement.at(-1).item, url);
@@ -239,7 +240,7 @@ for (const row of paths) {
       assert.equal(movie.duration, "PT60S");
       assert.equal(movie.inLanguage, languages[i]);
       assert.ok(movie.transcript.length > 200);
-      assert.equal(movie.contentUrl, `${host}/video/milo-story-${locales[i]}.mp4`);
+      assert.equal(movie.contentUrl, `${host}/video/milo-story-${mediaLocale(locales[i])}.mp4`);
       assert.ok(xml.includes(movie.contentUrl));
     }
   }));
@@ -276,8 +277,8 @@ for (const locale of locales) {
     checkCreatorLinks(html, path, locale);
   }
 }
-console.log(source, "passed 55 public pages, 4 icon assets, reciprocal alternates, JSON-LD, robots, 20 private pages, 75 localized creator menus and 10 social images");
-console.log(pixelId ? source + " includes Meta Pixel " + pixelId + " on 75 pages."
+console.log(source, "passed 66 public pages, 4 icon assets, reciprocal alternates, JSON-LD, robots, 24 private pages, 90 localized creator menus and 10 social images");
+console.log(pixelId ? source + " includes Meta Pixel " + pixelId + " on 90 pages."
   : "This local build omits Meta Pixel. Run npm run test:brand:live to check production.");
 if (live) {
   // Stop at our own response. Never follow the image redirect into a real ad account.
@@ -301,7 +302,7 @@ if (live) {
   }
   const legacy = await request("/en/create?preview=saved", 200, {}, previousOrigin);
   assert.match(legacy.headers.get("x-robots-tag") ?? "", /noindex/i);
-  for (const [cookie, target] of [["","en"],["pawstory_locale=de","de"]]) {
+  for (const [cookie, target] of [["","en"],["pawstory_locale=de","de"],["pawstory_locale=es-es","es-es"],["pawstory_locale=es","es"]]) {
     const root = await request("/?utm_source=meta", 307, { headers: { cookie } });
     assert.equal(new URL(root.headers.get("location"),host).href, host + "/" + target + "?utm_source=meta");
   }
@@ -313,7 +314,7 @@ if (live) {
     const html = await response.text();
     if (path.startsWith("/de")) assert.ok(html.includes('rel="canonical" href="' + host + path.split("?")[0] + '"'));
   }
-  for (const file of ["/art/publisher.png", "/art/milo-story.webp", ...locales.map(locale => `/video/milo-story-${locale}.mp4`)]) {
+  for (const file of ["/art/publisher.png", "/art/milo-story.webp", ...new Set(locales.map(locale => `/video/milo-story-${mediaLocale(locale)}.mp4`))]) {
     const response = await request(file, 200, { method: "HEAD" });
     assert.match(response.headers.get("content-type"), /^(image|video)\//);
   }

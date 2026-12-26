@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { locales } from "@/lib/core";
+import { baseLocale, locales } from "@/lib/core";
 import { privateServicesReady, setting } from "@/lib/server/config";
 import { db } from "@/lib/server/db";
 import { recoverySchema } from "@/lib/server/input";
@@ -27,7 +27,9 @@ export async function POST(request: Request) {
     if (!recovery.success) throw new RequestError("invalid", 422);
     await rateLimit(`recover-ip:${ip}`, 10, 3600);
     await rateLimit(`recover-email:${keyedHash("email", recovery.data.email)}`, 3, 3600);
-    const { error } = await db().from("order_recovery_requests").insert(recovery.data);
+    const { error } = await db().from("order_recovery_requests").insert({
+      ...recovery.data, locale: baseLocale(recovery.data.locale),
+    });
     if (error) throw error;
     return noStore({ accepted: true }, 202);
   } catch (error) { return errorResponse(error); }

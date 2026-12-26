@@ -47,6 +47,15 @@ const labels = {
     live: "Configurada para eventos reales", test: "Modo de prueba", inactive: "Inactiva",
     verify: "Confirma la recepción en “Probar eventos” en el Administrador de eventos de Meta.",
   },
+  "es-es": {
+    configured: "Configurado. Los eventos del navegador requieren consentimiento publicitario. El panel no envía eventos del píxel.",
+    nonProduction: "El píxel del navegador solo está disponible en producción.",
+    off: "El píxel del navegador está desactivado porque META_EVENTS_MODE tiene el valor off.",
+    testing: "El modo de prueba bloquea el envío de eventos reales desde el navegador.",
+    invalid: "Comprueba META_EVENTS_MODE y el identificador numérico del píxel.",
+    live: "Configurada para eventos reales", test: "Modo de prueba", inactive: "Inactiva",
+    verify: "Comprueba la recepción en «Probar eventos» en el administrador de eventos de Meta.",
+  },
 };
 
 export function MetaStatus({ locale }: { locale: Locale }) {

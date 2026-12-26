@@ -1,4 +1,4 @@
-import type { Locale } from "../core";
+import { baseLocale, regionalCopy, type Locale } from "../core";
 
 // The same captions feed the comic renderer and the accessible text of the printed pages.
 type Page = [caption: string, dialogue: string];
@@ -10,7 +10,7 @@ type Sample = {
   pages: [Page, Page, Page, Page, Page, Page];
 };
 
-export const miloComic: Record<Locale, Sample> = {
+export const miloComic = regionalCopy<Sample>({
   en: {
     label: "Digital comic book", title: "Inside Milo’s comic", intro: "Flip through all six pages of Super Milo!", expand: "Enlarge",
     pages: [
@@ -66,8 +66,8 @@ export const miloComic: Record<Locale, Sample> = {
       ["Su patito de hule estaba a salvo. Volvió a chillar.", "¿Otro rescate?"],
     ],
   },
-};
+}, es => es);
 
 export function miloPage(locale: Locale, page: number) {
-  return `/art/super-milo/${locale}-${page}.webp`;
+  return `/art/super-milo/${baseLocale(locale)}-${page}.webp`;
 }

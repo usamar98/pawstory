@@ -99,7 +99,7 @@ export async function checkAdminBundle(browser, dispatch, origin) {
       locale = code;
       projectId = randomUUID();
       const url = origin + "/" + code;
-      await page.setViewportSize({ width: [1320, 320, 375, 768, 414][i], height: 925 });
+      await page.setViewportSize({ width: [1320, 320, 375, 768, 414, 390][i], height: 925 });
       await page.goto(url + "/pet-video-maker#admin");
       await page.locator('a[href="#admin=bundle"]').click();
       const next = page.locator(".movie-starter button[type=submit]");
@@ -107,7 +107,7 @@ export async function checkAdminBundle(browser, dispatch, origin) {
       await page.locator(".movie-starter .movie-pick img").waitFor();
       await page.locator(".movie-starter input[type=checkbox]").check();
       await next.click();
-      const length = ["60","120","60","120","60"][i];
+      const length = ["60","120","60","120","60","120"][i];
       const tier = length === "60" ? "basic" : "premium";
       await page.locator(".movie-options select").last().selectOption(length);
       await page.locator("input[name=story-name]").fill("Milo");
@@ -133,7 +133,7 @@ export async function checkAdminBundle(browser, dispatch, origin) {
       assert.equal(orders.length, i * 2);
       await confirm.check();
       if (!i) await page.locator(".studio-shell form").screenshot({ path: "test-results/admin-bundle-form.png" });
-      progress = ["ready", "scheduled", "rendering", "retry", "rendering"][i];
+      progress = ["ready", "scheduled", "rendering", "retry", "rendering", "ready"][i];
       await combined.click();
       await openOrder();
       assert.deepEqual(orders.at(-1), { projectId, offer: tier === "basic" ? "bundle" : "premium", tier, dedication: "",
@@ -170,9 +170,9 @@ export async function checkAdminBundle(browser, dispatch, origin) {
     await page.goto(origin + "/es/create?test=bundle&preview=" + projectId);
     await page.locator(".studio-error").waitFor();
     assert.equal(await page.locator(".bundle-editor, .payment-options").count(), 0);
-    assert.equal(orders.length, 10);
+    assert.equal(orders.length, locales.length * 2);
     assert.deepEqual(errors, []);
-    console.log("Passed five-language joint admin tests, signed-out denial, deferred videos, progress and MP4 recovery without checkout.");
+    console.log("Passed joint admin tests in six locales, signed-out denial, deferred videos, progress and MP4 recovery without checkout.");
   } catch (error) {
     console.error(page.url(), (await page.locator("body").innerText()).slice(-450), errors);
     throw error;

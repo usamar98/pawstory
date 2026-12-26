@@ -1,8 +1,9 @@
 import { adventures } from "../adventures";
-import type { Locale } from "@/lib/core";
+import { baseLocale, regionalCopy, type Locale } from "@/lib/core";
 
 export const moviePath = (locale: Locale) => `/${locale}/pet-video-maker`;
-export const sampleMovie = (locale: Locale) => `/video/milo-story-${locale}.mp4`;
+export const sampleMovie = (locale: Locale) => `/video/milo-story-${baseLocale(locale)}.mp4`;
+export const movieSocialImage = (locale: Locale) => `/art/video-${baseLocale(locale)}.jpg`;
 export const sampleSeconds = 60;
 export const samplePoster = "/art/milo-story.webp";
 export const sampleDate = "2026-12-23T20:04:00Z";
@@ -34,7 +35,7 @@ function storyIdeas(locale: Locale): VideoPage["ideas"] {
   });
 }
 
-export const videoCopy: Record<Locale, VideoPage> = {
+export const videoCopy = regionalCopy<VideoPage>({
   en: {
     title: "AI Pet Video Generator from a Dog or Cat Photo",
     description: "Create a personalized AI pet movie in 1080p with narration, subtitles and music. Choose one minute for $19.99 or two minutes for $39.99.",
@@ -155,4 +156,19 @@ export const videoCopy: Record<Locale, VideoPage> = {
       ["¿A dónde va mi foto?", "Enviamos la foto o las ilustraciones a fal. OpenAI adapta la historia y fal genera la voz de IA opcional. Tu música se queda en tu dispositivo."],
     ],
   },
-};
+}, es => ({
+  ...es,
+  title: "Crea un vídeo con IA a partir de una foto de tu mascota",
+  headline: "Tu mascota, protagonista de su propia película",
+  pitch: "Sube una foto de tu perro o gato y cuéntanos un recuerdo. Lo convertiremos en una película con narración, subtítulos y música.",
+  cta: "Crear vídeo con IA", soundOn: "Escuchar la historia",
+  heading: "Elige una historia para tu mascota",
+  ideas: storyIdeas("es-es"),
+  questions: "Cómo crear y guardar tu vídeo con IA",
+  answers: [
+    ["¿Puedo usar mi propia música?", "Elige Mi música y selecciona un MP3, M4A o WAV de hasta 25 MB y 10 minutos. Ajusta el inicio y el volumen. Los fragmentos cortos se repiten. Puedes cambiar la música del vídeo sin generar de nuevo las escenas."],
+    es.answers[1], es.answers[2],
+    ["¿Puedo descargar el vídeo?", "Sí. Abre el editor desde tu pedido durante las primeras 24 horas. Guarda el MP4 con o sin música. Usa el mismo navegador para conservar tu música personalizada."],
+    ...es.answers.slice(4),
+  ],
+}));

@@ -7,6 +7,7 @@ import sharp from "sharp";
 import { prepareComicReferences } from "../lib/server/comic-references";
 import { adminPreviewOwner, keyedHash } from "../lib/server/security";
 import { storedProjectSchema } from "../lib/server/input";
+import { readProject, storeProject } from "../lib/server/regional-locale";
 import { themes } from "../lib/core";
 import { stripeClient } from "../lib/server/stripe";
 import { POST as stripeWebhook } from "../app/api/webhooks/stripe/route";
@@ -416,11 +417,16 @@ test("package migration binds real pet counts to USD prices and finishes 18/24 p
     for (const testOrder of [false, true]) {
       const id = randomUUID();
       const session = id.replaceAll("-", "").repeat(2);
-      const pets = Array.from({ length: count }, (_, n) => ({ name: "Pet " + n, species: n % 2 ? "cat" : "dog", photoCount: 1 }));
+      const pets = Array.from({ length: count }, (_, n) => ({ name: "Pet " + n, species: n % 2 ? "cat" : "dog", traits: [], photoCount: 1 }));
       const images = pets.map((_, pet_index) => ({ pet_index, position: 0, object_path: id + "/photos/" + pet_index + "-0.jpg" }));
+      const locale = count === 2 ? "es-es" : count === 5 ? "es" : "en";
+      const input = storeProject({ locale, theme: "superhero", style: "classic", pets });
       const preview = await value<ProjectResult>(db, "reserve_preview($1,$2,$3,$4,$5,$6,$7,18,5,10,1000,4000)",
-        [id, session, session, payloadHash, { locale: "en", theme: "superhero", style: "classic", pets }, {}, images]);
+        [id, session, session, payloadHash, input, {}, images]);
       assert.equal(preview.result, "reserved");
+      const [stored] = (await db.query<{ locale: string; input: typeof input }>("select locale,input from story_projects where id=$1", [id])).rows;
+      assert.equal(stored.locale, locale === "es-es" ? "es" : locale);
+      assert.equal(storedProjectSchema.parse(readProject(stored.input)).locale, locale);
       assert.equal(await activate(db, id, session), true);
       const job = await claim(db, 4000);
       assert.equal(await finish(db, job, "completed", { title: "Adventure", intro: "Together", cover_path: id + "/cover.jpg", character: { pets } }), true);

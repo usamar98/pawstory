@@ -3,7 +3,7 @@ import test from "node:test";
 import { NextRequest } from "next/server";
 import { apexOrigin, brandName, previousOrigin, publicUrl, sessionOrigin, siteUrl } from "../lib/brand";
 import { domainDestination, rootLocation } from "../lib/domain-routing";
-import { locales } from "../lib/core";
+import { languageNames, languageTags, locales, preferredLocale } from "../lib/core";
 import { languagePath } from "../lib/marketing/landing-paths";
 import { GET as directory } from "../app/llms.txt/route";
 import { videoEnabled } from "../lib/server/config";
@@ -14,6 +14,21 @@ import { GET as root } from "../app/route";
 import { proxy } from "../proxy";
 import robots from "../app/robots";
 import sitemap from "../app/sitemap";
+
+test("Spain and Mexico have distinct language preferences, public URLs and browser suggestions", () => {
+  for (const tag of ["es-ES", "ES_es", "es-Latn-ES", "es-ES-u-ca-gregory"]) assert.equal(preferredLocale(tag), "es-es");
+  for (const tag of ["es", "es-MX", "es-419", "es-AR"]) assert.equal(preferredLocale(tag), "es");
+  assert.equal(languageNames["es-es"], "Español (España)");
+  assert.equal(languageNames.es, "Español (México)");
+  assert.equal(languageTags["es-es"], "es-ES");
+  assert.equal(languageTags.es, "es-MX");
+  for (const locale of ["es-es", "es"] as const) {
+    assert.equal(rootLocation("pawstory_locale=" + locale, "?ref=home"), "/" + locale + "?ref=home");
+    const url = new URL("/de/pet-video-maker?offer=video&tier=premium&story=golden-butterfly#private", siteUrl);
+    assert.equal(languagePath("de", locale, url), "/" + locale + "/pet-video-maker?offer=video&tier=premium&story=golden-butterfly");
+    assert.equal(languagePath("de", locale, new URL("/de/legal/privacy", siteUrl)), "/" + locale + "/legal/privacy");
+  }
+});
 
 test("production links always point at the verified www address and sessions stay host-bound", () => {
   assert.equal(brandName, "MyPawStory");
@@ -72,14 +87,14 @@ test("callbacks, private sessions, saved drafts, uploads, unavailable routes and
   } else assert.equal(old.headers.get("location"), null);
 });
 
-test("robots matches private paths and leaves all 55 localized pages and share art crawlable", () => {
+test("robots matches private paths and leaves all localized pages and share art crawlable", () => {
   const rules = robots().rules;
   assert.ok(Array.isArray(rules));
   const blocked = rules[0].disallow as string[];
   function denies(path: string) {
     return blocked.some(pattern => pattern.endsWith("$") ? path === pattern.slice(0, -1) : path.startsWith(pattern));
   }
-  assert.equal(sitemap().length, 55);
+  assert.equal(sitemap().length, locales.length * 11);
   for (const { url } of sitemap()) {
     assert.equal(new URL(url).origin, siteUrl);
     assert.equal(denies(new URL(url).pathname), false, url);

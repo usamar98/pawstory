@@ -184,6 +184,6 @@ export async function checkFunnel(browser, dispatch, origin) {
     await next.click();
     await page.locator("input[name=art-style]").first().waitFor();
     assert.deepEqual(issues, []);
-    console.log("Passed 15 comic offers at four widths, sample controls, consent, photo recovery, orientation and story selection.");
+    console.log("Passed 18 comic offers at four widths, sample controls, consent, photo recovery, orientation and story selection.");
   } finally { await context.close(); }
 }

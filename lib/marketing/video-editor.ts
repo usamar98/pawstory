@@ -1,11 +1,11 @@
-import { locales, type Locale } from "../core";
+import { translated, type Translations, type Locale } from "../core";
 
 const labels = {
   eta: ["Time left", "Restzeit", "Temps restant", "Tempo restante", "Tiempo restante"],
-  adminTitle: ["Test an AI video","KI-Video testen","Tester une vidéo IA","Testar um vídeo com IA","Probar un video con IA"],
+  adminTitle: ["Test an AI video","KI-Video testen","Tester une vidéo IA","Testar um vídeo com IA","Probar un video con IA", "Probar un vídeo con IA"],
   budgetTitle: ["AI budget today","Heutiges KI-Budget","Budget IA du jour","Orçamento de IA de hoje","Presupuesto de IA de hoy"],
-  customerScenes: ["Customer videos", "Kundenvideos", "Vidéos des clients", "Vídeos de clientes", "Videos de clientes"],
-  adminScenes: ["Admin video tests", "Admin-Videotests", "Tests vidéo admin", "Testes de vídeo do administrador", "Pruebas de video del administrador"],
+  customerScenes: ["Customer videos", "Kundenvideos", "Vidéos des clients", "Vídeos de clientes", "Videos de clientes", "Vídeos de clientes"],
+  adminScenes: ["Admin video tests", "Admin-Videotests", "Tests vidéo admin", "Testes de vídeo do administrador", "Pruebas de video del administrador", "Pruebas de vídeo del administrador"],
   bookSpend: ["Books and previews","Bücher und Vorschauen","Livres et aperçus","Livros e prévias","Libros y vistas previas"],
   availableBudget: ["Shared AI budget remaining", "Verbleibendes KI-Budget", "Budget IA partagé restant", "Saldo do orçamento compartilhado de IA", "Presupuesto compartido de IA restante"],
   usageUnavailable: ["Usage unavailable","Nutzungsdaten nicht verfügbar","Données d’utilisation indisponibles","Dados de uso indisponíveis","Datos de uso no disponibles"],
@@ -15,6 +15,7 @@ const labels = {
     "Choisissez une formule pour tester les durées de vidéo avec une photo. Vous pouvez passer la création de la BD et le paiement.",
     "Escolha um plano para testar as durações de vídeo com uma foto. Você pode pular a criação do gibi e o pagamento.",
     "Elige un plan para probar las duraciones de video con una foto. Puedes omitir la creación del cómic y el pago.",
+    "Elige un plan para probar las duraciones de vídeo con una foto. Puedes omitir la creación del cómic y el pago.",
   ],
   adminNote: [
     "Admin tests use fal credits and the shared AI budget. Customer limits don’t apply.",
@@ -29,6 +30,7 @@ const labels = {
     "Le budget IA restant ne couvre pas cette vidéo. Choisissez une durée plus courte ou réessayez après 00:00 UTC.",
     "O orçamento de IA restante não cobre este vídeo. Escolha um teste mais curto ou tente após as 00:00 UTC.",
     "El presupuesto de IA restante no cubre este video. Elige una prueba más corta o vuelve después de las 00:00 UTC.",
+    "El presupuesto de IA restante no cubre este vídeo. Elige una prueba más corta o vuelve después de las 00:00 UTC.",
   ],
   falCredits: [
     "Insufficient fal credits. Add credits or choose a shorter test.",
@@ -43,6 +45,7 @@ const labels = {
     "Ce navigateur a atteint sa limite de nouvelles vidéos. Réessayez après 00:00 UTC.",
     "Este navegador atingiu o limite de novos vídeos. Tente após as 00:00 UTC.",
     "Este navegador alcanzó el límite de videos nuevos. Vuelve después de las 00:00 UTC.",
+    "Este navegador alcanzó el límite de vídeos nuevos. Vuelve después de las 00:00 UTC.",
   ],
   networkLimit: [
     "This network has reached its daily limit for new videos. Try again after 00:00 UTC.",
@@ -50,6 +53,7 @@ const labels = {
     "Ce réseau a atteint sa limite de nouvelles vidéos. Réessayez après 00:00 UTC.",
     "Esta rede atingiu o limite de novos vídeos. Tente após as 00:00 UTC.",
     "Esta red alcanzó el límite de videos nuevos. Vuelve después de las 00:00 UTC.",
+    "Esta red alcanzó el límite de vídeos nuevos. Vuelve después de las 00:00 UTC.",
   ],
   burstLimit: [
     "Too many video requests on this network. Try again in five minutes.",
@@ -57,6 +61,7 @@ const labels = {
     "Trop de demandes vidéo sur ce réseau. Réessayez dans cinq minutes.",
     "Muitos pedidos de vídeo nesta rede. Tente novamente em cinco minutos.",
     "Demasiadas solicitudes de video en esta red. Inténtalo de nuevo en cinco minutos.",
+    "Demasiadas solicitudes de vídeo en esta red. Inténtalo de nuevo en cinco minutos.",
   ],
   sceneReplay: [
     "This scene was already submitted. Check the original tab or resume after 00:00 UTC.",
@@ -79,11 +84,11 @@ const labels = {
     "Este plano de teste está desativado. Escolha outro plano.",
     "Este plan de prueba está desactivado. Elige otro plan.",
   ],
-  generationPaused: ["Video generation is paused for everyone.","Die Videoerstellung ist für alle pausiert.","La création de vidéos est suspendue pour tout le monde.","A criação de vídeos está pausada para todos.","La creación de videos está en pausa para todos."],
+  generationPaused: ["Video generation is paused for everyone.","Die Videoerstellung ist für alle pausiert.","La création de vidéos est suspendue pour tout le monde.","A criação de vídeos está pausada para todos.","La creación de videos está en pausa para todos.", "La creación de vídeos está en pausa para todos."],
   remainingScenes: ["Scenes available today","Heute verfügbare Szenen","Scènes disponibles aujourd’hui","Cenas disponíveis hoje","Escenas disponibles hoy"],
   neededScenes: ["Scenes needed","Benötigte Szenen","Scènes nécessaires","Cenas necessárias","Escenas necesarias"],
-  heldScenes: ["Reserved for this video","Für dieses Video reserviert","Réservées pour cette vidéo","Reservadas para este vídeo","Reservadas para este video"],
-  estimate: ["Estimated cost","Geschätzte Kosten","Coût estimé","Custo estimado","Costo estimado"],
+  heldScenes: ["Reserved for this video","Für dieses Video reserviert","Réservées pour cette vidéo","Reservadas para este vídeo","Reservadas para este video", "Reservadas para este vídeo"],
+  estimate: ["Estimated cost","Geschätzte Kosten","Coût estimé","Custo estimado","Costo estimado", "Coste estimado"],
   falBalance: ["fal balance","fal-Guthaben","Solde fal","Saldo da fal","Saldo de fal"],
   unknownBalance: [
     "Can’t read the fal balance. The daily AI budget still applies.",
@@ -107,6 +112,7 @@ const labels = {
     "Au démarrage, le budget de toute la vidéo est réservé jusqu’à 00:00 UTC, même en cas d’arrêt anticipé.",
     "Ao iniciar, o orçamento do vídeo inteiro fica reservado até as 00:00 UTC, mesmo se você parar antes.",
     "Al empezar se reserva el presupuesto de todo el video hasta las 00:00 UTC, aunque lo detengas antes.",
+    "Al empezar se reserva el presupuesto de todo el vídeo hasta las 00:00 UTC, aunque lo detengas antes.",
   ],
   adminChange: ["Change test plan","Testpaket wechseln","Changer de formule de test","Trocar plano de teste","Cambiar plan de prueba"],
   adminPrivacy: ["Test scenes are saved in this browser.","Testszenen werden in diesem Browser gespeichert.","Les scènes de test sont enregistrées dans ce navigateur.","As cenas de teste ficam salvas neste navegador.","Las escenas de prueba se guardan en este navegador."],
@@ -123,13 +129,14 @@ const labels = {
     "Reconnectez-vous au tableau de bord admin, puis rouvrez le test vidéo.",
     "Entre novamente no painel do administrador e reabra o teste de vídeo.",
     "Inicia sesión de nuevo en el panel de administración y vuelve a abrir la prueba de video.",
+    "Inicia sesión de nuevo en el panel de administración y vuelve a abrir la prueba de vídeo.",
   ],
-  privacy: ["One video per order. Your custom audio stays in this browser.", "Ein Video pro Bestellung. Eigene Musik bleibt in diesem Browser.", "Une vidéo par commande. Votre musique reste dans ce navigateur.", "Um vídeo por pedido. Seu áudio fica neste navegador.", "Un video por pedido. Tu audio se queda en este navegador."],
-  reset: ["Delete saved video","Gespeichertes Video löschen","Supprimer la vidéo enregistrée","Apagar vídeo salvo","Eliminar video guardado"],
-  confirmDelete: ["Delete the scenes from this browser? This won’t restore your video allowance.","Szenen aus diesem Browser löschen? Du bekommst dadurch kein neues Video.","Supprimer les scènes de ce navigateur ? Cela ne donne pas droit à une nouvelle vidéo.","Apagar as cenas deste navegador? Isso não libera outro vídeo.","¿Eliminar las escenas de este navegador? Esto no te da derecho a otro video."],
-  orderRequired: ["Open a paid order to make a video of this length.","Öffne eine bezahlte Bestellung für ein Video dieser Länge.","Ouvrez une commande payée pour créer une vidéo de cette durée.","Abra um pedido pago para criar um vídeo com essa duração.","Abre un pedido pagado para crear un video de esta duración."],
-  videoUsed: ["This order’s video has already been started. Use the original browser to resume or download it.","Das Video dieser Bestellung wurde bereits gestartet. Nutze zum Fortsetzen oder Herunterladen denselben Browser.","La vidéo de cette commande a déjà été lancée. Reprenez-la ou téléchargez-la dans le navigateur d’origine.","O vídeo deste pedido já foi iniciado. Continue ou baixe no navegador original.","Ya iniciaste el video de este pedido. Continúa o descárgalo en el navegador original."],
-  deleted: ["The saved scenes were deleted. This order’s video has been used.","Die Szenen wurden gelöscht. Das Video dieser Bestellung wurde bereits genutzt.","Les scènes ont été supprimées. La vidéo de cette commande a été utilisée.","As cenas foram apagadas. O vídeo deste pedido já foi usado.","Se eliminaron las escenas. Ya usaste el video de este pedido."],
+  privacy: ["One video per order. Your custom audio stays in this browser.", "Ein Video pro Bestellung. Eigene Musik bleibt in diesem Browser.", "Une vidéo par commande. Votre musique reste dans ce navigateur.", "Um vídeo por pedido. Seu áudio fica neste navegador.", "Un video por pedido. Tu audio se queda en este navegador.", "Un vídeo por pedido. Tu audio se queda en este navegador."],
+  reset: ["Delete saved video","Gespeichertes Video löschen","Supprimer la vidéo enregistrée","Apagar vídeo salvo","Eliminar video guardado", "Eliminar vídeo guardado"],
+  confirmDelete: ["Delete the scenes from this browser? This won’t restore your video allowance.","Szenen aus diesem Browser löschen? Du bekommst dadurch kein neues Video.","Supprimer les scènes de ce navigateur ? Cela ne donne pas droit à une nouvelle vidéo.","Apagar as cenas deste navegador? Isso não libera outro vídeo.","¿Eliminar las escenas de este navegador? Esto no te da derecho a otro video.", "¿Eliminar las escenas de este navegador? Esto no te da derecho a otro vídeo."],
+  orderRequired: ["Open a paid order to make a video of this length.","Öffne eine bezahlte Bestellung für ein Video dieser Länge.","Ouvrez une commande payée pour créer une vidéo de cette durée.","Abra um pedido pago para criar um vídeo com essa duração.","Abre un pedido pagado para crear un video de esta duración.", "Abre un pedido pagado para crear un vídeo de esta duración."],
+  videoUsed: ["This order’s video has already been started. Use the original browser to resume or download it.","Das Video dieser Bestellung wurde bereits gestartet. Nutze zum Fortsetzen oder Herunterladen denselben Browser.","La vidéo de cette commande a déjà été lancée. Reprenez-la ou téléchargez-la dans le navigateur d’origine.","O vídeo deste pedido já foi iniciado. Continue ou baixe no navegador original.","Ya iniciaste el video de este pedido. Continúa o descárgalo en el navegador original.", "Ya iniciaste el vídeo de este pedido. Continúa o descárgalo en el navegador original."],
+  deleted: ["The saved scenes were deleted. This order’s video has been used.","Die Szenen wurden gelöscht. Das Video dieser Bestellung wurde bereits genutzt.","Les scènes ont été supprimées. La vidéo de cette commande a été utilisée.","As cenas foram apagadas. O vídeo deste pedido já foi usado.","Se eliminaron las escenas. Ya usaste el video de este pedido.", "Se eliminaron las escenas. Ya usaste el vídeo de este pedido."],
   capacity: ["Too little video capacity left today. Try again after 00:00 UTC.", "Das heutige Videokontingent reicht nicht aus. Versuche es nach 00:00 UTC erneut.", "Capacité insuffisante aujourd’hui. Réessayez après 00:00 UTC.", "Capacidade insuficiente hoje. Tente após as 00:00 UTC.", "Hoy queda poca capacidad. Vuelve después de las 00:00 UTC."],
   add: ["Choose one pet photo", "Ein Tierfoto wählen", "Choisir une photo", "Escolher uma foto", "Elegir una foto"],
   replace: ["Change photo", "Foto wechseln", "Changer de photo", "Trocar foto", "Cambiar foto"],
@@ -164,8 +171,8 @@ const labels = {
   trackStart: ["Start at", "Start bei", "Début à", "Começar em", "Empezar en"],
   trackVolume: ["Volume", "Lautstärke", "Volume", "Volume", "Volumen"],
   trackHelp: ["Use music you have permission to use. Audio stays in this browser.", "Verwende nur Musik, die du nutzen darfst. Die Musik bleibt in diesem Browser.", "Utilisez une musique autorisée. Le son reste dans ce navigateur.", "Use músicas com permissão. O áudio fica neste navegador.", "Usa música con permiso. El audio se queda en este navegador."],
-  loopMusic: ["The selected part will repeat to fill the video.", "Der gewählte Teil wiederholt sich bis zum Ende des Videos.", "L’extrait se répétera jusqu’à la fin de la vidéo.", "O trecho se repetirá até o fim do vídeo.", "El fragmento se repetirá hasta el final del video."],
-  trimMusic: ["The music will fade out at the end of your video.", "Die Musik wird zum Videoende ausgeblendet.", "La musique s’estompera à la fin de la vidéo.", "O volume vai diminuir no final do vídeo.", "La música se desvanecerá al final del video."],
+  loopMusic: ["The selected part will repeat to fill the video.", "Der gewählte Teil wiederholt sich bis zum Ende des Videos.", "L’extrait se répétera jusqu’à la fin de la vidéo.", "O trecho se repetirá até o fim do vídeo.", "El fragmento se repetirá hasta el final del video.", "El fragmento se repetirá hasta el final del vídeo."],
+  trimMusic: ["The music will fade out at the end of your video.", "Die Musik wird zum Videoende ausgeblendet.", "La musique s’estompera à la fin de la vidéo.", "O volume vai diminuir no final do vídeo.", "La música se desvanecerá al final del video.", "La música se desvanecerá al final del vídeo."],
   badMusic: ["Try a playable MP3, M4A or WAV, 1 second to 10 minutes, up to 25 MB.", "Wähle eine abspielbare MP3-, M4A- oder WAV-Datei mit 1 Sekunde bis 10 Minuten und bis zu 25 MB.", "Choisissez un fichier MP3, M4A ou WAV lisible de 1 seconde à 10 minutes, 25 Mo maximum.", "Use MP3, M4A ou WAV de 1 segundo a 10 minutos, com até 25 MB.", "Usa un MP3, M4A o WAV de 1 segundo a 10 minutos y hasta 25 MB."],
   checkingMusic: ["Checking audio…", "Audio wird geprüft…", "Vérification audio…", "Verificando o áudio…", "Revisando audio…"],
   mixing: ["Preparing your soundtrack…", "Musik wird vorbereitet…", "Préparation de la musique…", "Preparando a trilha…", "Preparando tu música…"],
@@ -193,7 +200,7 @@ const labels = {
   pausing: ["Saving progress…", "Fortschritt wird gespeichert…", "Enregistrement…", "Salvando progresso…", "Guardando progreso…"],
   paused: ["Progress saved", "Fortschritt gespeichert", "Progression enregistrée", "Progresso salvo", "Progreso guardado"],
   saved: ["Return in this browser within 24 hours of starting your video to finish the download.", "Kehre innerhalb von 24 Stunden nach dem Start in diesem Browser zurück, um den Download abzuschließen.", "Revenez dans ce navigateur dans les 24 heures suivant le lancement pour terminer le téléchargement.", "Volte a este navegador em até 24 horas após iniciar o vídeo para concluir o download.", "Vuelve a este navegador en las 24 horas siguientes al inicio para terminar la descarga."],
-  continue: ["Resume video", "Video fortsetzen", "Reprendre la vidéo", "Continuar vídeo", "Continuar video"],
+  continue: ["Resume video", "Video fortsetzen", "Reprendre la vidéo", "Continuar vídeo", "Continuar video", "Continuar vídeo"],
   partial: ["View completed scenes", "Fertige Szenen ansehen", "Voir les scènes terminées", "Ver cenas prontas", "Ver escenas terminadas"],
   assembling: ["Putting your MP4 together…", "MP4 wird erstellt…", "Montage du MP4…", "Montando o MP4…", "Preparando el MP4…"],
   retryExport: ["Create MP4 again", "MP4 erneut erstellen", "Recréer le MP4", "Recriar MP4", "Volver a crear el MP4"],
@@ -210,6 +217,7 @@ const labels = {
     "Fermez l’autre onglet vidéo et rechargez cette page.",
     "Feche a outra aba do vídeo e recarregue esta página.",
     "Cierra la otra pestaña del video y vuelve a cargar esta página.",
+    "Cierra la otra pestaña del vídeo y vuelve a cargar esta página.",
   ],
   exportFailed: [
     "Couldn’t assemble the MP4. Your scenes are saved. Try again without using more slots.",
@@ -218,31 +226,32 @@ const labels = {
     "Não foi possível montar o MP4. As cenas estão salvas. Tente de novo sem usar outra vaga.",
     "No se pudo montar el MP4. Las escenas están guardadas. Inténtalo de nuevo sin gastar otro turno.",
   ],
-  format: ["Video format", "Videoformat", "Format vidéo", "Formato do vídeo", "Formato de video"],
+  format: ["Video format", "Videoformat", "Format vidéo", "Formato do vídeo", "Formato de video", "Formato de vídeo"],
   auto: ["Match my photo", "Wie mein Foto", "Comme ma photo", "Igual à foto", "Igual que mi foto"],
   "9:16": ["Portrait", "Hochformat", "Portrait", "Vertical", "Vertical"],
   "1:1": ["Square", "Quadrat", "Carré", "Quadrado", "Cuadrado"],
   "16:9": ["Landscape", "Querformat", "Paysage", "Horizontal", "Horizontal"],
-  permission: ["I have permission to use these photos and details for this video. OpenAI writes the story and fal generates the media.", "Ich darf diese Fotos und Angaben für das Video verwenden. OpenAI schreibt die Geschichte und fal erstellt die Medien.", "J’ai l’autorisation d’utiliser ces photos et informations pour la vidéo. OpenAI rédige le récit et fal génère les médias.", "Tenho permissão para usar estas fotos e informações no vídeo. A OpenAI cria a história e a fal gera a mídia.", "Tengo permiso para usar estas fotos y datos en el video. OpenAI escribe la historia y fal genera el contenido audiovisual."],
+  permission: ["I have permission to use these photos and details for this video. OpenAI writes the story and fal generates the media.", "Ich darf diese Fotos und Angaben für das Video verwenden. OpenAI schreibt die Geschichte und fal erstellt die Medien.", "J’ai l’autorisation d’utiliser ces photos et informations pour la vidéo. OpenAI rédige le récit et fal génère les médias.", "Tenho permissão para usar estas fotos e informações no vídeo. A OpenAI cria a história e a fal gera a mídia.", "Tengo permiso para usar estas fotos y datos en el video. OpenAI escribe la historia y fal genera el contenido audiovisual.", "Tengo permiso para usar estas fotos y datos en el vídeo. OpenAI escribe la historia y fal genera el contenido audiovisual."],
   preview: ["Starting photo", "Ausgangsfoto", "Photo de départ", "Foto inicial", "Foto inicial"],
-  yourMovie: ["Your AI video", "Dein KI-Video", "Votre vidéo IA", "Seu vídeo com IA", "Tu video con IA"],
-  create: ["Generate AI video", "KI-Video erstellen", "Créer ma vidéo IA", "Gerar vídeo com IA", "Generar video con IA"],
+  yourMovie: ["Your AI video", "Dein KI-Video", "Votre vidéo IA", "Seu vídeo com IA", "Tu video con IA", "Tu vídeo con IA"],
+  create: ["Generate AI video", "KI-Video erstellen", "Créer ma vidéo IA", "Gerar vídeo com IA", "Generar video con IA", "Generar vídeo con IA"],
   preparing: ["Preparing photo…", "Foto wird vorbereitet…", "Préparation…", "Preparando foto…", "Preparando foto…"],
   submitting: ["Sending a frame…", "Bild wird gesendet…", "Envoi d’une image…", "Enviando uma imagem…", "Enviando una imagen…"],
-  queued: ["Your video is in line", "Dein Video wartet", "Vidéo en attente", "Seu vídeo está na fila", "Tu video está en la fila"],
+  queued: ["Your video is in line", "Dein Video wartet", "Vidéo en attente", "Seu vídeo está na fila", "Tu video está en la fila", "Tu vídeo está en la fila"],
   generating: ["AI is animating your pet", "Die KI animiert dein Tier", "L’IA anime votre animal", "A IA está animando seu pet", "La IA está animando a tu mascota"],
   receiving: ["Loading your MP4…", "MP4 wird geladen…", "Chargement du MP4…", "Carregando o MP4…", "Cargando el MP4…"],
   wait: ["Scenes render in the background. Return here within 24 hours to save the MP4.", "Die Szenen entstehen im Hintergrund. Kehre innerhalb von 24 Stunden zurück, um die MP4 zu speichern.", "La création continue en arrière-plan. Revenez dans les 24 heures pour enregistrer le MP4.", "As cenas são geradas em segundo plano. Volte em até 24 horas para salvar o MP4.", "La creación continúa en segundo plano. Vuelve en 24 horas para guardar el MP4."],
-  ready: ["Your video is ready", "Dein Video ist fertig", "Votre vidéo est prête", "Seu vídeo ficou pronto", "Tu video está listo"],
+  ready: ["Your video is ready", "Dein Video ist fertig", "Votre vidéo est prête", "Seu vídeo ficou pronto", "Tu video está listo", "Tu vídeo está listo"],
   save: [
     "Save your clip before leaving. Access is temporary.",
     "Speichere dein Video vor dem Schließen. Der Zugriff ist zeitlich begrenzt.",
     "Enregistrez votre vidéo avant de quitter la page. L’accès est temporaire.",
     "Salve seu vídeo antes de sair. O acesso é temporário.",
     "Guarda tu video antes de salir. El acceso es temporal.",
+    "Guarda tu vídeo antes de salir. El acceso es temporal.",
   ],
-  download: ["Download video", "Video herunterladen", "Télécharger la vidéo", "Baixar vídeo", "Descargar video"],
-  resume: ["Check my video again", "Video erneut abrufen", "Vérifier ma vidéo", "Verificar meu vídeo", "Volver a consultar mi video"],
+  download: ["Download video", "Video herunterladen", "Télécharger la vidéo", "Baixar vídeo", "Descargar video", "Descargar vídeo"],
+  resume: ["Check my video again", "Video erneut abrufen", "Vérifier ma vidéo", "Verificar meu vídeo", "Volver a consultar mi video", "Volver a consultar mi vídeo"],
   badPhoto: [
     "Choose one clear JPG, PNG or WebP photo up to 25 MB.",
     "Wähle ein scharfes JPG-, PNG- oder WebP-Foto bis 25 MB.",
@@ -256,6 +265,7 @@ const labels = {
     "La création a échoué. Essayez une photo nette d’un seul animal, sans personne dans le cadre.",
     "A IA não conseguiu concluir o vídeo. Tente uma foto nítida de um só pet, sem pessoas.",
     "La IA no pudo completar el video. Prueba con una foto clara de una sola mascota, sin personas.",
+    "La IA no pudo completar el vídeo. Prueba con una foto clara de una sola mascota, sin personas.",
   ],
   limited: [
     "You’ve reached the video limit for this browser or network. Please try again tomorrow.",
@@ -263,6 +273,7 @@ const labels = {
     "La limite de ce navigateur ou réseau est atteinte. Réessayez demain.",
     "O limite de vídeos deste navegador ou rede foi atingido. Tente amanhã.",
     "Este navegador o red alcanzó el límite de videos. Vuelve mañana.",
+    "Este navegador o red alcanzó el límite de vídeos. Vuelve mañana.",
   ],
   unavailable: [
     "AI video creation is paused. Please try again later.",
@@ -270,6 +281,7 @@ const labels = {
     "La création de vidéos IA est en pause. Réessayez plus tard.",
     "A criação de vídeos com IA está pausada. Tente mais tarde.",
     "La creación de videos con IA está en pausa. Inténtalo más tarde.",
+    "La creación de vídeos con IA está en pausa. Inténtalo más tarde.",
   ],
   unconfirmed: [
     "We lost the connection while sending your photo. Your request may still count toward today’s limit.",
@@ -284,6 +296,7 @@ const labels = {
     "Connexion interrompue. Vérifiez la même vidéo sans utiliser de crédit supplémentaire.",
     "A conexão caiu. Consulte o vídeo sem usar outra vaga.",
     "Se perdió la conexión. Consulta el mismo video sin usar otro turno.",
+    "Se perdió la conexión. Consulta el mismo vídeo sin usar otro turno.",
   ],
   expired: [
     "This video session has expired. Use the same browser with cookies enabled for your next clip.",
@@ -291,6 +304,7 @@ const labels = {
     "La session a expiré. Gardez le même navigateur avec les cookies activés pour la prochaine vidéo.",
     "A sessão expirou. Para o próximo vídeo, use o mesmo navegador com cookies ativados.",
     "La sesión caducó. Para el próximo video, usa el mismo navegador con las cookies activadas.",
+    "La sesión caducó. Para el próximo vídeo, usa el mismo navegador con las cookies activadas.",
   ],
   provider: [
     "The AI service couldn’t accept this video. Please try again later.",
@@ -298,11 +312,12 @@ const labels = {
     "Le service IA n’a pas pu accepter cette vidéo. Réessayez plus tard.",
     "O serviço de IA não aceitou o pedido. Tente mais tarde.",
     "El servicio de IA no pudo aceptar este video. Inténtalo más tarde.",
+    "El servicio de IA no pudo aceptar este vídeo. Inténtalo más tarde.",
   ],
-} satisfies Record<string, [string, string, string, string, string]>;
+} satisfies Record<string, Translations>;
 
 export type EditorText = Record<keyof typeof labels, string>;
 
 export function editorText(locale: Locale) {
-  return Object.fromEntries(Object.entries(labels).map(([key, values]) => [key, values[locales.indexOf(locale)]])) as EditorText;
+  return Object.fromEntries(Object.entries(labels).map(([key, values]) => [key, translated(locale, values)])) as EditorText;
 }

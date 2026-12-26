@@ -1,8 +1,8 @@
-import type { ActiveTheme, Locale } from "./core";
+import { regionalCopy, type ActiveTheme } from "./core";
 
 export type Adventure = { title: string; sample: string; body: string; alt: string };
 
-export const adventures: Record<Locale, Record<ActiveTheme, Adventure>> = {
+export const adventures = regionalCopy<Record<ActiveTheme, Adventure>>({
   en: {
     superhero: { title: "My Pet Is a Superhero", sample: "Captain Corgi Saves the Day", body: "Your pet puts on a cape and becomes the neighborhood’s smallest, bravest hero.", alt: "Colorful sample comic artwork of a pet superhero" },
     "secret-life": { title: "The Secret Life of My Pet", sample: "The Great Snack Heist", body: "Find out what your little troublemaker gets up to while the house is empty.", alt: "Sample illustration of a pet on a secret mission at home" },
@@ -43,4 +43,18 @@ export const adventures: Record<Locale, Record<ActiveTheme, Adventure>> = {
     "pirate-treasure": { title: "El tesoro pirata", sample: "El mapa de Pip", body: "Con un viejo mapa y un gran olfato, tu mascota se hace a la mar rumbo a la isla del tesoro.", alt: "Gato naranja con sombrero pirata y un mapa del tesoro junto al mar" },
     "the-day-i-found-you": { title: "El día que te encontré", sample: "El primer hola de Scout", body: "Tu mascota cuenta cómo se conocieron, desde aquella primera mirada hasta las costumbres que hoy comparten.", alt: "Cachorro de collie que levanta la pata junto a la puerta del jardín" },
   },
-};
+}, es => ({
+  ...es,
+  superhero: {
+    ...es.superhero, title: "Mi mascota es un superhéroe", sample: "El capitán Corgi al rescate",
+    body: "Una capa y mucho valor para echar una pata a los amigos del barrio.",
+  },
+  "secret-life": {
+    ...es["secret-life"], title: "La vida secreta de mi mascota", sample: "El gran robo del pienso",
+    body: "¿Qué trama tu mascota cuando se queda sola en casa?",
+  },
+  birthday: { ...es.birthday, alt: "Golden retriever con un gorro de fiesta frente a una tarta de cumpleaños" },
+  "the-day-i-found-you": {
+    ...es["the-day-i-found-you"], body: "Tu mascota cuenta cómo os conocisteis, desde la primera mirada hasta las pequeñas rutinas que compartís.",
+  },
+}));

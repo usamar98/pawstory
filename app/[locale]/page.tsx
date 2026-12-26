@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { ArrowRight, ArrowUpRight, Check, Clapperboard, PawPrint, Plus } from "lucide-react";
 import { CreatorLinks } from "@/components/site-chrome";
 import { SampleVideo } from "@/components/marketing/sample-video";
-import { samplePoster, videoCopy } from "@/lib/marketing/video-copy";
+import { movieSocialImage, samplePoster, videoCopy } from "@/lib/marketing/video-copy";
 import { isLocale } from "../../lib/core";
 import { MoviePricing } from "@/components/marketing/movie-pricing";
 import { movieLabels, movieStart } from "@/lib/marketing/movie-plans";
@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     title: copy.title,
     description: copy.description,
     pathForLocale: (variant) => `/${variant}`,
-    image: "/art/video-" + locale + ".jpg",
+    image: movieSocialImage(locale),
     imageAlt: videoCopy[locale].headline,
   });
 }

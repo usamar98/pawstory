@@ -10,7 +10,7 @@ import { BookPreview } from "../book-preview";
 
 export function SampleBook({ locale, linkOnly = false }: { locale: Locale; linkOnly?: boolean }) {
   const copy = homeCopy[locale];
-  const title = locale === "es" ? "¡Súper Milo!" : "Super Milo!";
+  const title = locale === "es" || locale === "es-es" ? "¡Súper Milo!" : "Super Milo!";
   const cover = (
     <span className="ps-hero-scene">
       <span className="ps-hero-volume">

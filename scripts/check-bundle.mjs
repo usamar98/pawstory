@@ -91,11 +91,11 @@ export async function checkBundle(browser, dispatch, origin, marketing = false) 
     for (const [index, locale] of locales.entries()) {
       projectId = randomUUID();
       const url = origin + "/" + locale;
-      const length = ["120", "60", "120", "120", "60"][index];
+      const length = ["120", "60", "120", "120", "60", "120"][index];
       const tier = length === "60" ? "basic" : "premium";
       const pay = page.getByRole("button", { name: phrase(locale, "goCheckout") });
       const offer = length === "60" ? "bundle" : "premium";
-      await page.setViewportSize({ width: [1366, 320, 390, 768, 360][index], height: 860 });
+      await page.setViewportSize({ width: [1366, 320, 390, 768, 360, 390][index], height: 860 });
       // The standalone product never creates a cover, consumes a preview or starts an unpaid render.
       const before = uploads.length, beforeCheckout = checkouts.length;
       await page.goto(url + "/pet-video-maker?offer=video");
@@ -314,7 +314,7 @@ export async function checkBundle(browser, dispatch, origin, marketing = false) 
       assert.deepEqual(expected.filter(event => !received.includes(event)), [], "Missing Pixel events");
       assert.deepEqual(received.sort(), expected.sort(), "Each server-supplied event must be dispatched once, including on redirect.");
     }
-    console.log("Passed standalone video, book-first and video-first checkout, consent, resume and deferral in all five languages.");
+    console.log("Passed standalone video, book-first and video-first checkout, consent, resume and deferral in all six locales.");
   } catch (error) {
     console.error(page.url(), await page.locator("main").innerText().catch(() => ""), errors);
     throw error;

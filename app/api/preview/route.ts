@@ -1,4 +1,5 @@
 import { marketingStep } from "@/lib/server/meta";
+import { storeProject } from "@/lib/server/regional-locale";
 import { wakePreviewQueue } from "@/lib/generation/runner";
 import { previewEnabled } from "@/lib/server/config";
 import { imageEstimateCents } from "@/lib/generation/config";
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
     const networkHash = admin ? keyedHash("admin-preview-network", sessionHash) : ip;
     const reservation = await bookBudgetRpc<{ result: string; project_id?: string; status?: string }>("reserve_preview", {
       p_project_id: id, p_session_hash: sessionHash, p_ip_hash: networkHash, p_request_hash: requestHash,
-      p_input: input, p_attribution: attribution, p_images: images.map(({ pet_index, position, object_path }) => ({ pet_index, position, object_path })),
+      p_input: storeProject(input), p_attribution: attribution, p_images: images.map(({ pet_index, position, object_path }) => ({ pet_index, position, object_path })),
       p_estimated_cents: previewReservationCents(), p_session_limit: limits.sessionLimit, p_ip_limit: limits.ipLimit,
       p_daily_preview_cents: limits.dailyPreview,
     }, limits);

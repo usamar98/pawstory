@@ -1,5 +1,6 @@
 import "server-only";
-import { offers, petLimits, type Locale, type Offer } from "@/lib/core";
+import { baseLocale, offers, petLimits, type Locale, type Offer } from "@/lib/core";
+import { regionalFields } from "./regional-locale";
 import type { MovieTier } from "@/lib/marketing/movie-plans";
 import { db } from "./db";
 import { RequestError } from "./security";
@@ -9,7 +10,7 @@ import { RequestError } from "./security";
 // The unique database key fixes the selection before a Stripe URL can exist.
 const offerKey = (id: string) => "order_offer:" + id.toLowerCase();
 
-export type OrderTerms = { offer?: Offer; legacy: boolean; petCount: number };
+export type OrderTerms = { offer?: Offer; legacy: boolean; petCount: number; regionalLocale?: "es-es" };
 export async function orderTerms(id: string): Promise<OrderTerms> {
   const { data, error } = await db().from("analytics_events").select("properties")
     .eq("dedupe_key", offerKey(id)).maybeSingle();
@@ -21,7 +22,7 @@ export async function orderTerms(id: string): Promise<OrderTerms> {
   const petCount: number = legacy ? 1 : data.properties.petCount;
   const limit = offer === "video" && data.properties.movieTier === "premium" ? petLimits.premium : petLimits[offer];
   if (!Number.isInteger(petCount) || petCount < 1 || petCount > limit) throw new RequestError("unavailable", 503);
-  return { offer, legacy, petCount };
+  return { offer, legacy, petCount, ...(data.properties.regionalLocale === "es-es" && { regionalLocale: "es-es" as const }) };
 }
 
 export async function orderOffer(id: string) {
@@ -31,8 +32,8 @@ export async function orderOffer(id: string) {
 export async function recordOffer(id: string, locale: Locale, offer: Offer, existingSession = false, petCount = 1, movieTier?: MovieTier) {
   if (!existingSession) {
     const { error } = await db().from("analytics_events").insert({
-      event_name: "order_offer", dedupe_key: offerKey(id), order_id: id, locale,
-      properties: { offer, edition: 2, petCount, ...(offer === "video" && movieTier === "premium" && { movieTier }) },
+      event_name: "order_offer", dedupe_key: offerKey(id), order_id: id, locale: baseLocale(locale),
+      properties: { offer, edition: 2, petCount, ...regionalFields(locale), ...(offer === "video" && movieTier === "premium" && { movieTier }) },
     });
     if (!error) return;
     if (error.code !== "23505") throw error;

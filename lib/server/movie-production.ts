@@ -2,6 +2,8 @@ import "server-only";
 import sharp from "sharp";
 import { z } from "zod";
 import { isLocale } from "@/lib/core";
+import { orderTerms } from "./order-offer";
+import { edition } from "./regional-locale";
 import { GenerationError } from "@/lib/generation/config";
 import { privateFalAsset, readFalResult, submitFal } from "@/lib/generation/fal";
 import { imageProvider } from "@/lib/generation/images";
@@ -28,7 +30,8 @@ export async function comicSource(orderId: string) {
     .eq("order_item_id", item.id).order("number");
   if (pages.error) throw pages.error;
   if (!item.title || pages.data.length !== item.pages) throw new RequestError("unavailable", 503);
-  const book: BookScript = { title: item.title, locale: data.locale, pages: pages.data };
+  const locale = data.locale === "es" ? edition(data.locale, await orderTerms(orderId)) : data.locale;
+  const book: BookScript = { title: item.title, locale, pages: pages.data };
   return { book, prefix: data.project_id + "/comics/" + item.id + "/page-" };
 }
 

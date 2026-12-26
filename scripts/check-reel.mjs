@@ -3,7 +3,7 @@ import { tsImport } from "tsx/esm/api";
 
 export async function checkReel(browser, dispatch, origin) {
   const { homeCopy } = await tsImport("../lib/marketing/home-copy.ts", import.meta.url);
-  for (const [locale, width] of [["en", 1366], ["de", 390], ["fr", 320], ["pt-br", 1920], ["es", 768]]) {
+  for (const [locale, width] of [["en", 1366], ["de", 390], ["fr", 320], ["pt-br", 1920], ["es", 768], ["es-es", 360]]) {
     const context = await browser.newContext({
       viewport: { width, height: width === 1366 ? 768 : 900 }, hasTouch: width < 650, isMobile: width < 650, reducedMotion: "no-preference",
     });
@@ -72,5 +72,5 @@ export async function checkReel(browser, dispatch, origin) {
       await context.close();
     }
   }
-  console.log("All five hero reels passed direction, pause, trailer, keyboard and reduced-motion checks.");
+  console.log("All six hero reels passed direction, pause, trailer, keyboard and reduced-motion checks.");
 }

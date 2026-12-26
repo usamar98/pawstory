@@ -3,6 +3,7 @@ import { z } from "zod";
 import { pageWidth, plans, type ProjectInput, storedThemes } from "../core";
 import { db, putPrivate, readPrivate, signPrivate } from "../server/db";
 import { storedProjectSchema } from "../server/input";
+import { readProject } from "../server/regional-locale";
 import { coverLayout, normalizeArtwork, panelLayout, renderArtwork, renderPdf, renderShare } from "./compose";
 import { type ArtQuality, GenerationError, imageEstimateCents, llmEstimateCents, openAiUsageCents } from "./config";
 import { imageProvider, referenceLinkSeconds } from "./images";
@@ -129,7 +130,7 @@ async function loadProject(id: string): Promise<ProjectInput> {
     .eq("id", id).is("deletion_requested_at", null).is("deleted_at", null).maybeSingle();
   if (error) throw new GenerationError("generation_state_unavailable", true);
   if (!data) throw new GenerationError("project_unavailable", false);
-  return storedProjectSchema.parse(data.input);
+  return storedProjectSchema.parse(readProject(data.input));
 }
 
 async function loadReferences(id: string, project: ProjectInput, all: boolean) {

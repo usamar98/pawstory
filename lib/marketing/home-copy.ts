@@ -1,4 +1,4 @@
-import type { ActiveTheme, Locale, Style } from "../core";
+import { regionalCopy, type ActiveTheme, type Style } from "../core";
 import { adventures, type Adventure } from "../adventures";
 
 type Feature = { title: string; body: string };
@@ -46,7 +46,7 @@ type HomeCopy = {
   landingLinks: string;
 };
 
-export const homeCopy: Record<Locale, HomeCopy> = {
+export const homeCopy = regionalCopy<HomeCopy>({
   en: {
     title: "Personalized Pet Movies from Your Photos",
     description: "Create a personalized AI pet movie in 1080p with narration, subtitles and music. Choose one minute for $19.99 or two minutes for $39.99.",
@@ -292,4 +292,27 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     ],
     last: { title: "Dale a tu mascota el papel principal.", body: "Elige tu foto favorita y mira su portada antes de pagar." }, landingLinks: "Encuentra el cómic ideal para tu mascota",
   },
-};
+}, es => ({
+  ...es,
+  title: "Una película personalizada para tu mascota",
+  description: "Crea una película de tu perro o gato en 1080p con narración, subtítulos y música. Un minuto por 19,99 USD o dos minutos por 39,99 USD.",
+  hero: ["Tu mascota.", "Su propia película."],
+  intro: "Con una foto de tu perro o gato, crea una historia a medida con narración, subtítulos y música.",
+  guest: "Sin registro", pauseReel: "Pausar las vistas previas", resumeReel: "Reanudar las vistas previas",
+  poster: "Cartel de cine gratis", more: "Ver otras seis aventuras", finish: "¿Todo listo para el estreno?",
+  sampleStory: [es.sampleStory[0], "Siguió el sonido hasta casa. De un salto bajo el sofá, ¡rescató a su patito de goma favorito!"],
+  galleryTitle: "¿Qué historia le pega a tu mascota?",
+  themes: adventures["es-es"],
+  steps: [
+    { title: "Elige una aventura", body: "Piensa para quién es la película y elige una historia. También puedes regalártela a ti." },
+    { title: "Hazla tuya", body: "Sube una foto, dinos su nombre y cuéntanos un recuerdo. Verás su cartel de cine gratis." },
+    { title: "Elige la duración", body: "Escoge uno o dos minutos. Tras el pago te enviaremos un enlace privado por correo electrónico." },
+  ],
+  faq: [
+    { title: "¿Qué puedo probar gratis?", body: "Crea y descarga un cartel de cine con la foto de tu mascota antes de decidir si quieres comprar la película." },
+    { title: "¿Pueden salir juntas mis mascotas?", body: "Sí. Estándar incluye una mascota. Con Premium puedes reunir hasta cinco perros y gatos en la misma historia. Sube una foto de cada uno." },
+    es.faq[2],
+    { title: "¿Qué fotos quedan mejor?", body: "Elige una foto JPG, PNG o WebP bien iluminada y con la cara de tu mascota enfocada. Una segunda foto desde otro ángulo ayuda a distinguir sus manchas." },
+    ...es.faq.slice(4),
+  ],
+}));

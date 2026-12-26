@@ -22,8 +22,8 @@ export async function checkPixel(browser, dispatch, origin, { live = false } = {
     }
   }
   console.log(id ? (live ? "Live" : "Built") + " pages passed Meta Pixel " + id +
-    " consent, revocation, navigation, offer deduplication and private URL checks in five languages. Meta requests were intercepted."
-    : "Local build passed the five-language check for no advertising requests with the Pixel omitted. Run npm run test:pixel:live for production.");
+    " consent, revocation, navigation, offer deduplication and private URL checks in six locales. Meta requests were intercepted."
+    : "Local build passed the six-locale check for no advertising requests with the Pixel omitted. Run npm run test:pixel:live for production.");
 }
 
 async function checkLocale(browser, dispatch, origin, id, locale, cat, navigationEvents) {

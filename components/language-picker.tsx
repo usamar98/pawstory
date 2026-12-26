@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Languages } from "lucide-react";
-import { languageNames, locales, preferredLocale, type Locale } from "@/lib/core";
+import { languageNames, languageTags, locales, preferredLocale, type Locale } from "@/lib/core";
 import { languagePath } from "@/lib/marketing/landing-paths";
 import { phrase } from "@/lib/messages";
 
 export function LanguagePicker({ locale }: { locale: Locale }) {
   const router = useRouter();
   const [suggestion, setSuggestion] = useState<Locale>();
+  const code = languageTags[locale].split("-")[0] === "es" ? languageTags[locale] : locale.split("-")[0];
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       if (document.cookie.includes("pawstory_locale=")) return;
@@ -29,9 +30,9 @@ export function LanguagePicker({ locale }: { locale: Locale }) {
       <Languages size={18} aria-hidden="true" />
       <span className="sr-only">{phrase(locale, "language")}</span>
       <select value={locale} aria-label={phrase(locale, "language")} onChange={(event) => switchLanguage(event.target.value as Locale)}>
-        {locales.map((code) => <option key={code} value={code}>{languageNames[code]}</option>)}
+        {locales.map((code) => <option key={code} value={code} lang={languageTags[code]}>{languageNames[code]}</option>)}
       </select>
-      <span className="site-language-code" aria-hidden="true">{locale === "pt-br" ? "PT" : locale.toUpperCase()}</span>
+      <span className="site-language-code" aria-hidden="true">{code.toUpperCase()}</span>
     </label>
     {suggestion && <button className="site-language-suggestion" type="button" onClick={() => switchLanguage(suggestion)}>
       {phrase(locale, "suggest")} {languageNames[suggestion]}

@@ -37,6 +37,12 @@ const slugs: Record<Locale, Record<LandingIntent, string>> = {
     memorial: "libro-recuerdos-mascota",
     superhero: "comic-superheroe-mascota",
   },
+  "es-es": {
+    cat: "comic-personalizado-gato",
+    dog: "regalo-personalizado-perro",
+    memorial: "libro-de-recuerdos-mascota",
+    superhero: "comic-mascota-superheroe",
+  },
 };
 
 export const legalPages = ["privacy", "terms", "refunds", "cookies", "contact"] as const;

@@ -77,7 +77,7 @@ export async function checkPayments(browser, dispatch, origin) {
     }
     assert.equal(requests.length, locales.length);
     assert.deepEqual(errors, []);
-    console.log("Passed localized payment guidance, hosted checkout handoff and payment logo checks in five languages.");
+    console.log("Passed localized payment guidance, hosted checkout handoff and payment logo checks in six locales.");
   } finally {
     await context.close();
   }

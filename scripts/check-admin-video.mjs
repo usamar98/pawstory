@@ -195,7 +195,7 @@ export async function checkAdminVideo(browser, dispatch, origin) {
     assert.equal(await lengths.inputValue(), "120");
     assert.deepEqual(ordered, [origin + "/api/orders/" + orderId + "/video"]);
     assert.deepEqual(errors, []);
-    console.log("Passed five-language admin budget checks, isolated drafts, 60s and 120s MP4 exports, sign-out and paid access.");
+    console.log("Passed admin budget checks in six locales, isolated drafts, 60s and 120s MP4 exports, sign-out and paid access.");
   } finally {
     await context.close();
   }

@@ -1,6 +1,7 @@
 import "server-only";
 
-import { isLocale, type Locale } from "../core";
+import { baseLocale, isLocale } from "../core";
+import { edition, regionalFields } from "./regional-locale";
 import { deliverable, type GiftFilm, type GiftState } from "../gift";
 import { oneDay, orderLinkDays } from "./config";
 import { db } from "./db";
@@ -10,7 +11,7 @@ import { filmSpec, type FilmStatus } from "../video";
 
 // A gift is a separate, expiring read grant. It never grants order access,
 // payment, new generation, original photos or the existing public cover share.
-type Grant = { nonce: string; digest: string; expires: number; filmId?: string };
+type Grant = { nonce: string; digest: string; expires: number; filmId?: string; regionalLocale?: "es-es" };
 const grants = () => db().from("analytics_events");
 const key = (id: string) => "gift:" + id;
 const tokenFor = (id: string, nonce: string) => scopedToken("gift-delivery", id + ":" + nonce);
@@ -61,10 +62,10 @@ export async function manageGift(id: string, publish?: boolean): Promise<GiftSta
   if (publish) {
     const nonce = randomToken();
     const expires = book ? Date.now() + orderLinkDays * oneDay * 1000 : film!.info.expires;
-    grant = { nonce, digest: tokenHash(tokenFor(id, nonce)), expires, filmId: film?.id };
+    grant = { nonce, digest: tokenHash(tokenFor(id, nonce)), expires, filmId: film?.id, ...regionalFields(order.locale) };
     const { error } = await grants().upsert({
       event_name: "gift_access", dedupe_key: key(id), order_id: id, project_id: order.project_id,
-      locale: order.locale, properties: grant,
+      locale: baseLocale(order.locale), properties: grant,
     }, { onConflict: "dedupe_key" });
     if (error) throw error;
   } else {
@@ -90,7 +91,7 @@ export async function openGift(token: string) {
   const order = row as Pick<OrderSummary, "id" | "status" | "paid_at" | "project_id" | "locale" | "is_admin_test"> | null;
   if (!order || !isLocale(order.locale) || !deliverable(order, order.is_admin_test && !!await getOwnedOrder(order.id))) missing();
   const message = await note(order.project_id);
-  return { id: order.id, project: order.project_id, locale: order.locale as Locale, message,
+  return { id: order.id, project: order.project_id, locale: edition(order.locale, grant), message,
     async film() {
       if (!grant.filmId) return;
       const film = await finishedFilm(order.id);

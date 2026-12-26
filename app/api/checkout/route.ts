@@ -16,7 +16,7 @@ import { marketingStep, saveMarketingCheckout } from "@/lib/server/meta";
 import { stripeClient } from "@/lib/server/stripe";
 import { createComicCheckout } from "@/lib/server/checkout-payments";
 
-const checkoutLanguages = { en: "en", de: "de", fr: "fr", "pt-br": "pt-BR", es: "es-419" } as const satisfies Record<Locale, string>;
+const checkoutLanguages = { en: "en", de: "de", fr: "fr", "pt-br": "pt-BR", es: "es-419", "es-es": "es" } as const satisfies Record<Locale, string>;
 export const runtime = "nodejs";
 export const maxDuration = 40;
 

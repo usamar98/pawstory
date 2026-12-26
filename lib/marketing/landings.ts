@@ -1,4 +1,4 @@
-import type { ActiveTheme, Locale } from "../core";
+import { regionalCopy, type ActiveTheme } from "../core";
 import type { LandingIntent } from "./landing-paths";
 export { findIntent, landingIntents, landingParams, landingPath, type LandingIntent } from "./landing-paths";
 
@@ -19,7 +19,7 @@ export const landingArt: Record<LandingIntent, { image: string; theme?: ActiveTh
   superhero: { image: "/art/superhero.webp", theme: "superhero" },
 };
 
-export const landingCopy: Record<Locale, Record<LandingIntent, Landing>> = {
+export const landingCopy = regionalCopy<Record<LandingIntent, Landing>>({
   en: {
     cat: {
       title: "Personalized Cat Comic",
@@ -170,4 +170,22 @@ export const landingCopy: Record<Locale, Record<LandingIntent, Landing>> = {
       question: { title: "¿Aparecen superhéroes de películas o series?", body: "La aventura es original y tu mascota es la protagonista. Su traje y sus talentos toman como punto de partida lo que nos cuentas de ella." },
     },
   },
-};
+}, es => ({
+  ...es,
+  cat: {
+    ...es.cat, title: "Cómic personalizado de tu gato", headline: "¿Qué trama tu gato cuando te vas?",
+    details: [es.cat.details[0], { title: "Descubre su vida secreta", body: "Un cuenco de pienso vacío puede ser el comienzo de una misión secreta. Elige el estilo de dibujo y mira la portada antes de comprar el cómic digital." }],
+  },
+  dog: {
+    ...es.dog, title: "Un regalo personalizado para amantes de los perros",
+    details: [es.dog.details[0], { title: "Regala una historia que solo podría ser suya", body: "Haz el pedido con tu correo para que sea una sorpresa. Podrás compartir el PDF o imprimirlo. Con Premium también puedes añadir una dedicatoria." }],
+  },
+  memorial: {
+    ...es.memorial, title: "Libro de recuerdos de tu mascota", headline: "Un recuerdo de los momentos que compartisteis",
+    details: [{ title: "Bastan una foto y un recuerdo", body: "Cuéntanos dónde estabais y qué hacía tu mascota. A veces, un simple gesto basta para revivir aquel momento." }, es.memorial.details[1]],
+  },
+  superhero: {
+    ...es.superhero, title: "Convierte a tu mascota en un superhéroe de cómic",
+    details: [{ title: "Un talento cotidiano se convierte en un superpoder", body: "¿Oye abrir la bolsa de pienso desde el jardín? ¿Se acurruca a tu lado justo cuando lo necesitas? Ese talento puede ayudarle a descubrir una pista o a rescatar a un amigo." }, es.superhero.details[1]],
+  },
+}));

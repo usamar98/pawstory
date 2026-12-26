@@ -1,5 +1,6 @@
 import "server-only";
 import { orderTerms } from "./order-offer";
+import { edition } from "./regional-locale";
 import { isLocale, type Locale, type Offer, type Theme } from "@/lib/core";
 import { adminSession } from "./admin";
 import { db } from "./db";
@@ -38,7 +39,9 @@ export async function getOwnedOrder(id: string) {
   if (projectError) throw projectError;
   if (!project || project.deleted_at || !await mayViewOrder(order.id, project.session_hash,
     order.is_admin_test ? email : undefined, order.project_id)) return null;
-  return { ...order, ...await orderTerms(id), removalRequested: Boolean(project.photos_deletion_requested_at || project.photos_deleted_at) };
+  const terms = await orderTerms(id);
+  return { ...order, ...terms, locale: edition(order.locale, terms),
+    removalRequested: Boolean(project.photos_deletion_requested_at || project.photos_deleted_at) };
 }
 
 type ItemRow = {

@@ -109,7 +109,7 @@ test("new movies follow the butterfly and scheduled legacy movies keep their ori
 test("renders the PDF and correctly sized export JPEGs offline", async () => {
   const titles: Record<Locale, string> = {
     en: "Rosie’s Adventure", de: "Für Tüpfel – Grüße am Fuß der Eiche", fr: "Cœur léger à Noël, déjà l’été",
-    "pt-br": "A missão do coração do cão", es: "¡La increíble montaña de Ramón!",
+    "pt-br": "A missão do coração do cão", es: "¡La increíble montaña de Ramón!", "es-es": "¡La increíble expedición de Lucía!",
   };
   const art = await sharp({ create: { width: 1000, height: 1050, channels: 3, background: "#95ad83" } }).jpeg().toBuffer();
   for (const [locale, title] of Object.entries(titles) as [Locale, string][]) {
@@ -201,7 +201,7 @@ test("OpenAI preview uses signed image input, disables storage, and checks outpu
   await assert.rejects(writePreview(project, [{ petIndex: 0, url }]), { message: "story_character_mismatch", retryable: true });
 });
 
-test("all five locales can finish a preview in one lease, reusing the same high-detail references and metering one image", async t => {
+test("all locales can finish a preview in one lease, reusing the same high-detail references and metering one image", async t => {
   environment(t, {
     NEXT_PUBLIC_SUPABASE_URL: "https://database.invalid", SUPABASE_SERVICE_ROLE_KEY: "fixture",
     FAL_KEY: "fixture", FAL_PREVIEW_MODEL: "google/nano-banana-2.1/edit", OPENAI_API_KEY: "fixture",

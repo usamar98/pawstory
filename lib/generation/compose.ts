@@ -19,6 +19,7 @@ const localeCopy: Record<Locale, { preview: string; dedication: string; page: st
   fr: { preview: "APERÇU", dedication: "Dédicace", page: "PAGE" },
   "pt-br": { preview: "PRÉVIA", dedication: "Dedicatória", page: "PÁGINA" },
   es: { preview: "VISTA PREVIA", dedication: "Dedicatoria", page: "PÁGINA" },
+  "es-es": { preview: "VISTA PREVIA", dedication: "Dedicatoria", page: "PÁGINA" },
 };
 
 type Face = "body" | "display";

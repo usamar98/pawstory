@@ -1,6 +1,8 @@
 # MyPawStory
 
-MyPawStory turns dog and cat photos into personalized digital comics and AI-generated videos up to two minutes long. Customers can choose from eight featured stories, download a free photo poster and preview a watermarked comic cover before buying a book. The storefront, creation studio, checkout handoff, gift page, order reader, download interface, policies, and transactional emails support English, German, French, Brazilian Portuguese, and Mexican Spanish.
+MyPawStory turns dog and cat photos into personalized digital comics and AI-generated videos up to two minutes long. Customers can choose from eight featured stories, download a free photo poster and preview a watermarked comic cover before buying a book. The storefront, creation studio, checkout handoff, gift page, order reader, download interface, policies, and transactional emails support English, German, French, Brazilian Portuguese, Mexican Spanish and Spanish for Spain.
+
+The Spanish editions have separate language settings and URLs. `/es` keeps the original Mexican Spanish edition and `/es-es` serves Spain. They share the Spanish Milo sample and comic artwork. Both charge in USD. Existing database language columns keep `es`, and `regionalLocale` in project and fulfillment data preserves the Spain edition for new orders. No schema update is needed.
 
 The [MyPawStory migration guide](docs/domain-migration.md) covers the www domain, provider compatibility, Search Console submission and rollback. The checkout and preview switches default to off. A credential-free build includes the storefront, example video, bundle details and comic creation steps. AI generation and checkout require hosted credentials.
 
@@ -36,7 +38,7 @@ npm run build
 
 Use `npm run test:browser` after the build with an installed Playwright Chromium browser. Set `PAWSTORY_BROWSER_PATH` to use an existing Chromium executable. The check intercepts browser requests and reads the production build from disk. It writes screenshots to `test-results/`. Run `npm run test:brand` to check public pages, internal links, search metadata and crawler files in that local build.
 
-For production, run `npm run test:brand:live` to verify the deployed pages, Pixel ID and consent redirects. Run `npm run test:pixel:live` to exercise consent and navigation in Chromium across all five languages. These checks intercept Meta requests. See [measurement and verification](docs/comic-launch.md#measurement) for the admin status and delivery checks.
+For production, run `npm run test:brand:live` to verify the deployed pages, Pixel ID and consent redirects. Run `npm run test:pixel:live` to exercise consent and navigation in Chromium across all six locales. These checks intercept Meta requests. See [measurement and verification](docs/comic-launch.md#measurement) for the admin status and delivery checks.
 
 ## Book downloads
 
@@ -50,7 +52,7 @@ The handler streams the finished files in chunks to support books larger than [V
 
 The optional [browser AAC encoder and FFmpeg notices](public/licenses/video-audio.txt) include source and rebuild links. The editor loads the encoder only if the browser cannot encode AAC natively.
 
-The homepage in all five languages offers two movies. Standard and the standard bundle include one 60-second MP4. Premium movies and Premium bundles include one 120-second MP4. Both lengths use 1080p. The server saves the offer edition and pet count on the private fulfillment record. Previous orders retain their saved page counts, video lengths and issued continuations.
+The homepage in all six locales offers two movies. Standard and the standard bundle include one 60-second MP4. Premium movies and Premium bundles include one 120-second MP4. Both lengths use 1080p. The server saves the offer edition and pet count on the private fulfillment record. Previous orders retain their saved page counts, video lengths and issued continuations.
 
 - Movie checkout uses the main photo for each pet. Standard supports one pet and Premium supports up to five. Each shot references every pet, and standalone orders skip comic generation. Buyers can still follow existing comic links or add an 18-page comic to Standard for $10 before checkout. A video-only order goes from the photo and pet details to a story choice, narrator, subtitles, music and review. A prompt alone supplies the plot (5–240 characters). Choosing an adventure makes the prompt optional. Any extra direction follows the pet into the comic preview, paid book and matching movie. The poster is a local concept preview. Simple and custom movement remain available as a separate choice. It creates no comic preview or book job. A comic-only order has no video access. For a bundle, customers can confirm both products for automatic generation or defer video creation using their private order link.
 - The existing minute cron submits confirmed videos after payment reconciliation even when the customer has closed the tab. It rechecks the paid order, ownership, photo availability, plan and budget before submission. Deferred videos remain available in the order editor.

@@ -10,7 +10,7 @@ import { tsImport } from "tsx/esm/api";
 // The order page is private and dynamic. Mount its real client component with
 // intercepted order assets and inspect the actual bytes saved by the browser.
 export async function checkBookDownloads(browser, dispatch, origin) {
-  const { locales, languageTags } = await tsImport("../lib/core.ts", import.meta.url);
+  const { baseLocale, locales, languageTags } = await tsImport("../lib/core.ts", import.meta.url);
   const { guide } = await tsImport("../lib/guide-copy.ts", import.meta.url);
   const { phrase } = await tsImport("../lib/messages.ts", import.meta.url);
   const { renderEpub } = await tsImport("../lib/generation/epub.ts", import.meta.url);
@@ -43,7 +43,7 @@ export async function checkBookDownloads(browser, dispatch, origin) {
   try {
     for (const locale of locales) {
       const t = key => phrase(locale, key);
-      const title = locale === "es" ? "¡Súper Milo!" : "Super Milo!";
+      const title = baseLocale(locale) === "es" ? "¡Súper Milo!" : "Super Milo!";
       const panels = miloComic[locale].pages;
       const premium = locale === "de";
       const pages = Array.from({ length: premium ? 24 : 18 }, (_, i) => panels[i % panels.length]).map(([text, dialogue], index) =>
@@ -54,7 +54,7 @@ export async function checkBookDownloads(browser, dispatch, origin) {
       const artwork = [art];
       // Repeat the six sample panels as offline fixtures for both current page counts.
       for (const panel of pages) {
-        const file = `public/art/super-milo/${locale}-${(panel.number - 1) % panels.length + 1}.webp`;
+        const file = `public/art/super-milo/${baseLocale(locale)}-${(panel.number - 1) % panels.length + 1}.webp`;
         const layout = panelLayout(panel, locale, panel.number);
         const scale = (await sharp(file).metadata()).width / layout.w;
         const crop = await sharp(file).extract({
@@ -70,7 +70,7 @@ export async function checkBookDownloads(browser, dispatch, origin) {
         epub: Buffer.from(await renderEpub(story, async i => images[i])),
       };
       let interrupt = locale === "en" ? "book-pdf" : premium ? "epub" : null;
-      const videoProgress = ["included", "scheduled", "rendering", "ready", "expired"][locales.indexOf(locale)];
+      const videoProgress = ["included", "scheduled", "rendering", "ready", "expired", "ready"][locales.indexOf(locale)];
       await page.route(endpoint, route => route.fulfill({ json: {
         status: "completed", removalRequested: true, videoTier: premium ? "premium" : "basic", videoProgress,
         items: [{ id: item, theme: "superhero", title, pdf: true, cover: true, square: true, story: true, pages }],
@@ -215,7 +215,7 @@ export async function checkBookDownloads(browser, dispatch, origin) {
     }
     assert.equal(downloads.length, locales.length * 2);
     assert.deepEqual(errors, []);
-    console.log("Passed standalone order screens, primary book PDF, EPUB, interrupted transfers, print links and online reader in five languages.");
+    console.log("Passed standalone order screens, primary book PDF, EPUB, interrupted transfers, print links and online reader in six locales.");
   } catch (error) {
     if (errors.length) console.error(errors.map(error => error.slice(0, 260)));
     throw error;

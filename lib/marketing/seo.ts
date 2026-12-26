@@ -5,7 +5,7 @@ import { publicUrl } from "../brand";
 export { publicUrl };
 export const publisherId = publicUrl("/#organization");
 
-const socialLocales: Record<Locale, string> = { en: "en_US", de: "de_DE", fr: "fr_FR", "pt-br": "pt_BR", es: "es_MX" };
+const socialLocales: Record<Locale, string> = { en: "en_US", de: "de_DE", fr: "fr_FR", "pt-br": "pt_BR", es: "es_MX", "es-es": "es_ES" };
 
 export function languageAlternates(pathForLocale: (locale: Locale) => string): Record<string, string> {
   return {

@@ -2,6 +2,7 @@ import "server-only";
 import { themes } from "@/lib/core";
 import { adminSession } from "./admin";
 import { db } from "./db";
+import { edition, readProject } from "./regional-locale";
 import { adminPreviewOwner, isId, session } from "./security";
 
 export async function getOwnedPreview(id: string) {
@@ -23,6 +24,8 @@ export async function getOwnedPreview(id: string) {
     project = await find(ownerHash);
   }
   if (!project) return null;
+  project.locale = edition(project.locale, project.input);
+  project.input = readProject(project.input);
   const { data: preview, error: previewError } = await db().from("previews").select("status,title,intro,cover_path")
     .eq("project_id", id).maybeSingle();
   if (previewError) throw previewError;

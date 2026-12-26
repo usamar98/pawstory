@@ -71,7 +71,7 @@ export async function checkGuided(browser, dispatch, origin) {
   const answer = i => page.locator(".story-answers button").nth(i).click();
   try {
     for (let i = 0; i < 13; i++) {
-      const locale = locales[i % 5], story = giftStories[i % giftStories.length];
+      const locale = i === 9 ? "es-es" : locales[i % locales.length], story = giftStories[i % giftStories.length];
       admin = [5,7,10,12].includes(i);
       const count = [1, 1, 2, 5, 1, 2, 1, 1, 5, 1, 5, 1, 1][i];
       const offer = ["comic", "video", "bundle", "premium", "video", "bundle", "comic", "video", "video", "video", "video", "bundle", "video"][i];
@@ -185,6 +185,8 @@ export async function checkGuided(browser, dispatch, origin) {
         await page.locator(".movie-starter button[type=submit]").click();
         await page.locator(".movie-starter [role=alert]").waitFor();
         const order = orders.at(-1);
+        assert.equal(order.locale, locale);
+        assert.equal(order.video.story.profile.locale, locale);
         assert.equal(order.video.story.profile.adventure, story);
         assert.equal(order.video.story.profile.gift.message, "For you ♥");
         assert.equal(order.video.story.voice, "deep");

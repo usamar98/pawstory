@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { locales, offers, styles, themes, tiers } from "@/lib/core";
+import { baseLocale, locales, offers, styles, themes, tiers } from "@/lib/core";
+import { regionalFields } from "@/lib/server/regional-locale";
 import { privateServicesReady } from "@/lib/server/config";
 import { db } from "@/lib/server/db";
 import { marketingNavigation, marketingStep, metaVisitor } from "@/lib/server/meta";
@@ -42,9 +43,9 @@ export async function POST(request: Request) {
     }
     const country = process.env.VERCEL ? request.headers.get("x-vercel-ip-country") ?? undefined : undefined;
     const { error } = await db().from("analytics_events").insert({
-      locale, event_name: name, session_hash: visitor ?? null,
+      locale: baseLocale(locale), event_name: name, session_hash: visitor ?? null,
       ...(name === "cover_ready" && { project_id: projectId, dedupe_key: "cover_ready:" + projectId }),
-      attribution: { ...event.data.attribution, country }, properties: event.data.properties,
+      attribution: { ...event.data.attribution, country }, properties: { ...event.data.properties, ...regionalFields(locale) },
     });
     if (error?.code === "23505") return new Response(null, { status: 204 });
     if (error) throw error;

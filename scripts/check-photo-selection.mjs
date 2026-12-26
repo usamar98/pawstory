@@ -102,7 +102,7 @@ export async function checkPhotoSelection(browser, dispatch, origin) {
     assert.equal(await selected.count(), 4);
     assert.equal(uploads, 0);
 
-    for (const locale of ["en", "de", "fr", "pt-br", "es"]) {
+    for (const locale of ["en", "de", "fr", "pt-br", "es", "es-es"]) {
       const before = uploads;
       await page.goto(origin + "/" + locale + "/create");
       await page.locator(".story-classic").click();
@@ -148,7 +148,7 @@ export async function checkPhotoSelection(browser, dispatch, origin) {
     assert.equal(await selected.count(), 5);
     assert.equal(await primary.count(), 2);
     await checkSubmission("en");
-    for (const locale of ["en", "de", "fr", "pt-br", "es"]) {
+    for (const locale of ["en", "de", "fr", "pt-br", "es", "es-es"]) {
       await page.goto(origin + "/" + locale + "/create?offer=comic");
       await page.locator(".story-classic").click();
       for (let i = 0; i < 5; i++) {
@@ -169,7 +169,7 @@ export async function checkPhotoSelection(browser, dispatch, origin) {
       await checkSubmission(locale);
     }
     assert.deepEqual(errors, []);
-    console.log("Smart picks passed in five languages, with duplicate removal, manual main photo, two- and five-pet uploads and " + uploads + " intercepted uploads.");
+    console.log("Smart picks passed in six locales, with duplicate removal, manual main photo, two- and five-pet uploads and " + uploads + " intercepted uploads.");
   } finally {
     await context.close();
   }

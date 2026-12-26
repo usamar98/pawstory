@@ -21,7 +21,8 @@ const origin = "https://pawstory.test";
 const root = process.cwd();
 const artifacts = path.join(root, ".next", "server", "app");
 const output = path.join(root, "test-results");
-const languages = { en: "en", de: "de-DE", fr: "fr-FR", "pt-br": "pt-BR", es: "es-MX" };
+const languages = { en: "en", de: "de-DE", fr: "fr-FR", "pt-br": "pt-BR", es: "es-MX", "es-es": "es-ES" };
+const mediaLocale = locale => locale === "es-es" ? "es" : locale;
 const adventures = ["superhero", "secret-life", "birthday", "space-explorer", "pirate-treasure", "the-day-i-found-you"];
 const types = {
   ".html": "text/html; charset=utf-8", ".js": "application/javascript", ".css": "text/css",
@@ -77,7 +78,7 @@ async function serveBuild(route, allowedOrigin) {
 
 async function checkShowcase(page, locale, width) {
   const section = page.locator("#video.film-feature");
-  assert.equal(await section.locator(".movie-stage video").getAttribute("src"), `/video/milo-story-${locale}.mp4`);
+  assert.equal(await section.locator(".movie-stage video").getAttribute("src"), `/video/milo-story-${mediaLocale(locale)}.mp4`);
   assert.equal(await section.locator("a.front-start").getAttribute("href"), `/${locale}/pet-video-maker?offer=video`);
   assert.ok(await section.locator("a, button").evaluateAll(els => els.every(el => {
     const b = el.getBoundingClientRect();
@@ -296,7 +297,7 @@ try {
     }
     assert.equal(await page.getByRole("heading", { level: 1 }).count(), 1);
     assert.match(await page.locator('link[rel="canonical"]').getAttribute("href") ?? "", new RegExp(`/${locale}$`));
-    assert.equal(await page.locator('link[rel="alternate"][hreflang]').count(), 6);
+    assert.equal(await page.locator('link[rel="alternate"][hreflang]').count(), Object.keys(languages).length + 1);
     assert.doesNotMatch(await page.locator("main").innerHTML(), /christmas|weihnacht|no[eë]l|\bnatal\b|navid/i);
     assert.equal(await page.locator('a[href*="/create"], a[href*="comic"], a[href*="offer=bundle"]').count(), 0);
     assert.doesNotMatch(await page.locator(".ps-front").textContent(), /c[oó]mic|gibi|\bBD\b|PDF|29[.,]99/i);
@@ -326,7 +327,7 @@ try {
     assert.equal(await modal.locator("video").count(), 0);
     await trailer.click();
     await modal.locator("video").waitFor();
-    assert.equal(await modal.locator("video").getAttribute("src"), "/video/milo-story-" + locale + ".mp4");
+    assert.equal(await modal.locator("video").getAttribute("src"), "/video/milo-story-" + mediaLocale(locale) + ".mp4");
     await page.waitForFunction(() => document.querySelector(".reel-dialog video")?.currentTime > 0);
     await page.keyboard.press("Escape");
     await modal.locator("video").waitFor({ state: "detached" });
@@ -353,16 +354,16 @@ try {
     assert.equal(await page.locator("h1").count(), 1);
     assert.deepEqual(await page.locator(".site-wordmark").allTextContents(), ["MyPawStory", "MyPawStory"]);
     for (const selector of ['meta[property="og:image"]', 'meta[name="twitter:image"]']) {
-      assert.ok((await page.locator(selector).getAttribute("content")).endsWith(`/art/video-${locale}.jpg`));
+      assert.ok((await page.locator(selector).getAttribute("content")).endsWith(`/art/video-${mediaLocale(locale)}.jpg`));
     }
     assert.match(await page.locator('link[rel="canonical"]').getAttribute("href") ?? "", new RegExp(`/${locale}/pet-video-maker$`));
-    assert.equal(await page.locator('link[rel="alternate"][hreflang]').count(), 6);
+    assert.equal(await page.locator('link[rel="alternate"][hreflang]').count(), Object.keys(languages).length + 1);
     const schemas = await page.locator('script[type="application/ld+json"]').evaluateAll((nodes) => nodes.map((node) => JSON.parse(node.textContent)));
     const webApp = schemas.find((schema) => schema["@type"] === "WebApplication");
     assert.equal(webApp.inLanguage, lang);
     assert.equal(webApp.video.duration, "PT60S");
     assert.equal(webApp.video.inLanguage, lang);
-    const localizedMovie = `/video/milo-story-${locale}.mp4`;
+    const localizedMovie = `/video/milo-story-${mediaLocale(locale)}.mp4`;
     assert.ok(webApp.video.contentUrl.endsWith(localizedMovie));
     assert.equal(await page.locator(".movie-example video").getAttribute("src"), localizedMovie);
     assert.equal(await page.locator("#sample-description").textContent(), webApp.video.transcript);
@@ -397,6 +398,17 @@ try {
       ["playful", "gentle", "disco", "lofi", "adventure", "lullaby", "silent", "upload"]);
     await checkFit(page);
     await page.evaluate(() => sessionStorage.removeItem("pawstory_video_order"));
+  }
+  await page.goto(origin + "/de/pet-video-maker?offer=video&tier=premium&story=golden-butterfly");
+  const language = page.locator(".site-language select");
+  for (const [code, label] of [["es-es", "Español (España)"], ["es", "Español (México)"]]) {
+    await language.selectOption({ label });
+    await page.waitForURL(origin + "/" + code + "/pet-video-maker?offer=video&tier=premium&story=golden-butterfly");
+    await page.locator('[data-question="recipient"]').waitFor();
+    assert.equal(await language.inputValue(), code);
+    assert.equal(await page.locator(".site-language-code").innerText(), languages[code].toUpperCase());
+    assert.equal(await page.locator("html").getAttribute("lang"), languages[code]);
+    assert.ok((await desktop.cookies()).some(c => c.name === "pawstory_locale" && c.value === code));
   }
   await page.goto(`${origin}/en/personalized-dog-comic`);
   await page.locator(".site-language select").selectOption("de");
@@ -600,7 +612,7 @@ try {
   const sampleClip = path.join(root, "public/video/milo.mp4");
   await checkMovie(sampleClip, 720, 1280, 5, false);
   for (const locale of Object.keys(languages)) {
-    await checkMovie(path.join(root, `public/video/milo-story-${locale}.mp4`), 720, 1280, 60, true);
+    await checkMovie(path.join(root, `public/video/milo-story-${mediaLocale(locale)}.mp4`), 720, 1280, 60, true);
   }
   await page.goto(`${origin}/en/pet-video-maker`);
   await page.evaluate(() => document.fonts.ready);

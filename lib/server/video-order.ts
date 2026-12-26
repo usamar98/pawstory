@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
-import { marketPricing, styles, themes } from "@/lib/core";
+import { baseLocale, marketPricing, styles, themes } from "@/lib/core";
 import { moviePriceKey } from "@/lib/marketing/movie-plans";
 import { baseTheme } from "@/lib/movie";
 import { validateBundleVideo } from "./bundle-video";
@@ -54,7 +54,7 @@ export async function videoOrder(request: Request, owner: string) {
   // Required legacy foreign keys serve only as storage defaults. The input
   // discriminator keeps these projects out of the comic workflow.
   const { error: createError } = await db().from("story_projects").insert({
-    id, session_hash: owner, ip_hash: ip, request_hash: fingerprint, locale, attribution,
+    id, session_hash: owner, ip_hash: ip, request_hash: fingerprint, locale: baseLocale(locale), attribution,
     theme: profile ? baseTheme(profile.adventure) : themes[0],
     style: profile && profile.style !== "realistic" ? profile.style : styles[0], input: { product: offer, locale, gift: profile?.gift, pets: cast.map(pet => ({ species: pet.species, photoCount: 1 })) },
   });
@@ -94,7 +94,7 @@ export async function videoOrder(request: Request, owner: string) {
     }
     const orderId = randomUUID();
     const { error } = await db().from("orders").insert({
-      id: orderId, project_id: id, email, locale, tier, currency: market.currency,
+      id: orderId, project_id: id, email, locale: baseLocale(locale), tier, currency: market.currency,
       subtotal_cents: amount, consent_at: new Date().toISOString(),
     });
     if (error && error.code !== "23505") throw error;

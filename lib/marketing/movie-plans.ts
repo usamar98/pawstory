@@ -73,6 +73,19 @@ export const movieLabels = {
     photoNote: "Elegimos una foto nítida de cada mascota para la película. Toca otra foto si prefieres usarla.",
     advanced: "Editor de video avanzado",
   },
+  "es-es": {
+    plans: ["Estándar", "Premium"],
+    cta: ["Crear película de 1 minuto", "Crear película de 2 minutos"],
+    cast: ["1 mascota", "Hasta 5 mascotas"],
+    label: "Elige tu película",
+    note: "Un único pago en dólares estadounidenses. Las dos opciones incluyen narración con IA, subtítulos, música y un enlace privado para regalar la película.",
+    choose: "¿Cuánto quieres que dure la película?",
+    del: "Crearemos tu película tras el pago y te enviaremos un enlace privado por correo electrónico.",
+    movie: "Película de tu mascota",
+    heading: "Ver un ejemplo",
+    photoNote: "Seleccionamos una foto nítida de cada mascota. Si prefieres otra, pulsa sobre ella.",
+    advanced: "Editor de vídeo avanzado",
+  },
 } as const;
 
 export function moviePlanName(locale: Locale, tier: MovieTier) {

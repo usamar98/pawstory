@@ -1,11 +1,25 @@
-export const locales = ["en", "de", "fr", "pt-br", "es"] as const;
+export const locales = ["en", "de", "fr", "pt-br", "es", "es-es"] as const;
 export type Locale = (typeof locales)[number];
 export const languageTags: Record<Locale, string> = {
-  en: "en", de: "de-DE", fr: "fr-FR", "pt-br": "pt-BR", es: "es-MX",
+  en: "en", de: "de-DE", fr: "fr-FR", "pt-br": "pt-BR", es: "es-MX", "es-es": "es-ES",
 };
 export const languageNames: Record<Locale, string> = {
-  en: "English", de: "Deutsch", fr: "Français", "pt-br": "Português (Brasil)", es: "Español (México)",
+  en: "English", de: "Deutsch", fr: "Français", "pt-br": "Português (Brasil)", es: "Español (México)", "es-es": "Español (España)",
 };
+// The two Spanish editions share artwork, spoken samples and the original database language.
+export function baseLocale(locale: Locale) {
+  return locale === "es-es" ? "es" : locale;
+}
+
+export function regionalCopy<T>(languages: Record<ReturnType<typeof baseLocale>, T>, forSpain: (spanish: T) => T): Record<Locale, T> {
+  return { ...languages, "es-es": forSpain(languages.es) };
+}
+
+// Spain can override individual messages. Identical text stays in the shared Spanish slot.
+export type Translations = readonly [en: string, de: string, fr: string, ptBR: string, esMX: string, esES?: string];
+export function translated(locale: Locale, values: Translations) {
+  return values[locales.indexOf(locale)] ?? values[4];
+}
 export function isLocale(value: string): value is Locale {
   return (locales as readonly string[]).includes(value);
 }
@@ -13,7 +27,9 @@ export function isId(value: unknown): value is string {
   return typeof value === "string" && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
 }
 export function preferredLocale(language: string): Locale | undefined {
-  const prefix = language.trim().toLowerCase().split("-")[0];
+  const tag = language.trim().toLowerCase().replaceAll("_", "-");
+  if (/^es-(?:latn-)?es(?:-|$)/.test(tag)) return "es-es";
+  const prefix = tag.split("-")[0];
   if (prefix === "pt") return "pt-br";
   return isLocale(prefix) ? prefix : undefined;
 }
@@ -83,7 +99,7 @@ export function fulfillmentTier(offer: Offer) {
   return offer === "premium" ? "premium" : "basic";
 }
 const catalog = { ...usdPrices, currency: "usd", basic: usdPrices.comic, ultimate: 5999 } as const;
-export const marketPricing = { en: catalog, de: catalog, fr: catalog, "pt-br": catalog, es: catalog };
+export const marketPricing = { en: catalog, de: catalog, fr: catalog, "pt-br": catalog, es: catalog, "es-es": catalog };
 
 export function formatUSD(locale: Locale, cents: number) {
   return new Intl.NumberFormat(locale === "en" ? "en-US" : languageTags[locale], {

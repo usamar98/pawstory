@@ -1,8 +1,7 @@
-import { locales, type Locale } from "./core";
+import { translated, type Translations, type Locale } from "./core";
 import { themeName } from "./messages";
 import { isGiftStory, type Adventure, type MovieProfile } from "./movie";
 
-type Translations = [string, string, string, string, string];
 const words = {
   "found-me": ["The Day You Found Me","Als du mich gefunden hast","Le jour où tu m’as trouvé","O dia em que você me encontrou","El día que me encontraste"],
   "golden-butterfly": ["The Golden Butterfly","Der goldene Schmetterling","Le papillon doré","A borboleta dourada","La mariposa dorada"],
@@ -29,7 +28,7 @@ const words = {
     "Schreib mindestens {min} Zeichen oder wähle unten ein Abenteuer.",
     "Écris au moins {min} caractères ou choisis une aventure ci-dessous.",
     "Escreva pelo menos {min} caracteres ou escolha uma aventura abaixo.",
-    "Escribe al menos {min} caracteres o elige una aventura abajo."],
+    "Escribe al menos {min} caracteres o elige una aventura abajo.", "Escribe al menos {min} caracteres o elige una de las aventuras."],
   promptReady: ["Your prompt sets the plot. You can also add an adventure below.",
     "Deine Idee bestimmt die Handlung. Unten kannst du zusätzlich ein Abenteuer wählen.",
     "Ton idée guide le récit. Tu peux aussi choisir une aventure ci-dessous.",
@@ -44,7 +43,7 @@ const words = {
     "Milo folgt einem leisen Quietschen über die Dächer und findet seine Gummiente unter dem Sofa.",
     "Milo suit un petit couinement de toit en toit et retrouve son canard en plastique coincé sous le canapé.",
     "Milo segue um barulhinho pelos telhados e encontra seu patinho de borracha preso embaixo do sofá.",
-    "Milo sigue un chillido por los tejados y encuentra a su patito de hule atrapado debajo del sofá."],
+    "Milo sigue un chillido por los tejados y encuentra a su patito de hule atrapado debajo del sofá.", "Milo oye un chillido, salta de tejado en tejado y encuentra su patito de goma bajo el sofá."],
   shared: ["Your movie follows the same adventure, with the title and artwork from your comic. The book is created first.",
     "Dein Film erzählt dieselbe Geschichte mit Titel und Bildern aus deinem Comic. Das Buch entsteht zuerst.",
     "Le film reprend l’histoire, le titre et les illustrations de ta BD. Le livre est créé en premier.",
@@ -63,23 +62,23 @@ const words = {
   letter: ["A letter from your pet","Ein Brief von deinem Tier","Une lettre de ton animal","Uma carta do seu pet","Una carta de tu mascota"],
   original: ["Your own story","Deine eigene Geschichte","Ton histoire","Sua própria história","Tu propia historia"],
   end: ["The end","Ende","Fin","Fim","Fin"],
-  poster: ["Your movie concept","Deine Filmidee","Ton projet de film","Sua ideia de filme","Tu idea de película"],
-  credit: ["AI voice","KI-Stimme","Voix IA","Voz de IA","Voz de IA"],
+  poster: ["Your movie concept","Deine Filmidee","Ton projet de film","Sua ideia de filme","Tu idea de película", "Tu idea para la película"],
+  credit: ["AI voice","KI-Stimme","Voix IA","Voz de IA","Voz de IA", "Narración por IA"],
   saved: ["Your movie will use the art style you approve for the comic.", "Der Film übernimmt den gewählten Comicstil.", "Le film reprend le style choisi pour la BD.", "O filme usa o estilo escolhido para o gibi.", "La película usa el estilo que elijas para el cómic."],
   format: ["Movie type","Filmtyp","Type de film","Tipo de filme","Tipo de película"],
   browser: ["For movie export, use a recent browser with H.264 and AAC encoding, such as Chrome on desktop.",
     "Nutze für den Filmexport einen aktuellen Browser mit H.264- und AAC-Kodierung, z. B. Chrome am Computer.",
     "Pour exporter le film, utilise un navigateur récent avec encodage H.264 et AAC, comme Chrome sur ordinateur.",
     "Para exportar o filme, use um navegador recente com codificação H.264 e AAC, como o Chrome no computador.",
-    "Para exportar usa un navegador reciente con codificación H.264 y AAC, como Chrome en una computadora."],
+    "Para exportar usa un navegador reciente con codificación H.264 y AAC, como Chrome en una computadora.", "Para exportar la película, usa un navegador actualizado con H.264 y AAC, como Chrome en un ordenador."],
 } satisfies Record<string, Translations>;
 
 export function movieWord(locale: Locale, key: keyof typeof words) {
-  return words[key][locales.indexOf(locale)];
+  return translated(locale, words[key]);
 }
 export function adventureName(locale: Locale, key: Adventure) {
   // A queued movie must keep the title its buyer chose.
-  if (key === "heaven") return ["A Letter From Heaven","Ein Brief aus dem Himmel","Une lettre du ciel","Uma carta do céu","Una carta desde el cielo"][locales.indexOf(locale)];
+  if (key === "heaven") return translated(locale, ["A Letter From Heaven","Ein Brief aus dem Himmel","Une lettre du ciel","Uma carta do céu","Una carta desde el cielo"]);
   return isGiftStory(key) || key === "world" || key === "letter" || key === "royal" || key === "original" || key === "superhero" || key === "birthday" || key === "secret-life"
     ? movieWord(locale, key) : themeName(locale, key);
 }
@@ -108,5 +107,5 @@ const synopses: Record<Exclude<Adventure, "original" | "heaven">, Translations> 
   letter: ["The little everyday things your pet would thank you for.","Wofür dir dein Tier jeden Tag danken würde.","Ces petits gestes pour lesquels ton animal te remercierait.","As pequenas coisas que seu pet agradeceria.","Las pequeñas cosas que tu mascota te agradecería."],
 };
 export function synopsis(profile: MovieProfile) {
-  return profile.idea.trim() || (profile.adventure === "original" || profile.adventure === "heaven" ? "" : synopses[profile.adventure][locales.indexOf(profile.locale)]);
+  return profile.idea.trim() || (profile.adventure === "original" || profile.adventure === "heaven" ? "" : translated(profile.locale, synopses[profile.adventure]));
 }

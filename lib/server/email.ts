@@ -5,7 +5,8 @@ import { guide } from "@/lib/guide-copy";
 import { phrase } from "@/lib/messages";
 import { requireSetting, setting } from "./config";
 import { db } from "./db";
-import { orderOffer } from "./order-offer";
+import { orderOffer, orderTerms } from "./order-offer";
+import { edition } from "./regional-locale";
 import { issueOrderToken } from "./security";
 
 type MailKind = "confirmation" | "completion" | "recovery" | "video";
@@ -25,12 +26,14 @@ export function senderAddress(configured: string) {
   return `${brandName} <${mailbox}>`;
 }
 
-export async function sendOrderEmail(kind: MailKind, order: QueueOrder, locale: Locale, queueId = order.id) {
-  if (!isLocale(locale)) throw new Error("Invalid order locale");
+export async function sendOrderEmail(kind: MailKind, order: QueueOrder, language: Locale, queueId = order.id) {
+  if (!isLocale(language)) throw new Error("Invalid order locale");
+  const termsOfSale = await orderTerms(order.id);
+  const offer = termsOfSale.offer;
+  const locale = edition(language, termsOfSale);
   const t = (key: Parameters<typeof phrase>[1]) => phrase(locale, key);
   const token = await issueOrderToken(order.id, `mail-${kind}-${queueId}`);
   const url = publicUrl(`/${locale}/recover#${token}`);
-  const offer = await orderOffer(order.id);
   const title = offer === "video" ? "videoOrder" : offer === "comic" ? "comicOrder" : "orderTitle";
   const subject = `${brandName} · ${t(kind === "video" ? "videoReady" : kind === "completion" ? "delivered" : title)}`;
   const heading = t(kind === "video" ? "videoReady" : kind === "completion" ? "delivered" : kind === "recovery" ? "openOrder" : title);

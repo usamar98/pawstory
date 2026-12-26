@@ -2,7 +2,8 @@ import "server-only";
 import { isIP } from "node:net";
 import { after } from "next/server";
 import { z } from "zod";
-import { isLocale, siteUrl, type Locale, type Offer, type Tier } from "@/lib/core";
+import { baseLocale, isLocale, siteUrl, type Locale, type Offer, type Tier } from "@/lib/core";
+import { edition, regionalFields } from "./regional-locale";
 import { navigationEvents, pixelPath, productData, type BrowserEvent } from "@/lib/marketing/meta-events";
 import { setting } from "./config";
 import { db } from "./db";
@@ -152,8 +153,8 @@ export async function saveMarketingCheckout(request: Request, sessionHash: strin
   }
   if (config) {
     const { data, error } = await db().from("analytics_events").upsert({
-      dedupe_key: key, event_name: "meta_checkout", session_hash: sessionHash, order_id: orderId, locale,
-      properties: { visitor, mode: config.mode, pixel: config.pixel, offer: checkout?.offer,
+      dedupe_key: key, event_name: "meta_checkout", session_hash: sessionHash, order_id: orderId, locale: baseLocale(locale),
+      properties: { visitor, mode: config.mode, pixel: config.pixel, offer: checkout?.offer, ...regionalFields(locale),
         ...(cookie(request, "pawstory_meta_consent") === "v2" && { notice: "v2" }),
         purchaseId: keyedHash("meta-purchase", orderId) },
     }, { onConflict: "dedupe_key", ignoreDuplicates: true }).select("id").abortSignal(AbortSignal.timeout(2500));
@@ -170,23 +171,24 @@ export async function saveMarketingCheckout(request: Request, sessionHash: strin
 
 export type Receipt = {
   id: number; locale: Locale; order_id: string;
-  properties: { visitor: Visitor; mode: string; pixel: string; offer?: Offer; attempts?: number; purchaseId?: string };
+  properties: { visitor: Visitor; mode: string; pixel: string; offer?: Offer; attempts?: number; purchaseId?: string; regionalLocale?: "es-es" };
   orders: { paid_at: string | null; total_cents: number | null; currency: string; status: string; is_admin_test: boolean };
 };
 
 export async function reportPurchase(row: Receipt) {
   const config = metaSettings();
   const order = row.orders, offer = row.properties.offer;
+  const locale = edition(row.locale, row.properties);
   if (!config || row.properties.mode !== config.mode || row.properties.pixel !== config.pixel ||
     !order?.paid_at || !order.total_cents || order.is_admin_test || !Number.isSafeInteger(order.total_cents) ||
     order.total_cents <= 0 || !/^(usd|eur|brl|mxn)$/i.test(order.currency) ||
     !row.order_id || !["paid", "generating", "completed", "generation_failed"].includes(order.status)) return false;
   return sendMeta({
     name: "Purchase", id: row.properties.purchaseId ?? keyedHash("meta-purchase", row.order_id),
-    path: `/${row.locale}/${offer === "video" ? "pet-video-maker" : "create"}`,
+    path: `/${locale}/${offer === "video" ? "pet-video-maker" : "create"}`,
     data: offer ? productData(offer, order.total_cents, order.currency)
       : { value: order.total_cents / 100, currency: order.currency.toUpperCase() },
-  }, row.properties.visitor, row.locale, Date.parse(order.paid_at));
+  }, row.properties.visitor, locale, Date.parse(order.paid_at));
 }
 
 export async function queuePaidReceipt(orderId: string) {

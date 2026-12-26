@@ -5,7 +5,8 @@ import test from "node:test";
 import headers from "next/headers";
 import type Stripe from "stripe";
 import { previousOrigin, siteUrl } from "../lib/brand";
-import { languageTags, locales, marketPricing, themes, bookOffers, fulfillmentTier, type Locale } from "../lib/core";
+import { baseLocale, languageTags, locales, marketPricing, themes, bookOffers, fulfillmentTier, type Locale } from "../lib/core";
+import { readProject, storeProject } from "../lib/server/regional-locale";
 import sharp from "sharp";
 import { offerName } from "../lib/messages";
 import { offerAvailability, salesAvailability } from "../lib/server/config";
@@ -17,6 +18,16 @@ import { POST as checkout } from "../app/api/checkout/route";
 import { POST as recover } from "../app/api/recover/route";
 import { GET as download } from "../app/api/orders/[id]/asset/route";
 import { GET as share } from "../app/api/share/[slug]/route";
+
+test("regional story inputs retain the requested Spanish edition on the existing database schema", () => {
+  const mexico = { locale: "es", name: "Milo" } as const;
+  const spain = { ...mexico, locale: "es-es" } as const;
+  assert.deepEqual(storeProject(mexico), mexico);
+  assert.equal(readProject(mexico).locale, "es");
+  assert.deepEqual(storeProject(spain), { ...mexico, regionalLocale: "es-es" });
+  assert.equal(readProject(storeProject(spain)).locale, "es-es");
+  assert.equal(readProject({ locale: "de", regionalLocale: "es-es" }).locale, "de");
+});
 
 test("new email, checkout and downloads use the brand while legacy orders and shares keep their access", async t => {
   const config = {
@@ -45,6 +56,7 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     set: (key: string, value: string) => jar.set(key, value),
   }));
   let messages = 0;
+  let spanishOrder = false;
   const sent = new Set<string>();
   const email = "recipient@example.invalid";
   const order = { id, email, locale: "en" as Locale, consent_at: new Date().toISOString(), total_cents: null, subtotal_cents: 1999, currency: "usd" };
@@ -116,13 +128,14 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
       case "/rest/v1/story_projects":
         if (req.method === "POST") return new Response(null, { status: 201 });
         return Response.json([{
-        id: projectId, session_hash: tokenHash(owner), locale: previewLocale,
-        input: { locale: previewLocale, theme: "superhero", style: "classic", pets: [{ name: "Jolly", species: "dog", traits: [], photoCount: 1 }] },
+        id: projectId, session_hash: tokenHash(owner), locale: baseLocale(previewLocale),
+        input: storeProject({ locale: previewLocale, theme: "superhero", style: "classic", pets: [{ name: "Jolly", species: "dog", traits: [], photoCount: 1 }] }),
       }]);
       case "/rest/v1/previews": return Response.json([{ status: "completed", title: "Jolly" }]);
       case "/rest/v1/analytics_events": {
         if (req.method === "POST") {
           const draft = await req.json();
+          assert.notEqual(draft.locale, "es-es", "the database stores the Spanish language, with the edition in the order terms");
           if (draft.event_name === "meta_checkout") return Response.json([{ id: 1 }]);
           if (draft.event_name === "order_offer") {
             markers.push(draft.properties.offer);
@@ -134,6 +147,9 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
           assert.doesNotMatch(JSON.stringify(draft), /Milo dances|favorite pillow|voice|subtitles/);
           assert.equal(draft.order_id, activeOrder);
           return new Response(null, { status: 201 });
+        }
+        if (spanishOrder && filter.get("dedupe_key")?.includes("order_offer")) {
+          return Response.json([{ properties: { offer: "video", edition: 2, petCount: 1, regionalLocale: "es-es" } }]);
         }
         return Response.json(resume && filter.get("dedupe_key")?.includes("order_offer") ? [{properties:{offer: "comic"}}] : []);
       }
@@ -155,7 +171,12 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     order.locale = locale;
     for (const kind of ["confirmation", "completion", "recovery"] as const) await sendOrderEmail(kind, order, locale);
   }
-  assert.equal(messages, 15);
+  assert.equal(messages, locales.length * 3);
+  spanishOrder = true;
+  order.locale = "es-es";
+  await sendOrderEmail("video", { ...order, locale: "es" }, "es");
+  assert.equal(messages, locales.length * 3 + 1);
+  spanishOrder = false;
   order.locale = "en";
   const post = (origin: string, path: string, body: unknown) => new Request(origin + path, {
     method: "POST", headers: { origin, ...marketing, "content-type": "application/json" }, body: JSON.stringify(body),
@@ -250,7 +271,7 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     assert.equal(session.payment_method_configuration, "pmc_comics");
     assert.equal("payment_method_types" in session, false);
     assert.equal("automatic_payment_methods" in session, false);
-    assert.equal(session.locale, { en: "en", de: "de", fr: "fr", "pt-br": "pt-BR", es: "es-419" }[locale]);
+    assert.equal(session.locale, { en: "en", de: "de", fr: "fr", "pt-br": "pt-BR", es: "es-419", "es-es": "es" }[locale]);
     assert.deepEqual(session.line_items, [{
       quantity: 1, price_data: {
         currency: saved.p_currency, unit_amount: saved.p_subtotal_cents,
@@ -281,12 +302,14 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     assert.equal(result.status, 200);
     assert.deepEqual(conversions.splice(0), ["PhotoAdded", "video"]);
     const sale = standalone.shift()!;
+    assert.equal(sale.locale, baseLocale(locale));
     assert.equal(sale.subtotal_cents, 1999);
     assert.equal(sale.currency, "usd");
     assert.equal(sale.project_id, selected.id);
     assert.equal(markers.pop(), "video");
     const entry = sessions.shift()!;
     assert.equal(entry.metadata?.offer, "video");
+    if (locale === "es-es" || locale === "es") assert.equal(entry.locale, locale === "es-es" ? "es" : "es-419");
     assert.equal(entry.line_items?.[0].price_data?.unit_amount, 1999);
     assert.equal(entry.line_items?.[0].price_data?.currency, "usd");
     assert.equal(entry.cancel_url, siteUrl + "/" + locale + "/pet-video-maker#resume=" + selected.id);

@@ -1,4 +1,4 @@
-import type { Locale } from "../core";
+import { regionalCopy } from "../core";
 
 import { legalPages } from "./landing-paths";
 export { legalPages };
@@ -14,7 +14,7 @@ type LegalCopy = Record<LegalPage, LegalDocument> & {
   order: string;
 };
 
-export const legalCopy: Record<Locale, LegalCopy> = {
+export const legalCopy = regionalCopy<LegalCopy>({
   en: {
     merchant: "Business and support details", soon: "Customer support contact details will be published before paid orders open.",
     processors: "Provider data practices", preferences: "Manage cookie preferences", order: "Recover an order",
@@ -170,12 +170,26 @@ export const legalCopy: Record<Locale, LegalCopy> = {
       ["Encuentra tu cómic digital", "La página de recuperación puede enviar un nuevo enlace seguro al correo que usaste para comprar."],
     ] },
   },
-};
+}, es => ({
+  ...es,
+  merchant: "Datos del comerciante y atención al cliente",
+  processors: "Tratamiento de datos por parte de nuestros proveedores",
+  privacy: {
+    ...es.privacy, title: "Política de privacidad",
+    intro: "Usamos tus datos para crear el vídeo o el cómic de tu mascota y ayudarte con el pedido.",
+    sections: es.privacy.sections.map(([heading, body]) => [heading.replace("Videos", "Vídeos"), body]),
+  },
+  terms: { ...es.terms, intro: "Estas condiciones se aplican al uso del sitio y a la compra de cómics y vídeos digitales personalizados." },
+  cookies: {
+    ...es.cookies,
+    sections: es.cookies.sections.map(([heading, body]) => [heading, body.replaceAll("video", "vídeo")]),
+  },
+}));
 
-export const metaNotice: Record<Locale, string> = {
+export const metaNotice = regionalCopy<string>({
   en: "With your marketing consent, Meta Pixel and Conversions API measure visits, product views, uploads, previews, checkout and confirmed purchases. Meta may receive public page paths, event times, product, amount, currency, IP address, browser type, browser and click identifiers, and SHA-256 hashes of your checkout email and visitor identifier. These hashes can match your account. We exclude photos, story details, plain email and private links. _fbp and _fbc last up to 90 days. We keep pending attribution for up to 30 days for delayed payments and remove it after successful reporting. Change your choice here at any time.",
   de: "Mit deiner Marketing-Einwilligung messen Meta Pixel und Conversions API Besuche, Produktansichten, Uploads, Vorschauen, den Kassenaufruf und bestätigte Käufe. Meta kann öffentliche Seitenpfade, Zeitpunkt, Produkt, Betrag, Währung, IP-Adresse, Browsertyp, Browser- und Klickkennungen sowie SHA-256-Hashwerte deiner E-Mail-Adresse beim Kauf und deiner Besucherkennung erhalten. Diese Werte ermöglichen einen Kontoabgleich. Fotos, Storydetails, E-Mail-Adressen im Klartext und private Links bleiben ausgeschlossen. _fbp und _fbc gelten bis zu 90 Tage. Für verzögerte Zahlungen speichern wir ausstehende Zuordnungsdaten bis zu 30 Tage und löschen sie nach erfolgreicher Meldung. Du kannst deine Wahl hier jederzeit ändern.",
   fr: "Avec votre consentement marketing, le pixel Meta et l’API Conversions mesurent les visites, produits consultés, envois, aperçus, passages en caisse et achats confirmés. Meta peut recevoir les chemins publics, l’heure, le produit, le montant, la devise, l’IP, le type de navigateur, les identifiants de navigateur et de clic, ainsi que les empreintes SHA-256 de votre e-mail de paiement et de votre identifiant visiteur. Ces empreintes permettent un rapprochement avec votre compte. Photos, récits, e-mails en clair et liens privés sont exclus. _fbp et _fbc durent jusqu’à 90 jours. Nous conservons les données en attente jusqu’à 30 jours pour les paiements différés et les supprimons après transmission réussie. Vous pouvez modifier votre choix ici à tout moment.",
   "pt-br": "Com seu consentimento de marketing, o Pixel e a API de Conversões da Meta medem visitas, produtos vistos, envios, prévias, início do pagamento e compras confirmadas. A Meta pode receber caminhos públicos, horário, produto, valor, moeda, IP, tipo de navegador, identificadores do navegador e de clique e hashes SHA-256 do e-mail da compra e do identificador de visitante. Eles permitem associar eventos à sua conta. Excluímos fotos, histórias, e-mail em texto aberto e links privados. _fbp e _fbc duram até 90 dias. Para pagamentos demorados, mantemos dados de atribuição pendentes por até 30 dias e os excluímos após o envio bem-sucedido. Você pode mudar sua escolha aqui a qualquer momento.",
   es: "Con tu consentimiento de publicidad, el píxel y la API de conversiones de Meta miden visitas, productos vistos, cargas, vistas previas, inicios de pago y compras confirmadas. Meta puede recibir rutas públicas, hora, producto, importe, moneda, IP, tipo de navegador, identificadores del navegador y de clic y hashes SHA-256 del correo de compra y del identificador de visitante. Estos permiten asociar eventos a tu cuenta. Excluimos fotos, historias, correo en texto claro y enlaces privados. _fbp y _fbc duran hasta 90 días. Para pagos diferidos, conservamos los datos pendientes hasta 30 días y los eliminamos después del envío exitoso. Puedes cambiar tu elección aquí en cualquier momento.",
-};
+}, es => es);

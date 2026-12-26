@@ -12,7 +12,7 @@ import { movieOffers } from "@/lib/marketing/movie-offers";
 import { storefrontMethods } from "@/lib/server/checkout-payments";
 import { offerAvailability, previewEnabled, setting } from "@/lib/server/config";
 import { breadcrumbSchema, marketingMetadata, pageSchema, publicUrl, publisherId } from "@/lib/marketing/seo";
-import { ideaThemes, moviePath, sampleDate, sampleMovie, samplePoster, sampleSeconds, videoCopy } from "@/lib/marketing/video-copy";
+import { ideaThemes, moviePath, movieSocialImage, sampleDate, sampleMovie, samplePoster, sampleSeconds, videoCopy } from "@/lib/marketing/video-copy";
 
 type Props = { params: Promise<{ locale: string }> };
 
@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const copy = videoCopy[locale];
   return marketingMetadata({
     locale, title: copy.title, description: copy.description, pathForLocale: moviePath,
-    image: `/art/video-${locale}.jpg`, imageAlt: copy.headline,
+    image: movieSocialImage(locale), imageAlt: copy.headline,
   });
 }
 
