@@ -1,11 +1,36 @@
 "use client";
 
 import Image from "next/image";
-import { Heart, Play, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { Heart, Pause, Play, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { Locale } from "@/lib/core";
 import { sampleMovie, samplePoster } from "@/lib/marketing/video-copy";
+
+export function StoryReel({ children, pause, resume }: { children: ReactNode; pause: string; resume: string }) {
+  const reel = useRef<HTMLDivElement>(null);
+  const [paused, setPaused] = useState(false);
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    if (!reel.current || !window.IntersectionObserver) return;
+    const observer = new IntersectionObserver(([entry]) => setAway(!entry.isIntersecting));
+    observer.observe(reel.current);
+    return () => observer.disconnect();
+  }, []);
+
+  const label = paused ? resume : pause;
+  const Icon = paused ? Play : Pause;
+  return <div className="front-reel" ref={reel} data-paused={paused || away}>
+    <div className="reel-rail" onFocus={event => {
+      if (event.target.matches(".reel-tile:focus-visible")) {
+        event.target.scrollIntoView({ block: "nearest", inline: "center", behavior: "instant" });
+      }
+    }}>{children}</div>
+    <button type="button" className="reel-motion" aria-label={label} title={label} onClick={() => setPaused(value => !value)}>
+      <Icon aria-hidden="true" size={16} fill="currentColor" />
+    </button>
+  </div>;
+}
 
 export function StoryTrailer({ locale, watch, title, close }: {
   locale: Locale; watch: string; title: string; close: string;

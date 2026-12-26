@@ -12,6 +12,8 @@ type HomeCopy = {
   create: string;
   watch: string;
   closeMovie: string;
+  pauseReel: string;
+  resumeReel: string;
   poster: string;
   more: string;
   finish: string;
@@ -52,6 +54,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     intro: "Turn your dog or cat’s photo into a personal story with narration, subtitles and music.",
     watch: "Watch Milo",
     closeMovie: "Close movie",
+    pauseReel: "Pause moving previews", resumeReel: "Resume moving previews",
     poster: "Free photo poster",
     more: "Explore six more adventures",
     finish: "Ready for their big scene?",
@@ -100,6 +103,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     intro: "Aus einem Foto deines Hundes oder deiner Katze wird eine persönliche Geschichte mit Erzählstimme, Untertiteln und Musik.",
     watch: "Milos Film",
     closeMovie: "Film schließen",
+    pauseReel: "Vorschauen anhalten", resumeReel: "Vorschauen fortsetzen",
     poster: "Gratis Fotoposter",
     more: "Sechs weitere Abenteuer entdecken",
     finish: "Bereit für den großen Auftritt?",
@@ -148,6 +152,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     intro: "Une photo de votre chien ou de votre chat devient une histoire personnalisée avec narration, sous-titres et musique.",
     watch: "Voir Milo",
     closeMovie: "Fermer le film",
+    pauseReel: "Suspendre le défilement des aperçus", resumeReel: "Reprendre le défilement des aperçus",
     poster: "Affiche photo offerte",
     more: "Découvrir six autres aventures",
     finish: "Prêt pour son grand rôle ?",
@@ -196,6 +201,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     intro: "Transforme uma foto do seu cão ou gato em uma história personalizada com narração, legendas e música.",
     watch: "Ver o Milo",
     closeMovie: "Fechar filme",
+    pauseReel: "Pausar movimento das prévias", resumeReel: "Retomar movimento das prévias",
     poster: "Pôster com foto grátis",
     more: "Ver mais seis aventuras",
     finish: "Vamos gravar essa aventura?",
@@ -244,6 +250,7 @@ export const homeCopy: Record<Locale, HomeCopy> = {
     intro: "Convierte una foto de tu perro o gato en una historia personalizada con narración, subtítulos y música.",
     watch: "Ver a Milo",
     closeMovie: "Cerrar película",
+    pauseReel: "Pausar el movimiento de las vistas previas", resumeReel: "Reanudar el movimiento de las vistas previas",
     poster: "Póster con foto gratis",
     more: "Descubrir seis aventuras más",
     finish: "¿Lista para su gran estreno?",

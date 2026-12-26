@@ -60,12 +60,16 @@ body:has(#page-content > .ps-front) {
 .front-notes li { display: flex; align-items: center; gap: .25rem; }
 .front-notes svg { color: var(--ps-accent); stroke-width: 2.6; }
 
-/* The middle of the fan stays centered even as its outer pictures crop. */
 .front-reel {
   --frame: clamp(9.1rem, 14.1vw, 15.5rem);
+  position: relative; max-width: 120rem; margin-inline: auto; overflow-x: clip;
+}
+.reel-rail {
+  position: relative;
   display: flex; align-items: center; justify-content: center; isolation: isolate;
   gap: clamp(.68rem, 1.14vw, 1.22rem); padding-block: 2rem clamp(3.2rem, 5.2vw, 5.8rem);
 }
+.reel-motion, .reel-tile:nth-child(n+8) { display: none; }
 .reel-center { width: calc(var(--frame) * 1.26); position: relative; z-index: 2; flex: none; }
 .reel-film { position: relative; display: block; width: 100%; cursor: pointer; border-radius: 1.4rem; }
 .reel-tile, .reel-frame {
@@ -121,8 +125,7 @@ body:has(#page-content > .ps-front) {
 }
 body:has(.reel-dialog[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: no-preference) {
-  .reel-tile, .reel-tile > span, .reel-snap { transition: transform .24s ease, opacity .24s ease; }
-  .reel-tile:is(:hover,:focus-within) { transform: translateY(calc(var(--rise) - .55rem)) rotate(var(--lean)); }
+  .reel-tile > span, .reel-snap { transition: transform .24s ease, opacity .24s ease; }
   .reel-film:hover .reel-snap { transform: rotate(-8deg); }
 }
 
@@ -223,11 +226,12 @@ body:has(.reel-dialog[open]) { overflow: hidden; }
   .front-hero { padding-top: 1.3rem; }
   .front-lead h1 { font-size: clamp(4rem, 10.4svh, 5.4rem); }
   .front-lead > p { margin-block: 1rem; font-size: 1.08rem; }
-  .front-reel { padding-top: 1.55rem; }
+  .reel-rail { padding-top: 1.55rem; }
   .reel-frame { aspect-ratio: 4/5; }
 }
 @media (max-width: 1000px) {
-  .front-reel { --frame: 20.5vw; gap: 1.5vw; }
+  .front-reel { --frame: 20.5vw; }
+  .reel-rail { gap: 1.5vw; }
   .reel-tile:is(:nth-child(1),:nth-child(7)) { display: none; }
   .front-steps ol { gap: 1.5rem; }
   .front-steps li { flex-direction: column; }
@@ -256,7 +260,8 @@ body:has(.reel-dialog[open]) { overflow: hidden; }
   .front-lead > p { max-width: 37ch; margin-block: 1rem 1.32rem; font-size: 1rem; }
   .ps-front .front-start { min-height: 3.4rem; gap: .8rem; padding: .8rem 1.3rem; font-size: 1.03rem; }
   .front-notes { font-size: .75rem; gap: .2rem .65rem; margin-top: .7rem; }
-  .front-reel { --frame: min(34vw, 12.2rem); padding-block: 2.35rem 3.05rem; gap: 3.3vw; }
+  .front-reel { --frame: min(34vw, 12.2rem); }
+  .reel-rail { padding-block: 2.35rem 3.05rem; gap: 3.3vw; }
   .reel-center { width: calc(var(--frame) * 1.4); }
   .reel-tile { aspect-ratio: .68; }
   .reel-tile:is(:nth-child(2),:nth-child(6)), .reel-tile > span { display: none; }
@@ -283,4 +288,62 @@ body:has(.reel-dialog[open]) { overflow: hidden; }
   .front-notes { font-size: .72rem; }
   .story-links h3 { font-size: .95rem; }
   .reel-watch { padding-inline: .68rem; }
+}
+
+/* Eight evenly phased cards sweep along the fan, wrapping beyond the clipped edges.
+   The featured movie slides in once so its play button stays within reach. */
+@keyframes reel-pass {
+  0%    { transform: translate(-457%, -57%) rotate(13deg); }
+  12.5% { transform: translate(-345%, -35%) rotate(10deg); }
+  25%   { transform: translate(-233%, -17%) rotate(6deg); }
+  37.5% { transform: translate(-121%, -5%) rotate(3deg); }
+  50%   { transform: translate(0, 0) rotate(0deg); }
+  62.5% { transform: translate(121%, -5%) rotate(-3deg); }
+  75%   { transform: translate(233%, -17%) rotate(-6deg); }
+  87.5% { transform: translate(345%, -35%) rotate(-10deg); }
+  100%  { transform: translate(457%, -57%) rotate(-13deg); }
+}
+@keyframes reel-arrive {
+  from { transform: translateX(-50%) rotate(-5deg); }
+  to { transform: translateX(0) rotate(0deg); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reel-rail { --interval: 5.5s; }
+  .reel-center { animation: reel-arrive 1.2s cubic-bezier(.2,.72,.25,1) both; }
+  .reel-rail .reel-tile {
+    display: block; position: absolute;
+    animation: reel-pass calc(8 * var(--interval)) linear calc(-1 * var(--slot) * var(--interval)) infinite;
+  }
+  .reel-tile:nth-child(1) { --slot: 1; }
+  .reel-tile:nth-child(2) { --slot: 2; }
+  .reel-tile:nth-child(3) { --slot: 3; }
+  .reel-tile:nth-child(5) { --slot: 5; }
+  .reel-tile:nth-child(6) { --slot: 6; }
+  .reel-tile:nth-child(7) { --slot: 7; }
+  .reel-tile:nth-child(8) { --slot: 0; }
+  .reel-tile:nth-child(9) { --slot: 4; }
+  .front-reel[data-paused=true] .reel-tile,
+  .reel-rail:has(.reel-dialog[open], .reel-tile:active) .reel-tile { animation-play-state: paused; }
+  .reel-motion {
+    position: absolute; bottom: .45rem; right: max(.75rem, (100% - 77.5rem) / 2);
+    display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+    background: #fffaf2; color: var(--ps-ink); border: 1px solid #dcc5ab; cursor: pointer;
+  }
+  .reel-motion:hover { background: var(--ps-ink); color: white; }
+  /* Give the keyboard a stationary, horizontally scrollable row of real links. */
+  .reel-rail:has(.reel-tile:focus-visible) {
+    justify-content: flex-start; overflow-x: auto; scrollbar-width: thin; padding-inline: 1rem;
+  }
+  .reel-rail:has(.reel-tile:focus-visible) .reel-tile {
+    position: relative; animation-play-state: paused; transform: none !important;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  .reel-rail:has(.reel-tile:hover) .reel-tile { animation-play-state: paused; }
+}
+@media (min-width: 1001px) {
+  .reel-motion { bottom: min(4.5vw, 4.75rem); }
+}
+@media (min-width: 1750px) and (prefers-reduced-motion: no-preference) {
+  .front-reel { --frame: min(14.1vw, 17rem); }
 }

@@ -15,6 +15,7 @@ import { checkAdminVideo } from "./check-admin-video.mjs";
 import { checkAdminBundle } from "./check-admin-bundle.mjs";
 import { checkGuided } from "./check-guided.mjs";
 import { checkBundle } from "./check-bundle.mjs";
+import { checkReel } from "./check-reel.mjs";
 
 const origin = "https://pawstory.test";
 const root = process.cwd();
@@ -227,7 +228,9 @@ const browser = await chromium.launch({
 try {
   const { siteUrl } = await tsImport("../lib/brand.ts", import.meta.url);
   const { formatPrice } = await tsImport("../lib/core.ts", import.meta.url);
-  if (process.env.PAWSTORY_BROWSER_SUITE === "guided") {
+  if (process.env.PAWSTORY_BROWSER_SUITE === "reel") {
+    await checkReel(browser, dispatch, origin);
+  } else if (process.env.PAWSTORY_BROWSER_SUITE === "guided") {
     await checkGuided(browser, dispatch, origin);
   } else if (process.env.PAWSTORY_BROWSER_SUITE === "marketing") {
     await checkPixel(browser, route => serveBuild(route, siteUrl), siteUrl);
@@ -258,6 +261,7 @@ try {
       await checkBundle(browser, dispatch, origin);
       await checkFunnel(browser, dispatch, origin);
     }
+  await checkReel(browser, dispatch, origin);
   const desktop = await browser.newContext({ viewport: { width: 1440, height: 980 } });
   desktop.setDefaultTimeout(30_000);
   await desktop.route("**/*", dispatch);
@@ -457,10 +461,13 @@ try {
   await phone.goto(`${origin}/en`);
   const previewsAvailable = await phone.locator('#pricing a[href*="offer=video"]').count() > 0;
   await phone.evaluate(() => document.fonts.ready);
+  // Keep the previews stationary while Playwright scrolls to and decodes each image.
+  await phone.getByRole("button", { name: "Pause moving previews" }).tap();
   for (const image of await phone.locator("main img:visible").all()) {
     await image.scrollIntoViewIfNeeded();
     await image.evaluate((element) => element.decode());
   }
+  await phone.getByRole("button", { name: "Resume moving previews" }).tap();
   await phone.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
   await checkFit(phone);
   await phone.screenshot({ path: path.join(output, "pawstory-mobile.png"), fullPage: true });

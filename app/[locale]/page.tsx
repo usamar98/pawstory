@@ -13,11 +13,11 @@ import { homeCopy } from "../../lib/marketing/home-copy";
 import { marketingMetadata, organizationSchema, pageSchema, websiteSchema } from "../../lib/marketing/seo";
 import { StructuredData } from "../../components/marketing/structured-data";
 
-import { StoryTrailer } from "@/components/marketing/story-trailer";
-import { giftArt, giftStories, newProfile } from "@/lib/movie";
+import { StoryReel, StoryTrailer } from "@/components/marketing/story-trailer";
+import { giftArt, giftStories, isGiftStory, newProfile } from "@/lib/movie";
 import { adventureName, synopsis } from "@/lib/movie-copy";
 
-const reelArt = ["birthday", "space-explorer", "the-day-i-found-you", "movie", "pirate-treasure", "superhero", "secret-life"] as const;
+const reelArt = ["birthday", "space-explorer", "the-day-i-found-you", "movie", "pirate-treasure", "superhero", "secret-life", "golden-butterfly", "my-eyes"] as const;
 
 type PageProps = { params: Promise<{ locale: string }> };
 
@@ -73,22 +73,25 @@ export default async function HomePage({ params }: PageProps) {
             <li><Check size={15} aria-hidden="true" />{copy.guest}</li>
           </ul>
         </div>
-        <div className="front-reel">
+        <StoryReel pause={copy.pauseReel} resume={copy.resumeReel}>
           {reelArt.map(art => {
             if (art === "movie") return (
               <div className="reel-center" key={art}>
                 <StoryTrailer locale={locale} watch={copy.watch} title={video.sample} close={copy.closeMovie} />
               </div>
             );
-            const picture = <Image src={"/art/" + art + ".webp"} alt="" fill sizes="(max-width: 600px) 38vw, (max-width: 1000px) 24vw, (max-width: 1600px) 16vw, 248px" />;
+            const gift = isGiftStory(art);
+            const title = gift ? adventureName(locale, art) : copy.themes[art].title;
+            const image = gift ? giftArt[art] : art;
             return (
-              <Link key={art} className="reel-tile" href={createUrl + "&theme=" + art} aria-label={copy.themes[art].title}>
-                {picture}
-                <span aria-hidden="true">{copy.themes[art].title}<ArrowUpRight size={18} /></span>
+              <Link key={art} className="reel-tile" href={createUrl + (gift ? "&story=" : "&theme=") + art} aria-label={title}>
+                <Image src={"/art/" + image + ".webp"} alt="" fill loading="eager" fetchPriority="low"
+                  sizes="(max-width: 650px) 34vw, (max-width: 1000px) 21vw, (max-width: 1920px) 15vw, 272px" />
+                <span aria-hidden="true">{title}<ArrowUpRight size={18} /></span>
               </Link>
             );
           })}
-        </div>
+        </StoryReel>
       </section>
       <div className="ps-sticky-create"><CreatorLinks locale={locale} /></div>
 
