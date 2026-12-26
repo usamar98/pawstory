@@ -5,8 +5,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import { isId, tiers, type Locale } from "@/lib/core";
 import { phrase, videoLengthLabel } from "@/lib/messages";
 import { guide } from "@/lib/guide-copy";
-import { movieStart, moviePlanName, movieTiers, type MovieTier, type VideoTier } from "@/lib/marketing/movie-plans";
+import { movieStart, moviePlanName, type MovieTier, type VideoTier } from "@/lib/marketing/movie-plans";
 import { editorText } from "@/lib/marketing/video-editor";
+import { isActiveAdventure } from "@/lib/movie";
+import { readSetup } from "@/lib/client/video-draft";
 import { VideoStarter, type VideoStore } from "./bundle-video";
 import { Wizard } from "./wizard";
 import { VideoMaker } from "./video-maker";
@@ -67,7 +69,7 @@ export function VideoAccess({ locale, sample, store, previewEnabled }: { preview
   const [tests, setTests] = useState<AdminPlan[]>();
   const [checked, setChecked] = useState(false);
   const [adminError, setAdminError] = useState(false);
-  const [classic, setClassic] = useState(false);
+  const [resume, setResume] = useState(false);
   const [newOrder, setNewOrder] = useState(false);
   const [problem, setProblem] = useState<string>();
   useEffect(() => {
@@ -78,7 +80,12 @@ export function VideoAccess({ locale, sample, store, previewEnabled }: { preview
       const signal = AbortSignal.any?.([controller.signal, AbortSignal.timeout(10_000)]) ?? controller.signal;
       const fragment = new URLSearchParams(location.hash.slice(1));
       const fromOrder = fragment.get("order");
-      setClassic(fragment.has("resume") || new URLSearchParams(location.search).get("editor") === "classic");
+      const saved = fragment.get("resume");
+      if (isId(saved)) {
+        const draft = await readSetup(saved).catch(() => undefined);
+        if (controller.signal.aborted) return;
+        setResume(!!draft?.photo && draft.setup.duration === "30" && !!draft.setup.story?.profile && isActiveAdventure(draft.setup.story.profile.adventure) && !draft.others?.length);
+      }
       // A direct paid link always opens that order. An admin visiting the
       // general video page must never consume an old order from sessionStorage.
       if (!fromOrder) {
@@ -130,11 +137,9 @@ export function VideoAccess({ locale, sample, store, previewEnabled }: { preview
     return () => { controller.abort(); window.clearTimeout(timer); };
   }, [locale, newOrder]);
 
-  const requested = typeof window !== "undefined" && new URLSearchParams(location.search).get("tier");
-  const initial = movieTiers.find(tier => tier === requested) ?? "basic";
-  if (tests && !classic && !selectedTest() && new URLSearchParams(location.search).get("offer") === "video") {
+  if (tests && !resume && !selectedTest() && new URLSearchParams(location.search).get("offer") === "video") {
     return <Wizard locale={locale} seller={store.seller} methods={store.methods} videoAvailable={store.available}
-      enabled={previewEnabled} filmPage={{ initial, plans: tests, classic: () => setClassic(true) }} />;
+      enabled={previewEnabled} filmPage={{ plans: tests }} />;
   }
   if (tests) return <AdminVideo locale={locale} plans={tests} sample={sample} />;
   if (adminError) return <div className="movie-entitlement">
@@ -143,17 +148,16 @@ export function VideoAccess({ locale, sample, store, previewEnabled }: { preview
   </div>;
   if (!access) return <>
     {problem && <p role="alert" className="studio-error">{problem}</p>}
-    {checked && !problem ? classic ? <VideoStarter locale={locale} sample={sample} store={store} initial={initial} /> : <>
+    {checked && !problem ? resume ? <VideoStarter locale={locale} sample={null} store={store} initial="short" /> : <>
       <Wizard locale={locale} seller={store.seller} methods={store.methods} videoAvailable={store.available}
-        enabled={previewEnabled} filmPage={{ initial, classic: () => setClassic(true) }} />
-      <div className="story-example">{sample}</div>
+        enabled={previewEnabled} filmPage={{}} />
     </> : problem ?
       <a className="site-button" href={`/${locale}/recover`}>{phrase(locale, "videoRecover")}</a>
       : <p role="status">{phrase(locale, "busy")}</p>}
   </>;
   return <>
     <div className="movie-entitlement">
-      <strong>{phrase(locale, "includedVideo")} · {videoLengthLabel(locale, access.tier, access.legacy)}</strong>
+      <strong>{phrase(locale, "includedVideo")}{access.tier !== "short" && " · " + videoLengthLabel(locale, access.tier, access.legacy)}</strong>
       <a href={`/${locale}/orders/${access.orderId}`}>{phrase(locale, "openOrder")}</a>
       {access.adminOrder ? <>
         <a href={`/${locale}/create?test=bundle`}>{phrase(locale, "adminNewTest")}</a>

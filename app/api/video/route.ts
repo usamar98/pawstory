@@ -8,7 +8,7 @@ import { readPrivate } from "@/lib/server/db";
 import { beginFilm } from "@/lib/server/film";
 import { videoEnabled } from "@/lib/server/config";
 import { claimScene, deliverScene, releaseScene, requireVideoOrder, videoScheduled } from "@/lib/server/paid-video";
-import { movieChoiceSchema, maxPhotoBytes, maxSubmitBytes, normalizePhoto, parseUpload } from "@/lib/server/input";
+import { extrasSchema, movieChoiceSchema, maxPhotoBytes, maxSubmitBytes, normalizePhoto, parseUpload } from "@/lib/server/input";
 import { assertOrigin, errorResponse, ipHash, noStore, rateLimit, RequestError, session } from "@/lib/server/security";
 import { nextScene, verifyContinuation, videoForTicket, videoTicket } from "@/lib/server/video";
 import { movieSource, reserveVideo } from "@/lib/server/video-budget";
@@ -23,6 +23,10 @@ const submission = z.strictObject({
   index: z.string().regex(/^(0|[1-9]\d?)$/).default("0").transform(Number),
   motion: z.enum(videoMotions), ratio: z.enum(videoRatios),
   customMotion: z.string().optional(),
+  extras: z.string().max(256).transform((raw, ctx) => {
+    try { return JSON.parse(raw) as unknown; }
+    catch { ctx.addIssue({ code: "custom", message: "Invalid extras" }); return z.NEVER; }
+  }).pipe(extrasSchema).optional(),
   story: z.string().max(8192).transform((raw, ctx) => {
     try { return JSON.parse(raw) as unknown; }
     catch { ctx.addIssue({ code: "custom", message: "Invalid movie" }); return z.NEVER; }
@@ -36,8 +40,8 @@ export async function POST(request: Request) {
     if (!videoEnabled()) throw new RequestError("unavailable", 503);
     const ip = ipHash(request);
     const continuation = request.headers.get("x-pawstory-next");
-    const { tier, adminOrder, legacy, groupSize, projectId, book, bookReady } = source.adminTest === undefined ? await requireVideoOrder(source.orderId)
-      : { tier: await requireAdminVideo(source.adminTest), adminOrder: false, legacy: false, book: false, bookReady: false, groupSize: undefined, projectId: undefined };
+    const { tier, extras, adminOrder, legacy, groupSize, projectId, book, bookReady } = source.adminTest === undefined ? await requireVideoOrder(source.orderId)
+      : { tier: await requireAdminVideo(source.adminTest), adminOrder: false, extras: undefined, legacy: false, book: false, bookReady: false, groupSize: undefined, projectId: undefined };
     if (source.orderId && !adminOrder) {
       if (continuation) await rateLimit("video:continuation:" + ip, 45, 300, "burstLimit");
       else await rateLimit("video:ingress:" + ip, 12, 300, "burstLimit");
@@ -67,7 +71,9 @@ export async function POST(request: Request) {
       form.getAll("customMotion").length !== (motion === "custom" ? 1 : 0) || (motion === "custom" && !customMotion)) {
       throw new RequestError("badMotion", 422);
     }
-    const plan = { ...source, id, motion, ratio, duration, index, groupSize: adminGroup ? 1 + companions : groupSize, story, ...(customMotion && { customMotion }) };
+    if (input.data.extras && (!source.adminTest || tier !== "short" || !story?.profile ||
+      input.data.extras.films.some(id => id === story.profile?.concept))) throw new RequestError("invalid", 422);
+    const plan = { ...source, extras: source.adminTest ? input.data.extras : extras, id, motion, ratio, duration, index, groupSize: adminGroup ? 1 + companions : groupSize, story, ...(customMotion && { customMotion }) };
     if (index >= sceneCount(duration) || !!anchor !== needsAnchor(plan) || form.getAll("anchor").length > 1) {
       throw new RequestError("invalid", 422);
     }

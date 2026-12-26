@@ -15,6 +15,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { MusicPicker, musicReady, type Soundtrack } from "./music-picker";
 import { compressPhoto, photoTypes } from "@/lib/client/photos";
 import { VideoError, type VideoProblem } from "@/lib/client/pet-video";
+import { ExtraDownloads } from "./movie-downloads";
 import { runMovie, type MovieStage } from "@/lib/client/run-movie";
 import type { VideoDraft } from "@/lib/client/video-draft";
 import type { EditorText } from "@/lib/marketing/video-editor";
@@ -170,7 +171,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
   function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (task.current || !permission || (!photo && !groupSize && !useBook) || locked || !ready || blocked) return;
-    const plan = { id: crypto.randomUUID(), duration, motion, story, ratio, index: 0, customMotion: custom };
+    const plan = { id: crypto.randomUUID(), extras: guided?.extras, duration, motion, story, ratio, index: 0, customMotion: custom };
     void run({ kind: "new", photo: useBook ? undefined : photo?.file, others: guided?.others, plan, ...sound });
   }
 
@@ -195,8 +196,9 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
         <h2 className="ps-display">{partial ? t.partial : t.ready}</h2>
         <p>{t.save}</p>
         <a className="site-button" ref={download} href={result} download={`${brandName}.mp4`}>
-          <Download size={18} aria-hidden="true" />{t.download} · {done * spec.seconds} s · MP4
+          <Download size={18} aria-hidden="true" />{t.download} · {tier !== "short" && done * spec.seconds + " s · "}MP4
         </a>
+        {draft && !partial && (draft.photoCount || draft.extraScripts?.length) ? <ExtraDownloads draft={draft} locale={locale}/> : null}
         {draft && (editing ? <fieldset className="movie-remix" disabled={!!stage}>
           <legend>{t.changeMusic}</legend>
           <p>{t.remixHelp}</p>

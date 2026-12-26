@@ -10,6 +10,8 @@ export type VideoDraft = {
   updated: number;
   batch?: boolean;
   screenplay?: import("../movie").Screenplay;
+  extraScripts?: import("../movie").Screenplay[];
+  photoCount?: number;
   rendered?: number;
   startedAt?: number;
   next?: string;

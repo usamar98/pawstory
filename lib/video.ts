@@ -29,6 +29,7 @@ export function filmSpec(duration: VideoDuration, story = false) {
   return { seconds, count: Number(duration) / seconds, resolution: hd ? "1080p" : "720p", cents: hd ? seconds * 6 : 10 } as const;
 }
 export type FilmStatus = {
+  extraScripts?: Screenplay[]; photoCount?: number;
   id: string; duration: VideoDuration; ratio: VideoRatio; motion: VideoMotion; music: VideoMusic;
   screenplay?: Screenplay; ready: number[]; startedAt: number;
 };
@@ -40,6 +41,7 @@ export const videoMusic = [...videoScores, "silent", "upload"] as const;
 export type VideoDuration = (typeof legacyDurations)[number];
 export type VideoMusic = (typeof videoMusic)[number];
 export type FilmChoice = {
+  extras?: import("./movie-extras").MovieExtras;
   id: string; duration: (typeof supportedFilms)[number]; ratio: VideoRatio; motion: VideoMotion;
   story?: MovieChoice; customMotion?: string; pet: number; music: VideoMusic; permission: true;
 };
@@ -56,6 +58,7 @@ export type VideoCapacity = {
   falCents?: number | null;
 };
 export type VideoPlan = {
+  extras?: import("./movie-extras").MovieExtras;
   id: string; motion: VideoMotion; customMotion?: string; ratio: VideoRatio; duration: VideoDuration; index: number;
   orderId?: string; adminTest?: string; groupSize?: number; story?: MovieChoice;
 };

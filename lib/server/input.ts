@@ -2,7 +2,8 @@ import "server-only";
 import sharp from "sharp";
 import { z } from "zod";
 import { bookOffers, locales, petLimits, storedThemes, styles, themes, tiers, traits } from "@/lib/core";
-import { moviePlans, movieTiers } from "@/lib/marketing/movie-plans";
+import { maxExtraFilms } from "@/lib/movie-extras";
+import { findFilm, films } from "@/lib/occasion-films";
 import { maxComicPhotos, maxComicUploadBytes } from "@/lib/photo-limits";
 import { adventures, storedAdventures, isActiveAdventure, baseTheme, occasions, recipients, narrators, promptLimit, validProfile, validStory } from "@/lib/movie";
 import { motionLimit, motionText, supportedFilms, videoMotions, videoMusic, videoRatios } from "@/lib/video";
@@ -22,10 +23,15 @@ const detail = (max: number) => z.string().trim().max(max).regex(/^[^\p{Cc}<>]*$
 const gift = z.strictObject({
   recipient: z.enum(recipients), occasion: z.enum(occasions), message: detail(200).default(""),
 }).optional();
+const concept = z.enum(films.map(f => f.id));
+export const extrasSchema = z.strictObject({
+  photos: z.boolean(), films: z.array(concept).max(maxExtraFilms).refine(ids => new Set(ids).size === ids.length),
+});
 const storedMovieChoiceSchema = z.strictObject({
   voice: z.enum(narrators), subtitles: z.boolean(),
   profile: z.strictObject({
-    gift,
+    gift, concept: concept.optional(), gender: z.enum(["boy", "girl"]).optional(),
+    breed: detail(60).optional(), birthDate: z.iso.date().refine(date => date >= "1900-01-01" && date <= new Date().toISOString().slice(0, 10)).optional(),
     companions: z.array(z.strictObject({
       name: detail(35).refine(Boolean), species: z.enum(["cat", "dog"]), personality: detail(100).default(""),
     })).min(1).max(petLimits.premium - 1).optional(),
@@ -33,7 +39,7 @@ const storedMovieChoiceSchema = z.strictObject({
     adventure: z.enum(storedAdventures).default("original"), style: z.enum([...styles, "realistic"]),
     personality: detail(100).default(""), toy: detail(60).default(""), owner: detail(35).default(""),
     memory: detail(200).default(""), idea: detail(promptLimit).default(""),
-  }).refine(validProfile).optional(),
+  }).refine(validProfile).refine(p => !p.concept || findFilm(p.concept)?.adventure === p.adventure).optional(),
 });
 export const movieChoiceSchema = storedMovieChoiceSchema.refine(v => !v.profile || isActiveAdventure(v.profile.adventure));
 const projectFields = z.object({
@@ -48,26 +54,27 @@ export const projectSchema = projectFields.refine(({ adventure, theme, idea }) =
 export const storedProjectSchema = projectFields.extend({ theme: z.enum(storedThemes), adventure: z.enum(storedAdventures).optional() });
 export const storedFilmChoiceSchema = z.strictObject({
   id: z.uuid().toLowerCase(), permission: z.literal(true), duration: z.enum(supportedFilms), ratio: z.enum(videoRatios),
-  story: storedMovieChoiceSchema.optional(), motion: z.enum(videoMotions), customMotion: z.string().max(motionLimit).optional(),
+  extras: extrasSchema.optional(), story: storedMovieChoiceSchema.optional(), motion: z.enum(videoMotions), customMotion: z.string().max(motionLimit).optional(),
   pet: z.int().min(0).max(1), music: z.enum(videoMusic),
 }).refine(value => !value.story || value.motion === "tilt")
   .refine(value => value.motion === "custom" ? !!motionText(value.customMotion ?? "") : value.customMotion === undefined);
 export const filmChoiceSchema = storedFilmChoiceSchema.safeExtend({ story: movieChoiceSchema.optional() });
 
 export const checkoutSchema = z.strictObject({
-  offer: z.enum(bookOffers), video: filmChoiceSchema.refine(v => !v.story?.profile).optional(),
+  offer: z.enum(bookOffers), video: filmChoiceSchema.refine(v => !v.story?.profile && !v.extras).optional(),
   projectId: z.uuid().toLowerCase(), tier: z.enum(tiers), email: z.email().max(254).transform((email) => email.toLowerCase()),
   consent: z.literal(true), dedication: text(200),
 });
 export const adminComicSchema = checkoutSchema.pick({ projectId: true, tier: true, dedication: true, video: true }).extend({ offer: z.enum(bookOffers).optional() }).strict();
 export const videoCheckoutSchema = checkoutSchema.pick({ email: true, consent: true }).extend({
-  tier: z.enum(movieTiers).default("basic"),
+  tier: z.literal("short").default("short"),
   offer: z.literal("video"), species: z.enum(["cat", "dog"]), locale: z.enum(locales), video: filmChoiceSchema,
-}).strict().refine(({ tier, video }) =>
-  video.duration === moviePlans[tier].duration && (tier !== "short" || !!video.story) &&
-  (tier === "premium" || !video.story?.profile?.companions)
-).refine(({ video, locale, species }) => !video.story ||
-  (video.story.profile?.locale === locale && video.story.profile.species === species));
+}).strict().refine(({ video, locale, species }) => {
+  const profile = video.story?.profile;
+  return video.duration === "30" && video.pet === 0 && !!profile && !profile.companions &&
+    profile.locale === locale && profile.species === species &&
+    !video.extras?.films.some(id => id === profile.concept);
+});
 export const recoverySchema = z.object({ locale: z.enum(locales), email: z.email().max(254).transform((email) => email.toLowerCase()) });
 export const attributionSchema = z.object({
   landing: z.string().regex(/^\/[a-z0-9/-]{0,190}$/i).optional(),

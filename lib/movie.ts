@@ -3,10 +3,11 @@ import { themes, type ActiveTheme, type Locale, type Style } from "./core";
 export const giftStories = ["found-me", "golden-butterfly", "human-birthday", "favorite-person", "first-adventure", "talk", "my-eyes", "by-your-side"] as const;
 export type GiftStory = (typeof giftStories)[number];
 export const recipients = ["myself", "partner", "family", "friend"] as const;
-export const occasions = ["celebration", "memorial", "adoption", "everyday"] as const;
+export const occasions = ["celebration", "memorial", "adoption", "everyday", "halloween", "other"] as const;
 export type GiftDetails = { recipient: (typeof recipients)[number]; occasion: (typeof occasions)[number]; message: string };
 export const suggestedStory: Record<GiftDetails["occasion"], GiftStory> = {
   celebration: "human-birthday", memorial: "by-your-side", adoption: "found-me", everyday: "favorite-person",
+  halloween: "first-adventure", other: "my-eyes",
 };
 export const giftArt: Record<GiftStory, string> = {
   "found-me": "the-day-i-found-you", "golden-butterfly": "watercolor", "human-birthday": "birthday",
@@ -31,6 +32,8 @@ export type MovieProfile = {
   companions?: MovieCompanion[];
   locale: Locale; name: string; species: "dog" | "cat"; adventure: Adventure; style: Style | "realistic";
   gift?: GiftDetails;
+  concept?: import("./occasion-films").ConceptId;
+  gender?: "boy" | "girl"; birthDate?: string; breed?: string;
   personality: string; toy: string; memory: string; owner: string; idea: string;
 };
 export type MovieChoice = { voice: (typeof narrators)[number]; subtitles: boolean; profile?: MovieProfile };

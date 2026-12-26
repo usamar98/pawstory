@@ -12,7 +12,7 @@ import { adventureName } from "@/lib/movie-copy";
 type Cast = { name: string; src: string }[];
 const palettes = ["#522239", "#203553", "#8d2926", "#24544d", "#174159", "#773026", "#282442", "#523344"];
 
-async function paint(canvas: HTMLCanvasElement, cast: Cast, locale: Locale, story: Adventure) {
+async function paint(canvas: HTMLCanvasElement, cast: Cast, locale: Locale, story: Adventure, customTitle?: string) {
   const images = await Promise.all(cast.map(async ({ src }) => {
     const picture = new Image();
     picture.src = src;
@@ -63,7 +63,7 @@ async function paint(canvas: HTMLCanvasElement, cast: Cast, locale: Locale, stor
   const space = 142 / lines.length;
   ctx.font = 'bold ' + Math.min(68, space * .87) + 'px "DM Sans", sans-serif';
   lines.forEach((line, i) => ctx.fillText(line, 600, 980 + space * (i + .82), 1050));
-  const title = adventureName(locale, story);
+  const title = customTitle ?? adventureName(locale, story);
   ctx.font = '135px "Instrument Serif", Georgia, serif';
   const words = title.split(" ");
   let split = 1;
@@ -81,20 +81,20 @@ async function paint(canvas: HTMLCanvasElement, cast: Cast, locale: Locale, stor
   return canvas.toDataURL("image/jpeg", .94);
 }
 
-export function PhotoPoster({ locale, cast, story }: { locale: Locale; cast: Cast; story: Adventure }) {
+export function PhotoPoster({ locale, cast, story, customTitle, downloadOnly }: { locale: Locale; cast: Cast; story: Adventure; customTitle?: string; downloadOnly?: boolean }) {
   const poster = useRef<HTMLCanvasElement>(null);
   const [image, setImage] = useState<string>();
   const [failed, fail] = useState(false);
   const data = JSON.stringify(cast);
   useEffect(() => {
     let active = true;
-    void paint(poster.current!, JSON.parse(data), locale, story)
+    void paint(poster.current!, JSON.parse(data), locale, story, customTitle)
       .then(value => { if (active) setImage(value); })
       .catch(() => { if (active) fail(true); });
     return () => { active = false; };
-  }, [locale, data, story]);
+  }, [locale, data, story, customTitle]);
   return <div className="story-print">
-    <canvas width={1200} height={1600} ref={poster} aria-label={cast.map(p => p.name).join(", ") + " · " + adventureName(locale, story)} />
+    <canvas hidden={downloadOnly} width={1200} height={1600} ref={poster} aria-label={cast.map(p => p.name).join(", ") + " · " + (customTitle ?? adventureName(locale, story))} />
     {failed ? <p role="alert">{phrase(locale, "photoInvalid")}</p> : image ?
       <a className="site-button secondary" download="MyPawStory.jpg" href={image}><Download size={16}/>{guide(locale, "savePoster")}</a> :
       <span role="status">{phrase(locale, "busy")}</span>}

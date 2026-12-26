@@ -5,6 +5,7 @@
 @import "./base.css";
 @import "./guided.css";
 @import "./home.css";
+@import "./cinema.css";
 
 #page-content:focus { outline: none; }
 [id] { scroll-margin-top: 24px; }

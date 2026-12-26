@@ -82,7 +82,11 @@ export function adventureName(locale: Locale, key: Adventure) {
   return isGiftStory(key) || key === "world" || key === "letter" || key === "royal" || key === "original" || key === "superhero" || key === "birthday" || key === "secret-life"
     ? movieWord(locale, key) : themeName(locale, key);
 }
+import { filmTitle, findFilm } from "./occasion-films";
+
 export function movieTitle(profile: MovieProfile) {
+  const film = findFilm(profile.concept);
+  if (film) return filmTitle(profile.locale, film);
   const cast = [profile.name.trim(), ...(profile.companions ?? []).map(pet => pet.name)].filter(Boolean);
   return [cast.join(", "), adventureName(profile.locale, profile.adventure)].filter(Boolean).join(" · ");
 }

@@ -5,7 +5,7 @@ import { tsImport } from "tsx/esm/api";
 import { hdFixture } from "./hd-fixture.mjs";
 
 export async function checkGuided(browser, dispatch, origin) {
-  const { locales, formatPrice, formatUSD, offers } = await tsImport("../lib/core.ts", import.meta.url);
+  const { locales, formatPrice, formatUSD, bookOffers } = await tsImport("../lib/core.ts", import.meta.url);
   const { giftStories } = await tsImport("../lib/movie.ts", import.meta.url);
   const { adventureName } = await tsImport("../lib/movie-copy.ts", import.meta.url);
   const { guide } = await tsImport("../lib/guide-copy.ts", import.meta.url);
@@ -70,15 +70,119 @@ export async function checkGuided(browser, dispatch, origin) {
   };
   const answer = i => page.locator(".story-answers button").nth(i).click();
   try {
-    for (let i = 0; i < 15; i++) {
-      const locale = i === 9 ? "es-es" : locales[i % locales.length], story = giftStories[i % giftStories.length];
-      admin = [5,7,10,12,14].includes(i);
-      const count = [1, 1, 2, 5, 1, 2, 1, 1, 5, 1, 5, 1, 1, 1, 1][i];
-      const offer = ["comic", "video", "bundle", "premium", "video", "bundle", "comic", "video", "video", "video", "video", "bundle", "video", "video", "video"][i];
-      const moviesOnly = i === 1 || i >= 8;
-      const premium = i === 8 || i === 9 || i === 10;
-      const short = i === 13 || i === 14;
-      const entry = moviesOnly ? "pet-video-maker?offer=video&tier=" + (short ? "short" : i === 9 ? "premium" : "basic") : "create" + (admin ? "?test=bundle" : "");
+    const { occasions } = await tsImport("../lib/movie.ts", import.meta.url);
+    const { occasionFilms } = await tsImport("../lib/occasion-films.ts", import.meta.url);
+    for (const [i,locale] of [...locales,"en"].entries()) {
+      admin = i === locales.length;
+      const selected = occasions[i % occasions.length];
+      const before = orders.length, covers = previews.length;
+      const progress = async (name, number) => {
+        await at(name);
+        assert.equal(await page.locator(".story-progress progress").getAttribute("value"),String(number));
+        assert.equal(await page.locator(".story-progress progress").getAttribute("max"),"11");
+        assert.equal(await page.locator(".story-progress span").last().textContent(),number+" / 11");
+        assert.equal(await page.locator(".story-classic,.story-trailers,.story-example,[name=movie-tier]").count(),0);
+      };
+      await page.setViewportSize({width:[1440,320,390,768,360,390,1200][i],height:900});
+      await page.goto(origin + "/" + locale + "/pet-video-maker?offer=video&tier=premium");
+      await progress("recipient",1); await answer(1);
+      await progress("occasion",2); await page.locator("[data-answer="+selected+"]").click();
+      await progress("story",3);
+      const cards = page.locator(".cinema-grid article");
+      assert.equal(await cards.count(),6);
+      assert.equal(await cards.locator("small").count(),3);
+      const positions = await cards.evaluateAll(items=>items.map(n=>n.offsetTop));
+      assert.equal(new Set(positions).size,3);
+      assert.equal(await page.locator(".cinema .story-drawer").evaluate(n=>n.open),true);
+      assert.deepEqual(await cards.locator("video").evaluateAll(v=>v.map(item=>item.getAttribute("src"))),
+        occasionFilms(selected).map(f=>"/teasers/"+f.id+".mp4"));
+      await cards.first().locator(".cinema-preview").click();
+      await page.waitForFunction(()=>document.querySelector(".cinema video")?.currentTime>0);
+      const film = occasionFilms(selected)[1];
+      if (i<2) await page.locator(".cinema").screenshot({path:"test-results/cinema-shelf-"+locale+".png"});
+      await page.locator("[data-film="+film.id+"]").click();
+      await progress("photo",4);
+      const pick = page.locator(".studio-drop input");
+      const images = ["public/art/milo-run.webp","public/art/real-pet.webp"];
+      await pick.setInputFiles([...images, "public/art/milo-coast.webp"]);
+      await page.locator(".cinema [role=alert]").waitFor();
+      assert.equal(await page.locator(".studio-photo").count(),0);
+      await pick.setInputFiles(images);
+      await page.locator(".studio-photo").nth(1).waitFor();
+      assert.equal(await pick.count(),0);
+      assert.equal(await page.locator('.studio-photo[data-selected="true"]').count(),1);
+      assert.equal(await page.locator(".studio-actions button").count(),0);
+      await page.locator(".studio-photo-choice").last().click();
+      await page.locator(".studio-checkbox input").check(); await next();
+      await progress("species",5); await answer(0); await page.fill("[name=pet-name]","Bella"); await next();
+      await progress("about",6); await page.click("[data-gender=girl]"); await page.fill("[name=birthday]","2021-03-10"); await next();
+      await progress("breed",7);
+      await page.fill("[name=breed]","Cor");
+      assert.ok(await page.locator('datalist option[value="Corgi"]').count());
+      await page.locator("[data-breed=mixed]").click();
+      await page.locator("[data-breed=none]").click();
+      await page.fill("[name=breed]","Corgi"); await next();
+      await progress("personality",8); await page.fill("[name=memory]","The garden"); await page.fill("[name=message]","For you"); await next();
+      await progress("onSet",9);
+      const poster = page.locator(".story-print a[download]");
+      await poster.waitFor();
+      assert.deepEqual(await poster.evaluate(async a=>{const img=new Image();img.src=a.href;await img.decode();return [img.width,img.height];}),[1200,1600]);
+      if (i===0) {
+        await page.click(".cinema-print button"); await progress("photo",4); await next(); await progress("onSet",9);
+      }
+      assert.equal((await page.locator(".cinema-poster").textContent()).includes(formatUSD(locale,4900)),!admin);
+      if (i<2) await page.locator(".cinema").screenshot({path:"test-results/cinema-poster-"+locale+".png"});
+      await next(); await progress("extras",10);
+      assert.equal(await page.locator("input[name=photo-pack]").isChecked(),false);
+      const films = [];
+      if (i!==2) {
+        await page.check("input[name=photo-pack]");
+        await page.click(".cinema-option button[aria-expanded]");
+        const items = page.locator("input[name=extra-film]");
+        assert.equal(await items.count(),5);
+        for(let j=0;j<3;j++) { await items.nth(j).check(); films.push(await items.nth(j).inputValue()); }
+        assert.equal(await items.last().isDisabled(),true);
+        await page.click(".cinema-option button[aria-expanded]");
+      }
+      if (i<2) await page.locator(".cinema").screenshot({path:"test-results/cinema-extras-"+locale+".png"});
+      assert.equal(orders.length,before);
+      await next(); await progress("summary",11);
+      if (admin) {
+        assert.equal(await page.locator("input[type=email]").count(),0);
+        await page.route("**/api/video",r=>r.fulfill({status:422,json:{error:"invalid"}}));
+        await page.locator(".movie-permission input").check();
+        const sent=page.waitForRequest(req=>req.method()==="POST" && new URL(req.url()).pathname==="/api/video");
+        await page.locator(".movie-submit").click();
+        const req=await sent, body=await payload(req);
+        assert.equal(req.headers()["x-pawstory-admin-video"],"w".repeat(43));
+        assert.equal(body.get("duration"),"30");
+        assert.deepEqual(JSON.parse(body.get("extras")),{photos:true,films});
+        assert.equal(orders.length,before);
+      } else {
+        assert.equal(await page.locator(".cinema-total b").textContent(),formatUSD(locale,i===2?4900:13250));
+        assert.equal(await page.locator(".cinema-summary dl div").count(),i===2?2:6);
+        if (i<2) await page.locator(".cinema").screenshot({path:"test-results/cinema-summary-"+locale+".png"});
+        await page.locator(".movie-starter input[type=email]").fill("buyer@example.invalid");
+        for(const checkbox of await page.locator(".movie-permission input[required]").all())await checkbox.check();
+        await page.locator(".movie-starter button[type=submit]").click();
+        await page.locator(".movie-starter [role=alert]").waitFor();
+        assert.equal(orders.length,before+1);
+        const order=orders.at(-1);
+        assert.deepEqual([order.offer,order.tier,order.photos,order.video.duration],["video","short",1,"30"]);
+        const profile=order.video.story.profile;
+        assert.deepEqual([profile.name,profile.gender,profile.birthDate,profile.breed,profile.concept,profile.gift.occasion],
+          ["Bella","girl","2021-03-10","Corgi",film.id,selected]);
+        assert.deepEqual(order.video.extras,{photos:i!==2,films});
+      }
+      assert.equal(previews.length,covers);
+      console.log("Movie checkout",locale,selected,admin?"admin":"customer");
+    }
+    for (const [i,story] of giftStories.entries()) {
+      const locale = locales[i % locales.length];
+      admin = [5,7].includes(i);
+      const count = [1,1,2,5,1,2,1,1][i];
+      const offer = ["comic","bundle","bundle","premium","comic","bundle","comic","premium"][i];
+      const entry = "create" + (admin ? "?test=bundle" : "");
       const base = origin + "/" + locale;
       const before = previews.length, sales = orders.length;
       const width = [1440,320,390,768,360,1280,414,390,390,1440,390,390,320,390,1280][i];
@@ -93,7 +197,6 @@ export async function checkGuided(browser, dispatch, origin) {
       assert.equal(await page.locator('input[value="heaven"]').count(), 0);
       assert.equal(await page.locator('.story-shelf label:has(input[value="golden-butterfly"]) strong').innerText(), adventureName(locale, "golden-butterfly"));
       if (i === 4) await page.locator('.story-shelf label:has(input[value="by-your-side"]) small').waitFor();
-      assert.equal(await page.locator(".story-trailers video").count(), 2);
       await page.locator('[name=gift-story][value="' + story + '"]').check();
       if (i < 2) await page.locator(".story-guide").screenshot({ path: "test-results/stories-" + locale + ".png" });
       await next(); await at("photo");
@@ -102,11 +205,11 @@ export async function checkGuided(browser, dispatch, origin) {
         await page.locator(".studio-drop input").last().setInputFiles("public/art/milo-run.webp");
         await page.locator(".studio-photo").nth(n).waitFor();
       }
-      if (i === 1) {
+      if (i === 1 && count === 1) {
         await page.locator(".studio-drop input").first().setInputFiles("public/art/real-pet.webp");
         await page.locator(".studio-photo").nth(1).waitFor();
         await page.locator(".studio-photo-choice").last().click();
-        assert.equal(await page.locator('.studio-photo[data-selected="true"]').count(), 1);
+        assert.equal(await page.locator('.studio-photo[data-selected="true"]').count(), 2);
         assert.equal(await page.locator(".studio-photo-choice").last().getAttribute("aria-pressed"), "true");
       }
       await page.locator(".studio-checkbox input").check();
@@ -131,75 +234,13 @@ export async function checkGuided(browser, dispatch, origin) {
       assert.equal(orders.length, sales);
       if (i < 4) await page.locator(".story-guide").screenshot({ path: "test-results/poster-" + locale + ".png" });
       await next(); await at("choices");
-      if (moviesOnly) {
-        const options = page.locator("input[name=movie-tier]");
-        assert.equal(await options.count(), 3);
-        assert.equal(await page.locator("input[name=story-product]").count(), 0);
-        assert.equal(await page.locator("input[name=movie-tier]:checked").inputValue(), short ? "short" : premium ? "premium" : "basic");
-        assert.equal(await options.first().isDisabled(), count > 1);
-        if (i === 9) {
-          await options.nth(1).check();
-          assert.equal(await page.locator(".story-guide .story-classic").count(), 1);
-          await options.last().check();
-          assert.equal(await page.locator(".story-guide .story-classic").count(), 0);
-        }
-        for (const [index, cents] of [1900,2900,4900].entries()) {
-          assert.equal((await page.locator(".story-products label").nth(index).textContent()).includes(formatUSD(locale, cents)), !admin);
-        }
-        if (i === 11) await page.locator(".story-guide .story-classic").click();
-        else await next();
-      } else {
-        for (const product of offers) {
-          const card = page.locator('.story-products label:has(input[value="' + product + '"])');
-          assert.equal((await card.textContent()).includes(formatPrice(locale, product)), !admin);
-        }
-        if (count > 1) assert.ok(await page.locator('[value=video]').isDisabled());
-        if (count === 5) assert.ok(await page.locator('[value=bundle]').isDisabled());
-        await page.locator('[name=story-product][value="' + offer + '"]').check();
-        await next();
+      for (const product of bookOffers) {
+        const card = page.locator('.story-products label:has(input[value="' + product + '"])');
+        assert.equal((await card.textContent()).includes(formatPrice(locale, product)), !admin);
       }
-      if (offer === "video") {
-        await page.locator(".story-review").waitFor();
-        if (admin) {
-          await page.locator(".movie-submit").waitFor();
-          assert.equal(await page.locator("input[type=email]").count(), 0);
-          if (moviesOnly) {
-            await page.route("**/api/video", route => route.fulfill({ status: 422, json: { error: "invalid" } }));
-            await page.locator(".movie-permission input").check();
-            const sent = page.waitForRequest(req => req.method() === "POST" && new URL(req.url()).pathname === "/api/video");
-            await page.locator(".movie-submit").click();
-            const req = await sent;
-            const body = await payload(req);
-            assert.equal(req.headers()["x-pawstory-admin-video"], (short ? "w" : premium ? "y" : "x").repeat(43));
-            assert.equal(body.getAll("photo").length, count);
-            assert.equal(body.get("duration"), short ? "30" : premium ? "120" : "60");
-            assert.equal(previews.length, before);
-          }
-          assert.equal(orders.length, sales);
-          continue;
-        }
-        await page.locator(".story-review summary").first().click();
-        await page.locator("[name=narrator]").selectOption("deep");
-        await page.locator("[name=subtitles]").uncheck();
-        await page.locator(".story-review input[type=email]").fill("tester@example.invalid");
-        for (const check of await page.locator(".movie-permission input").all()) await check.check();
-        await page.locator(".movie-starter button[type=submit]").click();
-        await page.locator(".movie-starter [role=alert]").waitFor();
-        const order = orders.at(-1);
-        assert.equal(order.locale, locale);
-        assert.equal(order.video.story.profile.locale, locale);
-        assert.equal(order.video.story.profile.adventure, story);
-        assert.equal(order.video.story.profile.gift.message, "For you ♥");
-        assert.equal(order.video.story.voice, "deep");
-        assert.equal(order.video.story.subtitles, false);
-        assert.equal(order.video.duration, short ? "30" : premium ? "120" : "60");
-        assert.equal(order.tier, short ? "short" : premium ? "premium" : "basic");
-        assert.equal(order.photos, count);
-        assert.deepEqual((order.video.story.profile.companions ?? []).map(p => p.name),
-          Array.from({length:count-1}, (_,n) => "Milo" + (n+1)));
-        if (i === 4) assert.equal(order.video.music, "gentle");
-        assert.equal(previews.length, before);
-      } else {
+      if (count === 5) assert.ok(await page.locator('[value=bundle]').isDisabled());
+      await page.locator('[name=story-product][value="' + offer + '"]').check();
+      await next();
         await page.locator(".studio-book img").first().waitFor();
         const request = previews.at(-1);
         assert.equal(request.admin, admin ? "1" : undefined);
@@ -223,7 +264,6 @@ export async function checkGuided(browser, dispatch, origin) {
           assert.equal(order.video.duration, offer === "premium" ? "120" : "60");
           assert.deepEqual(order.video.story, { voice: "warm", subtitles: true });
         }
-      }
       assert.equal(orders.length, sales + 1);
       assert.equal(orders.at(-1).offer, offer);
       console.log(locale, story, count, offer, admin ? "admin" : "customer");

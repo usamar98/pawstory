@@ -38,11 +38,13 @@ async function finishedFilm(id: string) {
   const expires = Math.min(film.startedAt, Date.parse(data.created_at)) + oneDay * 1000;
   if (!(expires > Date.now()) || !film.id || !Array.isArray(film.shots)) return;
   const { count } = filmSpec(film.duration, !!film.screenplay);
-  if (film.shots.length !== count || film.shots.some(entry => typeof entry !== "string")) return;
+  // Extras are private to the buyer. A gift link grants only the main film.
+  const total = count * (1 + (film.extraScripts?.length ?? 0));
+  if (film.shots.length !== total || film.shots.some(entry => typeof entry !== "string")) return;
   if (film.screenplay && film.screenplay.voice !== "off" &&
-    (film.speech?.length !== count || film.speech.some(entry => typeof entry !== "string"))) return;
+    (film.speech?.length !== total || film.speech.some(entry => typeof entry !== "string"))) return;
   const info: GiftFilm = { duration: film.duration, screenplay: film.screenplay, music: film.music, expires };
-  return { info, id: film.id, shots: film.shots, speech: film.speech };
+  return { info, id: film.id, shots: film.shots.slice(0, count), speech: film.speech?.slice(0, count) };
 }
 
 export async function manageGift(id: string, publish?: boolean): Promise<GiftState> {

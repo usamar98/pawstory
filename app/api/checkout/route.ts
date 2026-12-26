@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { sessionOrigin } from "@/lib/brand";
 import { brandName, fulfillmentTier, type Locale } from "@/lib/core";
-import { moviePlanName } from "@/lib/marketing/movie-plans";
+import { cinema } from "@/lib/cinema-copy";
+import { additionalFilmCents, photoPackCents } from "@/lib/movie-extras";
+import { moviePlanName, moviePlans } from "@/lib/marketing/movie-plans";
 import { offerName } from "@/lib/messages";
 import { recordOffer } from "@/lib/server/order-offer";
 import { videoOrder } from "@/lib/server/video-order";
@@ -52,7 +54,7 @@ export async function POST(request: Request) {
     const { offer, email, projectId, video, locale, market, orderId, sessionId, petCount, amount, movieTier } = standalone
       ? await videoOrder(request, hash) : await bookOrder(request, hash);
     const stripe = stripeClient();
-    await recordOffer(orderId, locale, offer, !!sessionId, petCount, movieTier);
+    await recordOffer(orderId, locale, offer, !!sessionId, petCount, movieTier, video?.extras);
     if (offer !== "comic") await bindBundleVideo(orderId, hash, ipHash(request), !!sessionId, video);
     const orderUrl = `/${locale}/orders/${orderId}`;
     const marketing = async (checkout: Stripe.Checkout.Session, fresh: boolean) => {
@@ -76,16 +78,16 @@ export async function POST(request: Request) {
 
     const metadata = { order_id: orderId, offer, ...(movieTier && { movie_tier: movieTier }) };
     const siteUrl = sessionOrigin(new URL(request.url).origin);
+    const line = (name: string, unit_amount: number, quantity = 1) => ({
+      quantity, price_data: { currency: market.currency, unit_amount, product_data: { name: brandName + " · " + name } },
+    });
+    const items = movieTier ? [line(moviePlanName(locale, movieTier), moviePlans[movieTier].cents)] :
+      [line(offerName(locale, offer), amount)];
+    if (video?.extras?.photos) items.push(line(cinema(locale, "pack"), photoPackCents));
+    if (video?.extras?.films.length) items.push(line(cinema(locale, "moreFilms"), additionalFilmCents, video.extras.films.length));
     const checkout = await createComicCheckout(stripe, {
       mode: "payment", adaptive_pricing: { enabled: false },
-      line_items: [{
-        quantity: 1,
-        price_data: {
-          currency: market.currency,
-          unit_amount: amount,
-          product_data: { name: `${brandName} · ${movieTier ? moviePlanName(locale, movieTier) : offerName(locale, offer)}` },
-        },
-      }],
+      line_items: items,
       client_reference_id: orderId, metadata, payment_intent_data: { metadata },
       customer_email: email, locale: checkoutLanguages[locale],
       success_url: siteUrl + orderUrl, cancel_url: offer === "video" ? `${siteUrl}/${locale}/pet-video-maker#resume=${projectId}` : `${siteUrl}/${locale}/create?preview=${projectId}&offer=${offer}`,

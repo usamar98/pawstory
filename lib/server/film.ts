@@ -89,18 +89,24 @@ async function advance(row: Row) {
   if (error) throw error;
   if (!data) return film;
   let shots: Shot[] = [];
+  let photos = film.photos;
   let speech: (QueueReceipt | string)[] = [];
   // An interrupted transition is never submitted twice, even after lease expiry.
   if (film.animating) {
     if (now - film.startedAt < 35 * 60_000) return film;
     shots = ["failed"];
   } else {
-    [shots, speech] = await Promise.all([
+    [shots, speech, photos] = await Promise.all([
       Promise.all(film.shots.map(shot => poll(shot))),
       Promise.all((film.speech ?? []).map(clip => poll(clip, true))) as Promise<(QueueReceipt | string)[]>,
+      film.photos && Promise.all(film.photos.map(async still => {
+        if (typeof still === "string") return still;
+        const result = await poll({ still, action: "" });
+        return typeof result === "string" ? result : "still" in result ? result.still : still;
+      })),
     ]);
   }
-  if (shots.length && !speech.includes("failed") && shots.every(s => typeof s !== "string" && "still" in s && typeof s.still === "string")) {
+  if (shots.length && !photos?.includes("failed") && !speech.includes("failed") && shots.every(s => typeof s !== "string" && "still" in s && typeof s.still === "string")) {
     const frames = await Promise.all(shots.map(async shot => {
       if (typeof shot === "string" || !("still" in shot) || typeof shot.still !== "string") throw new Error("Invalid artwork");
       const stream = await openFalMedia(shot.still, "image");
@@ -119,12 +125,12 @@ async function advance(row: Row) {
       shots = ["failed"];
     }
   }
-  const next = { ...film, checked: Date.now(), shots, speech };
+  const next = { ...film, checked: Date.now(), shots, speech, ...(photos && { photos }) };
   const update = () => ledger().update({
-    properties: next, event_name: [...shots, ...speech].every(shot => typeof shot === "string")
+    properties: next, event_name: [...shots, ...speech, ...(photos ?? [])].every(shot => typeof shot === "string")
       ? (row.order_id && !film.adminOrder ? "video_ready" : "video_complete") : "video_rendering",
   });
-  const failed = shots.includes("failed") || speech.includes("failed");
+  const failed = photos?.includes("failed") || shots.includes("failed") || speech.includes("failed");
   // A confirmed failure releases only this receipt. It cannot unlock any
   // later attempt, and already submitted shots still count against spend.
   const saved = await (failed ? ledger().delete() : update()).eq("id", row.id).eq("event_name", "video_rendering")
@@ -134,7 +140,7 @@ async function advance(row: Row) {
   return saved.data ? next : film;
 }
 
-export async function fetchFilm(owner: string | undefined, source: MovieSource, id?: string, index?: number, audio = false) {
+export async function fetchFilm(owner: string | undefined, source: MovieSource, id?: string, index?: number, audio = false, photo = false) {
   if (source.adminTest && (!owner || !id)) throw new RequestError("notFound", 404);
   const key = source.orderId ? "video_scene:" + source.orderId + ":0" : adminKey(owner!, source.adminTest!, id!);
   const { data, error } = await ledger().select(fields).eq("dedupe_key", key).maybeSingle();
@@ -145,15 +151,20 @@ export async function fetchFilm(owner: string | undefined, source: MovieSource, 
     || (id && row.properties.id !== id)) throw new RequestError("notFound", 404);
   if (Date.now() - row.properties.startedAt >= lifetime) throw new RequestError("expired", 410);
   if (index !== undefined) {
-    const url = audio ? row.properties.speech?.[index] : row.properties.shots[index];
+    const url = photo ? row.properties.photos?.[index] : audio ? row.properties.speech?.[index] : row.properties.shots[index];
     if (!id || typeof url !== "string") throw new RequestError("notFound", 404);
-    return openFalMedia(url, audio ? "audio" : "video");
+    return openFalMedia(url, photo ? "image" : audio ? "audio" : "video");
   }
   const film = await advance(row);
+  const complete = film.shots.every(s => typeof s === "string") &&
+    (film.speech ?? []).every(s => typeof s === "string") && (film.photos ?? []).every(s => typeof s === "string");
+  const primary = film.shots.slice(0, filmSpec(film.duration, !!film.screenplay).count);
   return {
+    ...(complete && film.extraScripts && { extraScripts: film.extraScripts }),
+    ...(complete && film.photos && { photoCount: film.photos.length }),
     id: film.id, duration: film.duration, motion: film.motion, ratio: film.ratio, music: film.music,
     startedAt: film.startedAt, ...(film.screenplay && { screenplay: film.screenplay }),
-    ready: film.shots.flatMap((shot, i) => typeof shot === "string" &&
+    ready: !complete && (film.photos || film.extraScripts) ? [] : primary.flatMap((shot, i) => typeof shot === "string" &&
       (!film.speech?.length || typeof film.speech[i] === "string") ? [i] : []),
   } satisfies FilmStatus;
 }

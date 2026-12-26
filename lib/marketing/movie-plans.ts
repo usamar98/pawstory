@@ -5,8 +5,8 @@ export type MovieTier = (typeof movieTiers)[number];
 // Old orders may also carry a retired fulfillment tier.
 export type VideoTier = MovieTier | Tier;
 export const moviePlans = {
-  short: { duration: "30", cents: 1900, length: "shortVideoLengths" },
-  basic: { duration: "60", cents: usdPrices.video, length: "basicVideoLengths" },
+  short: { duration: "30", cents: usdPrices.video, length: "shortVideoLengths" },
+  basic: { duration: "60", cents: 2900, length: "basicVideoLengths" },
   premium: { duration: "120", cents: 4900, length: "fullVideoLengths" },
 } as const;
 export const moviePrice = (locale: Locale, tier: MovieTier) => formatUSD(locale, moviePlans[tier].cents);
@@ -100,5 +100,6 @@ export const movieLabels = {
 
 export function moviePlanName(locale: Locale, tier: MovieTier) {
   const labels = movieLabels[locale];
+  if (tier === "short") return labels.movie;
   return labels.movie + " · " + labels.plans[movieTiers.indexOf(tier)];
 }

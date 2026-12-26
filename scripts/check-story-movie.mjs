@@ -49,6 +49,10 @@ async function checkLength(browser, dispatch, origin, seconds) {
   await page.route("**/api/video/film", async route => {
     const headers = route.request().headers();
     assert.equal(headers["x-pawstory-draft"], id);
+    if (headers["x-pawstory-photo"]) {
+      assert.equal(headers["x-pawstory-scene"], "5");
+      return route.fulfill({ body: await readFile("public/art/social-dog.jpg"), contentType: "image/jpeg" });
+    }
     if (headers["x-pawstory-narration"]) {
       voices++;
       return route.fulfill({ body: audio, contentType: "audio/mp4" });
@@ -58,6 +62,7 @@ async function checkLength(browser, dispatch, origin, seconds) {
       return route.fulfill({ body: film, contentType: "video/mp4" });
     }
     return route.fulfill({ json: { id, startedAt: Date.now(), duration: String(seconds), ready: lines.map((_, i) => i),
+      ...(seconds === 30 && { photoCount: 6, extraScripts: [{ title:"Bonus", lines, locale:"de", voice:"deep", subtitles:true }] }),
       screenplay: { title, lines, locale: "de", voice: narrated ? "deep" : "off", subtitles: narrated } } });
   });
   try {
@@ -128,6 +133,24 @@ async function checkLength(browser, dispatch, origin, seconds) {
       return [...opening, afterSpeech, countText(75)];
     }, seconds);
     assert.ok(pixels[0] > 100 && (narrated ? pixels[1] > 100 : pixels[1] === 0) && pixels[2] === 0 && pixels[3] > 100, pixels.join(","));
+    if (seconds === 30) {
+      const photos = page.locator(".cinema-downloads .studio-chip");
+      assert.equal(await photos.count(),6);
+      const image = page.waitForEvent("download");
+      await photos.last().click();
+      assert.equal((await image).suggestedFilename(),"MyPawStory-photo-6.jpg");
+      const more = page.waitForEvent("download",{timeout:120000});
+      await page.locator(".cinema-downloads .site-button").click();
+      const bonus = await more;
+      assert.equal(bonus.suggestedFilename(),"MyPawStory-film-2.mp4");
+      const mp4 = new Input({formats:ALL_FORMATS,source:new FilePathSource(await bonus.path())});
+      try {
+        assert.ok(Math.abs(await mp4.computeDuration()-30)<.1);
+        assert.equal(await (await mp4.getPrimaryAudioTrack()).getCodec(),"aac");
+      } finally { mp4.dispose(); }
+      assert.equal(voices,6);
+      assert.equal(scenes,6);
+    }
     assert.deepEqual(errors, []);
     console.log("Verified offline story movie", { seconds, narrated, scenes, voices, pixels });
   } finally { await context.close(); }

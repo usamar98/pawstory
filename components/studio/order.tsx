@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { brandName, publicUrl } from "@/lib/brand";
 import type { Locale, Theme, Offer } from "@/lib/core";
 import type { VideoTier } from "@/lib/marketing/movie-plans";
+import { cinema } from "@/lib/cinema-copy";
 import { videoLengthLabel, errorText, phrase, themeName, type PhraseKey } from "@/lib/messages";
 import type { BundleProgress } from "@/lib/video";
 import { track } from "@/lib/client/analytics";
@@ -18,7 +19,7 @@ type DeliveredItem = {
   pages: ComicPage[]; share?: string;
 };
 type Snapshot = {
-  offer?: Offer; legacy?: boolean; videoTier?: VideoTier; videoProgress?: BundleProgress;
+  extraFilms?: number; photoPack?: boolean; offer?: Offer; legacy?: boolean; videoTier?: VideoTier; videoProgress?: BundleProgress;
   status: string; progress?: number; stage?: string; removalRequested: boolean; projectId: string; items?: DeliveredItem[];
 };
 const stages = ["pending","character","story","illustrations","composing","pdf"] as const;
@@ -61,7 +62,7 @@ export function Order({ locale, id, initialStatus, adminTest, initialOffer }: { 
   const waiting = status === "awaiting_payment" || status === "checkout_pending";
   const producing = status === "paid" || status === "generating";
   const finished = status === "completed";
-  const video = snapshot?.videoTier && videoLengthLabel(locale, snapshot.videoTier, snapshot.legacy);
+  const video = snapshot?.videoTier === "short" ? "MP4 · 1080p" : snapshot?.videoTier && videoLengthLabel(locale, snapshot.videoTier, snapshot.legacy);
   const film = snapshot?.videoProgress ?? "included";
   const offer = snapshot?.offer ?? initialOffer;
   const standalone = offer === "video";
@@ -87,6 +88,8 @@ export function Order({ locale, id, initialStatus, adminTest, initialOffer }: { 
         <section className="studio-card" data-video-status={film}>
           <h2><Film size={21} />{t(standalone ? "videoOnly" : "bundleVideo")}</h2>
           <strong>{video}</strong>
+          {snapshot?.photoPack && <p>{cinema(locale,"pack")}</p>}
+          {!!snapshot?.extraFilms && <p>{cinema(locale,"moreFilms")} × {snapshot.extraFilms}</p>}
           <p role="status">{t(film === "ready" ? "videoReady" : film === "scheduled" ? "bundleScheduled" :
             film === "rendering" ? adminTest ? "adminRendering" : "bundleRendering" : film === "expired" ? "bundleExpired" :
               film === "retry" ? adminTest ? "adminRetry" : "bundleRetry" : adminTest ? "adminDeferred" : "bundleDeferred")}</p>

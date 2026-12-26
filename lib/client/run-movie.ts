@@ -71,7 +71,7 @@ async function finishFilm(initial: VideoDraft, controls: Controls, recovered?: F
     if (state.id !== id || state.duration !== draft.plan.duration) throw new VideoError("expired");
     if (!!state.screenplay !== !!(draft.screenplay || draft.plan.story) ||
       (state.screenplay && state.screenplay.lines.length !== count)) throw new VideoError("failed");
-    draft = { ...draft, screenplay: state.screenplay, rendered: state.ready.length, startedAt: state.startedAt };
+    draft = { ...draft, screenplay: state.screenplay, extraScripts: state.extraScripts, photoCount: state.photoCount, rendered: state.ready.length, startedAt: state.startedAt };
     update(draft);
     // Only commit a contiguous prefix. A partial download, refresh or a
     // provider finishing out of order cannot scramble the final timeline.

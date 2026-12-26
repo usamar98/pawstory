@@ -11,13 +11,15 @@ import type { QueueReceipt } from "@/lib/generation/schemas";
 import { artStyle, chapters, writeMovie, type BookScript } from "@/lib/generation/story";
 import { submitShot } from "@/lib/generation/video";
 import type { MovieChoice, Screenplay } from "@/lib/movie";
+import { findFilm } from "@/lib/occasion-films";
+import { photoPackSize } from "@/lib/movie-extras";
 import type { VideoPlan } from "@/lib/video";
 import { db, readPrivate } from "./db";
 import { RequestError } from "./security";
 
 export type Animation = { still: QueueReceipt | string; action: string };
 export type Shot = Animation | QueueReceipt | string;
-export type Production = { shots: Shot[]; screenplay?: Screenplay; speech?: (QueueReceipt | string)[] };
+export type Production = { photos?: (QueueReceipt | string)[]; shots: Shot[]; screenplay?: Screenplay; extraScripts?: Screenplay[]; speech?: (QueueReceipt | string)[] };
 
 export async function comicSource(orderId: string) {
   const { data, error } = await db().from("orders").select("project_id,locale,status,order_items(id,title,pages)")
@@ -70,8 +72,19 @@ export async function produce(plan: VideoPlan, count: number, photo: Buffer, oth
   const comic = !profile && plan.orderId ? await comicSource(plan.orderId) : undefined;
   const source = comic?.book ?? profile; // No independent story choice for a bundle.
   if (!source) throw new RequestError("invalid", 422);
-  const { title, locale, shots } = await writeMovie(count, source);
-  const screenplay = { voice, subtitles, title, locale, lines: shots.map(shot => shot.line) };
+  // Write each purchased film independently. Keep one reservation, claim and
+  // private delivery link, and wait for every script before submitting media.
+  const extras = (plan.extras?.films ?? []).map(id => {
+    const film = findFilm(id);
+    if (!film || !profile) throw new RequestError("invalid", 422);
+    return { ...profile, concept: id, adventure: film.adventure, idea: "",
+      gift: profile.gift && { ...profile.gift, occasion: film.occasion } };
+  });
+  const stories = await Promise.all([source, ...extras].map(entry => writeMovie(count, entry)));
+  const scripts = stories.map(({ title, locale, shots }) => ({
+    voice, subtitles, title, locale, lines: shots.map(shot => shot.line),
+  }));
+  const shots = stories.flatMap(story => story.shots);
   const frames = comic ? chapters(comic.book, count) : [];
   const art = comic && await Promise.all(frames.map(async ({ frame }) =>
     Buffer.from(await readPrivate(comic.prefix + frame + "-art.jpg"))));
@@ -91,8 +104,27 @@ export async function produce(plan: VideoPlan, count: number, photo: Buffer, oth
     });
     return { still, action };
   });
-  const speech = voice === "off" ? [] : indices.map(i =>
-    submitFal("fal-ai/elevenlabs/tts/multilingual-v2", voiceInput(screenplay, i), true, true));
-  const results = await submitBatch<QueueReceipt | Animation>([...visuals, ...speech]);
-  return { screenplay, shots: results.slice(0, count), speech: results.slice(count) as QueueReceipt[] };
+  const speech = voice === "off" ? [] : scripts.flatMap(script => indices.map(i =>
+    submitFal("fal-ai/elevenlabs/tts/multilingual-v2", voiceInput(script, i), true, true)));
+  const backstage = [
+    "Settling into a tiny canvas director chair near a camera on a tripod.",
+    "Peeking curiously through the opening of a miniature film slate.",
+    "A candid close-up, nose almost touching the camera lens.",
+    "Looking up at a fluffy overhead boom microphone with a curious head tilt.",
+    "An exuberant leap through soft golden light on a film set.",
+    "Curled up on a director's folded jacket beside a vintage film reel after the shoot.",
+  ];
+  if (backstage.length !== photoPackSize) throw new Error("Photo pack size mismatch");
+  const photos = plan.extras?.photos ? backstage.map((description, index) => imageProvider.submit({
+    prompt: [identity, "Behind-the-scenes pet photography, soft natural light on a movie set. No people, text, logos or borders.", description].join(" "),
+    quality: "standard", aspectRatio: "9:16", referenceUrls, sceneKey: plan.id + "/backstage/" + index,
+  })) : [];
+  const results = await submitBatch<QueueReceipt | Animation>([...visuals, ...speech, ...photos]);
+  const audioEnd = shots.length + speech.length;
+  return {
+    screenplay: scripts[0], shots: results.slice(0, shots.length),
+    speech: results.slice(shots.length, audioEnd) as QueueReceipt[],
+    ...(scripts.length > 1 && { extraScripts: scripts.slice(1) }),
+    ...(photos.length && { photos: results.slice(audioEnd) as QueueReceipt[] }),
+  };
 }

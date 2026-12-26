@@ -206,9 +206,10 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
   const lookup = t.mock.method(stripe.prices, "retrieve", async () => assert.fail("Unexpected Stripe catalog request"));
   t.mock.method(stripe.checkout.sessions, "create", async (data: Stripe.Checkout.SessionCreateParams) => {
     sessions.push(data);
+    const total = data.line_items?.reduce((sum, item) => sum + (item.quantity ?? 1) * (item.price_data?.unit_amount ?? 0), 0);
     return { id: "cs_test_mock", url: "https://checkout.invalid/session", livemode: false, status: "open",
       metadata: data.metadata, client_reference_id: data.client_reference_id, currency: "usd", mode: "payment",
-      amount_subtotal: data.line_items?.[0].price_data?.unit_amount, amount_total: data.line_items?.[0].price_data?.unit_amount };
+      amount_subtotal: total, amount_total: total };
   });
   const purchase = (origin: string, extra = {}) => checkout(post(origin, "/api/checkout", {
     projectId, email, offer: sku, tier: checkoutTier, consent: true, ...extra,
@@ -298,19 +299,20 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
   scheduled = true;
   for (const locale of locales) {
     selected.id = randomUUID();
-    const result = await solo(locale);
+    const result = await solo(locale, { tier: "short", video: { ...selected, duration: "30", motion: "tilt", customMotion: undefined,
+      story: { ...sharedMovie(), profile: { ...newProfile(locale), name: "Luna", species: "cat", adventure: "found-me" } } } });
     assert.equal(result.status, 200);
     assert.deepEqual(conversions.splice(0), ["PhotoAdded", "video"]);
     const sale = standalone.shift()!;
     assert.equal(sale.locale, baseLocale(locale));
-    assert.equal(sale.subtotal_cents, 2900);
+    assert.equal(sale.subtotal_cents, 4900);
     assert.equal(sale.currency, "usd");
     assert.equal(sale.project_id, selected.id);
     assert.equal(markers.pop(), "video");
     const entry = sessions.shift()!;
     assert.equal(entry.metadata?.offer, "video");
     if (locale === "es-es" || locale === "es") assert.equal(entry.locale, locale === "es-es" ? "es" : "es-419");
-    assert.equal(entry.line_items?.[0].price_data?.unit_amount, 2900);
+    assert.equal(entry.line_items?.[0].price_data?.unit_amount, 4900);
     assert.equal(entry.line_items?.[0].price_data?.currency, "usd");
     assert.equal(entry.cancel_url, siteUrl + "/" + locale + "/pet-video-maker#resume=" + selected.id);
     assert.doesNotMatch(JSON.stringify(entry), /Milo dances|customMotion|gentle|sealed/);
@@ -325,10 +327,7 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     } };
     assert.equal((await solo(locale, { video: movie, species: "dog" })).status, 422);
     assert.equal((await solo(locale, { video: { ...movie, story: sharedMovie() } })).status, 422);
-    assert.equal((await solo(locale, { video: movie })).status, 200);
-    assert.equal(standalone.shift()!.subtotal_cents, 2900);
-    assert.equal(markers.pop(), "video");
-    assert.doesNotMatch(JSON.stringify(sessions.shift()!), /Luna|favorite pillow|tiny compass|profile|warm|story-idea|sealed/);
+    assert.equal((await solo(locale, { video: movie })).status, 422);
     const mini = { ...movie, duration: "30", id: randomUUID() };
     for (const tier of ["basic", "premium"]) assert.equal((await solo(locale, { tier, video: mini })).status, 422);
     assert.equal((await solo(locale, { tier: "short", video: movie })).status, 422);
@@ -337,13 +336,13 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     assert.equal((await solo(locale, { tier: "short", video: mini })).status, 200);
     const short = standalone.shift()!;
     assert.equal(short.tier, "basic");
-    assert.equal(short.subtotal_cents, 1900);
+    assert.equal(short.subtotal_cents, 4900);
     assert.equal(markers.pop(), "video");
     const receipt = sessions.shift()!;
     assert.equal(receipt.metadata?.movie_tier, "short");
-    assert.equal(receipt.line_items?.[0].price_data?.unit_amount, 1900);
+    assert.equal(receipt.line_items?.[0].price_data?.unit_amount, 4900);
     assert.equal(receipt.line_items?.[0].price_data?.currency, "usd");
-    assert.match(String(receipt.line_items?.[0].price_data?.product_data?.name), /Mini/);
+    assert.doesNotMatch(JSON.stringify(receipt), /Mini|Luna|favorite pillow|tiny compass|profile|warm|sealed/);
     const companions = Array.from({ length: 4 }, (_, n) => ({ name: "Milo" + n, species: "dog", personality: "bouncy" }));
     const cast = { ...movie.story.profile, companions };
     const video = { ...movie, id: randomUUID(), duration: "120", story: { ...movie.story, profile: cast } };
@@ -353,14 +352,18 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     assert.equal((await solo(locale, { tier: "premium", video }, 4)).status, 422);
     const tooMany = { ...cast, companions: [...companions, companions[0]] };
     assert.equal((await solo(locale, { tier: "premium", video: { ...video, story: { ...video.story, profile: tooMany } } }, 6)).status, 422);
-    assert.equal((await solo(locale, { tier: "premium", video }, 5)).status, 200);
-    const premium = standalone.shift()!;
-    assert.equal(premium.tier, "premium");
-    assert.equal(premium.subtotal_cents, 4900);
+    assert.equal((await solo(locale, { tier: "premium", video }, 5)).status, 422);
+    for (const extras of [{ photos: true, films: ["ball","ball"] }, { photos: false, films: ["invalid"] },
+      { photos: true, films: ["ball","sun","snow","rocket"] }, { photos: true, films: [], price: 0 }])
+      assert.equal((await solo(locale, { video: { ...mini, extras } })).status, 422);
+    const extras = { photos: true, films: ["ball","snow","rocket"] };
+    const order = { ...mini, id: randomUUID(), extras };
+    assert.equal((await solo(locale, { video: order })).status, 200);
+    assert.equal(standalone.shift()!.subtotal_cents, 13250);
     assert.equal(markers.pop(), "video");
     const paid = sessions.shift()!;
     assert.equal(paid.metadata?.offer, "video");
-    assert.equal(paid.line_items?.[0].price_data?.unit_amount, 4900);
+    assert.deepEqual(paid.line_items?.map(item => [item.price_data?.unit_amount, item.quantity]), [[4900, 1], [1000, 1], [2450, 3]]);
     assert.equal(paid.line_items?.[0].price_data?.currency, "usd");
     assert.doesNotMatch(JSON.stringify(paid), /Luna|Milo|bouncy|tiny compass|sealed/);
     assert.equal(initialized.length, 0);

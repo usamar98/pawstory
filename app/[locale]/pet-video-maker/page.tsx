@@ -55,8 +55,7 @@ export default async function MoviePage({ params }: Props) {
     }} />
     <section className="ps-shell movie-intro" aria-labelledby="movie-heading">
       <div className="ps-breadcrumb"><Link href={`/${locale}`}>{brandName}</Link><ChevronRight size={15} aria-hidden="true" />{phrase(locale, "video")}</div>
-      <h1 className="ps-display" id="movie-heading">{copy.headline}</h1>
-      <p>{copy.description}</p>
+      <h1 className="sr-only" id="movie-heading">{copy.headline}</h1>
       <VideoAccess previewEnabled={previewEnabled()} locale={locale} store={{ seller, methods, available: available.video }} sample={<SampleVideo locale={locale} />} />
     </section>
     <section className="ps-shell ps-block movie-ideas" aria-labelledby="ideas-heading">

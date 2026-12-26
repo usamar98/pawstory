@@ -38,7 +38,7 @@ test("all four offers preserve only the selected product across languages and us
   assert.equal(addOnPrice, 1000);
   assert.equal(bookAddOnPrice, 99);
   for (const locale of locales) {
-    assert.deepEqual(offers.map(offer => marketPricing[locale][offer]), [1999, 2900, 2999, 3999]);
+    assert.deepEqual(offers.map(offer => marketPricing[locale][offer]), [1999, 4900, 2999, 3999]);
     for (const offer of offers) {
       const url = new URL(offerPath(locale, offer) + "&email=private#resume=private", siteUrl);
       for (const target of locales) assert.equal(languagePath(locale, target, url), offerPath(target, offer));

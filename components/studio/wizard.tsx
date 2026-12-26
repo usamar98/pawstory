@@ -12,12 +12,14 @@ import type { BrowserEvent } from "@/lib/marketing/meta-events";
 import { browserAttribution, rememberAttribution, track } from "@/lib/client/analytics";
 import { prepareComicPhoto, photoTypes } from "@/lib/client/photos";
 import { selectComicPhotos, type PhotoQuality } from "@/lib/client/photo-selection";
-import { maxCandidates } from "@/lib/photo-limits";
+import { MovieGuide } from "./movie-guide";
+import { cinema } from "@/lib/cinema-copy";
+import { maxCandidates as comicCandidates } from "@/lib/photo-limits";
 import { BookIntro, BookSpread, Hardcover } from "@/components/book";
 import { AdventureCover } from "@/components/adventure-cover";
 import { BookPreview } from "@/components/book-preview";
 import { PhotoDeletion } from "./photo-deletion";
-import { movieLabels, moviePrice, type MovieTier } from "@/lib/marketing/movie-plans";
+import { movieLabels, type MovieTier } from "@/lib/marketing/movie-plans";
 import { GuidedStory } from "./guided-story";
 import { guide } from "@/lib/guide-copy";
 import { adventures, baseTheme, isActiveAdventure, isGiftStory, validStory, type Adventure, type GiftDetails } from "@/lib/movie";
@@ -63,12 +65,11 @@ const stepTitles = ["uploadTitle", "detailsTitle", "themeTitle", "styleTitle"] a
 const stepDescriptions = ["uploadSubtitle", "detailsSubtitle", "themeSubtitle", "styleSubtitle"] as const;
 
 export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmPage }: {
-  videoAvailable: boolean; filmPage?: { initial: MovieTier; classic: () => void; plans?: { id: string; tier: MovieTier }[] }; locale: Locale; enabled: boolean; seller: string[]; methods: PaymentMethod[] }) {
+  videoAvailable: boolean; filmPage?: { plans?: { id: string; tier: MovieTier }[] }; locale: Locale; enabled: boolean; seller: string[]; methods: PaymentMethod[] }) {
   const t = (key: PhraseKey) => phrase(locale, key);
   const router = useRouter();
   const [guided, setGuided] = useState(true);
   const [guidedReview, setGuidedReview] = useState(false);
-  const [videoFirst, setVideoFirst] = useState(!!filmPage);
   const [adminPlan, setAdminPlan] = useState<string>();
   const [checkingAccess, setCheckingAccess] = useState(!filmPage);
   const [setup, setSetup] = useState(initialSetup);
@@ -108,6 +109,7 @@ export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmP
   const [coverState, setCoverState] = useState<"loading" | "ready" | "error">("loading");
   const photoCount = pets.reduce((sum, pet) => sum + pet.photos.length, 0);
   const movieMode = !!filmPage;
+  const maxCandidates = movieMode ? 2 : comicCandidates;
   const picks = useMemo(() => {
     const ranked = selectComicPhotos(pets.map(pet => pet.photos));
     return movieMode ? ranked.map(group => group.slice(0, 1)) : ranked;
@@ -177,8 +179,11 @@ export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmP
       }
       setCheckingAccess(false);
       setGuidedReview(initial.get("guided") === "1");
-      setVideoFirst(!!filmPage || initial.get("offer") === "video");
-      setGuided(initial.get("editor") !== "classic" && !location.hash.includes("video="));
+      if (!filmPage && initial.get("offer") === "video" && !initial.has("preview")) {
+        router.replace("/" + locale + "/pet-video-maker?offer=video");
+        return;
+      }
+      setGuided(!!filmPage || (initial.get("editor") !== "classic" && !location.hash.includes("video=")));
       const story = initial.get("story");
       if (story && isGiftStory(story)) setAdventure(story);
       const initialTheme = themes.find((choice) => choice === initial.get("theme"));
@@ -226,7 +231,7 @@ export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmP
         .finally(() => { if (mounted.current) setRestoringVideo(false); });
     });
     return () => { cancelAnimationFrame(frame); controller.abort(); };
-  }, [locale, filmPage]);
+  }, [locale, filmPage, router]);
 
   useEffect(() => {
     const goBack = (event: PopStateEvent) => {
@@ -487,7 +492,7 @@ export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmP
     finally { setSubmitting(false); }
   }
 
-  const feedback = error && <p role="alert" className="studio-error">{error === "badMusic" || error === "storage" ? choices[error] : errorText(locale, error)}</p>;
+  const feedback = error && <p role="alert" className="studio-error">{movieMode && error === "photoLimit" ? cinema(locale, "pick") : error === "badMusic" || error === "storage" ? choices[error] : errorText(locale, error)}</p>;
   if (checkingAccess && !testMode) return <div className="studio-page" role="status"><div className="studio-shell">{t("busy")}</div></div>;
   if (restoringVideo || testMode === "checking") return <main className="studio-page"><div className="studio-shell" role="status">{t("busy")}</div></main>;
   if (testRequested && (testMode === "signin" || testMode === "network" || error === "adminRequired" ||
@@ -678,30 +683,34 @@ export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmP
             </div>
           </>}
         </section>)}
-        {pets.length < petLimits.premium && <div className="studio-actions">
+        {!movieMode && pets.length < petLimits.premium && <div className="studio-actions">
           <button type="button" className="site-button secondary" disabled={processing !== undefined || capacity(-1) < 1} onClick={addPet}>
             <PawPrint size={17} aria-hidden="true"/>{t("addPet")}
           </button>
           <span className="studio-note">{capacity(-1) < 1 ? t("makeRoom") :
-            filmPage ? [movieLabels[locale].plans[2], movieLabels[locale].cast[2], !filmPage.plans && moviePrice(locale, "premium")].filter(Boolean).join(" · ") :
             [offerName(locale, nextOffer), comicFeatures(locale, fulfillmentTier(nextOffer), nextOffer).pets,
               !(testRequested || adminPlan) && formatPrice(locale, nextOffer)].filter(Boolean).join(" · ")}</span>
         </div>}
         <label className="studio-checkbox"><input required type="checkbox" checked={permission} onChange={(event) => setPermission(event.target.checked)} /><span>{guided ? guide(locale, "rights") : t("permissions")} <Link className="underline" href={`/${locale}/legal/privacy`}>{t("privacy")}</Link></span></label>
       </>;
+  if (filmPage) return <div className="studio-page guide-frame"><div className="studio-shell">
+    <MovieGuide locale={locale} admin={filmPage.plans?.find(plan => plan.tier === "short")?.id}
+      store={{ seller, methods, available: videoAvailable }} pet={pets[0]} update={p => updatePet(0,p)}
+      lead={picks[0]?.[0]} permission={permission} adventure={adventure} choose={chooseAdventure}
+      idea={idea} prompt={value => { setIdea(value); setError(""); }}
+      busy={processing !== undefined} upload={upload} error={feedback}/>
+  </div></div>;
   if (guided) {
-    const Frame = filmPage ? "div" : "main";
-    return <Frame className="studio-page guide-frame"><div className="studio-shell">
-      <GuidedStory locale={locale} initial={videoFirst ? "video" : offer} admin={adminPlan}
-        movie={filmPage ? { initial: filmPage.initial, plans: filmPage.plans } : undefined}
-        store={{ seller, methods, available: videoAvailable }} enabled={enabled}
+    return <main className="studio-page guide-frame"><div className="studio-shell">
+      <GuidedStory locale={locale} initial={offer} admin={adminPlan}
+        enabled={enabled}
         pets={pets} update={updatePet} leads={picks.map(pick => pick[0])} permission={permission}
         adventure={adventure} choose={chooseAdventure} idea={idea} prompt={value => { setIdea(value); setError(""); }}
         busy={processing !== undefined || submitting} upload={upload} error={feedback}
         style={style} changeStyle={setStyle}
-        classic={() => { if (filmPage) filmPage.classic(); else setGuided(false); }}
+        classic={() => setGuided(false)}
         submit={(choice, gift) => void createPreview(choice, gift)} />
-    </div></Frame>;
+    </div></main>;
   }
   return <main className="studio-page"><div className="studio-shell">
     {(handoff || testRequested) && <p className="bundle-summary">{handoff

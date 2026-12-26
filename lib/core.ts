@@ -92,9 +92,11 @@ export function bookForPets(offer: BookOffer, count: number): BookOffer {
   if (count <= petLimits[offer]) return offer;
   return count <= petLimits.bundle ? "bundle" : "premium";
 }
-export const usdPrices = { comic: 1999, video: 2900, bundle: 2999, premium: 3999 } as const;
-export const bundleSavings = usdPrices.comic + usdPrices.video - usdPrices.bundle;
-export const bookAddOnPrice = usdPrices.bundle - usdPrices.video;
+export const usdPrices = { comic: 1999, video: 4900, bundle: 2999, premium: 3999 } as const;
+// Existing comic bundles still include the earlier one-minute edition.
+const bundledVideoValue = 2900;
+export const bundleSavings = usdPrices.comic + bundledVideoValue - usdPrices.bundle;
+export const bookAddOnPrice = usdPrices.bundle - bundledVideoValue;
 export const addOnPrice = usdPrices.bundle - usdPrices.comic;
 export function fulfillmentTier(offer: Offer) {
   return offer === "premium" ? "premium" : "basic";

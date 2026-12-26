@@ -46,6 +46,7 @@ export async function startVideo(photo: File | undefined, plan: VideoPlan, signa
   if (anchor) form.set("anchor", anchor);
   form.set("id", plan.id);
   form.set("motion", plan.motion);
+  if (plan.adminTest && plan.extras) form.set("extras", JSON.stringify(plan.extras));
   if (plan.story) form.set("story", JSON.stringify(plan.story));
   if (plan.motion === "custom" && plan.customMotion) form.set("customMotion", plan.customMotion);
   form.set("ratio", plan.ratio);
@@ -86,9 +87,10 @@ export function wait(ms: number, signal: AbortSignal) {
   });
 }
 
-async function filmResponse(source: MovieSource, signal: AbortSignal, id?: string, scene?: number, audio = false) {
+async function filmResponse(source: MovieSource, signal: AbortSignal, id?: string, scene?: number, audio = false, photo = false) {
   const headers = sourceHeaders(source);
   if (id) headers.set("x-pawstory-draft", id);
+  if (photo) headers.set("x-pawstory-photo", "1");
   if (audio) headers.set("x-pawstory-narration", "1");
   if (scene !== undefined) headers.set("x-pawstory-scene", String(scene));
   for (let attempt = 0; ; attempt++) {
@@ -111,6 +113,12 @@ async function filmResponse(source: MovieSource, signal: AbortSignal, id?: strin
 
 export async function filmStatus(source: MovieSource, signal: AbortSignal, id?: string): Promise<FilmStatus> {
   return (await filmResponse(source, signal, id)).json();
+}
+
+export async function backstageClip(source: MovieSource, signal: AbortSignal, id: string, index: number) {
+  const photo = await (await filmResponse(source, signal, id, index, false, true)).blob();
+  if (!photo.size || photo.type !== "image/jpeg") throw new VideoError("failed");
+  return photo;
 }
 
 export async function narrationClip(source: MovieSource, signal: AbortSignal, id: string, scene: number) {

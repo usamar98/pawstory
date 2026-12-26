@@ -12,6 +12,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     if (!order) throw new RequestError("notFound", 404);
     const snapshot: Record<string, unknown> = {
       status: order.status, offer: order.offer, removalRequested: order.removalRequested, projectId: order.project_id,
+      ...(order.extras && { extraFilms: order.extras.films.length, photoPack: order.extras.photos }),
       legacy: order.legacy, videoTier: paidVideoTier(order) ?? testVideoTier(order),
     };
     if (snapshot.videoTier) {

@@ -1311,3 +1311,60 @@ for (const [duration, chapters] of [["30", 3], ["60", 6]] as const) {
     assert.equal(calls.submissions.length, 3 * chapters);
   });
 }
+
+test("full movie order renders four distinct stories and six protected backstage photos under one paid claim", async t => {
+  const { calls, id, orderId, sessions, tick, poll } = await setup(t);
+  calls.tier = "basic";
+  calls.locale = "fr";
+  calls.orderStatus = "paid";
+  const extras = { photos: true, films: ["boat","key","rocket"] as ("boat"|"key"|"rocket")[] };
+  const profile = { ...newProfile("fr"), name: "Lune", gender: "girl" as const, breed: "Corgi", birthDate:"2022-04-28",
+    adventure: "human-birthday" as const, concept: "cake" as const,
+    gift: { recipient:"friend" as const, occasion:"celebration" as const, message:"Private note" } };
+  await recordOffer(orderId,"fr","video",false,1,"short",extras);
+  await assert.rejects(recordOffer(orderId,"fr","video",true,1,"short",{ ...extras, photos:false }));
+  await bindBundleVideo(orderId,tokenHash(sessions.get("pawstory_session")!),"net",false,{
+    ...selected(), id, extras, motion:"tilt", duration:"30", customMotion:undefined,
+    story:{ profile, voice:"deep", subtitles:true },
+  });
+  await Promise.all([startBundleFilms(),startBundleFilms()]);
+  assert.equal(calls.scripts.length,4);
+  for (const match of [/birthday cake/i, /paper boat/i, /little key/i, /stranded rocket/i])
+    assert.equal(calls.scripts.filter(s => match.test(s)).length,1);
+  for (const script of calls.scripts) {
+    assert.match(script,/Corgi/);
+    assert.doesNotMatch(script,/Private note/);
+  }
+  assert.equal(calls.submissions.length,30);
+  const pending = await (await poll()).json();
+  assert.deepEqual(pending.ready,[]);
+  assert.equal(pending.extraScripts,undefined);
+  calls.status="COMPLETED";
+  tick();
+  await sweepFilms();
+  assert.equal(calls.submissions.length,42);
+  assert.equal(calls.emails.length,0);
+  tick();
+  await sweepFilms();
+  await sweepFilms();
+  assert.equal(calls.emails.length,1);
+  const status = await (await poll()).json();
+  assert.equal(status.photoCount,6);
+  assert.equal(new Set([status.screenplay.title,...status.extraScripts.map((s: { title: string })=>s.title)]).size,4);
+  assert.deepEqual(status.ready,[0,1,2]);
+  assert.doesNotMatch(JSON.stringify(status),/fal.media|request_id/);
+  const media = (i:number, headers:Record<string,string>) => movie(new Request("https://example.invalid/api/video/film",{
+    headers:{ "x-pawstory-order":orderId, "x-pawstory-draft":id, "x-pawstory-scene":String(i), ...headers },
+  }));
+  const photo = await media(5,{"x-pawstory-photo":"1"});
+  assert.equal(photo.status,200);
+  assert.equal(photo.headers.get("content-type"),"image/jpeg");
+  assert.equal((await sharp(Buffer.from(await photo.arrayBuffer())).metadata()).format,"jpeg");
+  assert.equal((await media(6,{"x-pawstory-photo":"1"})).status,404);
+  assert.equal((await media(11,{})).headers.get("content-type"),"video/mp4");
+  assert.equal((await media(11,{"x-pawstory-narration":"1"})).headers.get("content-type"),"audio/mpeg");
+  assert.equal((await media(12,{})).status,422);
+  assert.equal((await media(1,{"x-pawstory-photo":"1","x-pawstory-narration":"1"})).status,422);
+  calls.paidAt=null;
+  assert.equal((await media(0,{"x-pawstory-photo":"1"})).status,403);
+});

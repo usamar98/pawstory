@@ -1,5 +1,4 @@
 import { marketPricing, type Locale, type Offer } from "../core";
-import { moviePlans, type VideoTier } from "./movie-plans";
 import { findIntent, legalPages } from "./landing-paths";
 
 export function privateSurface(path: string) {
@@ -31,7 +30,9 @@ export function productData(offer: Offer, cents: number, currency: string) {
 
 // Only public catalogue fields can leave the application. A navigation to a
 // product page represents intent. A generic home page view alone does not.
-export function navigationEvents(locale: Locale, path: string, id: string, selected?: Offer, tier?: VideoTier): BrowserEvent[] {
+export function navigationEvents(locale: Locale, path: string, id: string, selected?: Offer, tier?: import("./movie-plans").VideoTier): BrowserEvent[] {
+  // Old campaign links can carry a retired tier. Always report the current offer.
+  void tier;
   if (path !== pixelPath(locale, path)) return [];
   const events: BrowserEvent[] = [{ name: "PageView", path, id }];
   const slug = path.split("/")[2];
@@ -39,7 +40,7 @@ export function navigationEvents(locale: Locale, path: string, id: string, selec
     : findIntent(locale, slug) ? "comic" : undefined;
   const prices = marketPricing[locale];
   if (offer) {
-    const cents = offer === "video" && tier && tier !== "ultimate" ? moviePlans[tier].cents : prices[offer];
+    const cents = prices[offer];
     events.push({ name: "ViewContent", path, id: id + "-product", data: productData(offer, cents, prices.currency) });
   }
   return events;

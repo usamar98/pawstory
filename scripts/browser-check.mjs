@@ -42,7 +42,7 @@ async function serveBuild(route, allowedOrigin) {
   let candidates;
   if (pathname.startsWith("/_next/static/")) {
     candidates = [path.join(root, ".next", pathname.slice("/_next/".length))];
-  } else if (pathname.startsWith("/art/") || pathname.startsWith("/video/") || pathname.startsWith("/music/") ||
+  } else if (pathname.startsWith("/art/") || pathname.startsWith("/teasers/") || pathname.startsWith("/video/") || pathname.startsWith("/music/") ||
     ["/icon.png", "/favicon.ico", "/favicon.svg", "/apple-touch-icon.png"].includes(pathname)) {
     candidates = [path.join(root, "public", pathname.substring(1))];
   } else if (pathname === "/_next/image") {
@@ -93,7 +93,7 @@ async function checkPricingLayout(page, locale, width) {
       left: box.left, right: box.right, fits: [...card.querySelectorAll("a, p, h3, strong")].every(el =>
         el.scrollWidth <= el.clientWidth + 1 && (el.tagName !== "A" || el.getBoundingClientRect().height >= 44)) };
   }));
-  assert.deepEqual(plans.map(p => p.tier), ["short", "basic", "premium"]);
+  assert.deepEqual(plans.map(p => p.tier), ["short"]);
   assert.ok(plans.every(p => p.left >= 0 && p.right <= width + 1 && p.fits), "Movie pricing at " + locale + " " + width);
   for (const [i, plan] of plans.entries()) {
     if (!i) continue;
@@ -315,13 +315,13 @@ try {
     const offers = products.flatMap(product => product.offers);
     assert.deepEqual(filmLinks.map(href => new URL(href).search), offers.map(offer => new URL(offer.url).search));
     if (filmLinks.length) {
-      assert.deepEqual(offers.map(o => [o.priceCurrency, o.price]), [["USD","19.00"], ["USD","29.00"], ["USD","49.00"]]);
-      assert.deepEqual(filmLinks.map(s => new URL(s).search), ["?offer=video&tier=short","?offer=video&tier=basic","?offer=video&tier=premium"]);
+      assert.deepEqual(offers.map(o => [o.priceCurrency, o.price]), [["USD","49.00"]]);
+      assert.deepEqual(filmLinks.map(s => new URL(s).search), ["?offer=video&tier=short"]);
     }
-    for (const [i, cents] of [1900, 2900, 4900].entries()) {
+    for (const [i, cents] of [4900].entries()) {
       const plan = prices.locator("article").nth(i);
       assert.equal(await plan.locator(".movie-rate strong").textContent(), formatUSD(locale, cents));
-      assert.match(await plan.textContent(), new RegExp(["30 [sS]", "1 [mM]in", "2 [mM]in"][i] + ".*1080p.*MP4"));
+      assert.match(await plan.textContent(), /1080p.*MP4/);
       assert.ok(await plan.locator(".movie-strip img").count() >= 3);
     }
     assert.equal(await page.locator(".front-lead a").getAttribute("href"), "/" + locale + "/pet-video-maker?offer=video");
@@ -339,7 +339,7 @@ try {
     await movieAnswers.nth(1).locator("summary").click();
     const answer = movieAnswers.nth(1).locator("p");
     assert.ok(await answer.isVisible());
-    assert.match(await answer.innerText(), /5|five|fünf|cinq|cinco/i);
+    assert.match(await answer.innerText(), /two|zwei|deux|duas|dos/i);
     await checkFit(page);
 
     // A homepage choice should be visible immediately and retained through the gift questions.
@@ -351,7 +351,7 @@ try {
     for (const step of ["recipient", "occasion"]) {
       await page.locator('[data-question="' + step + '"] .story-answers button').first().click();
     }
-    assert.equal(await page.locator('input[name="gift-story"]:checked').inputValue(), "golden-butterfly");
+    assert.equal(await page.locator('.cinema .studio-chip[aria-pressed="true"]').getAttribute("data-adventure"), "golden-butterfly");
     await page.goto(`${origin}/${locale}/pet-video-maker`);
     assert.equal(await page.locator("html").getAttribute("lang"), lang);
     assert.equal(await page.locator("h1").count(), 1);
@@ -368,17 +368,13 @@ try {
     assert.equal(webApp.video.inLanguage, lang);
     const localizedMovie = `/video/milo-story-${mediaLocale(locale)}.mp4`;
     assert.ok(webApp.video.contentUrl.endsWith(localizedMovie));
-    assert.equal(await page.locator(".movie-example video").getAttribute("src"), localizedMovie);
-    assert.equal(await page.locator("#sample-description").textContent(), webApp.video.transcript);
+    assert.equal(await page.locator(".movie-example video, .story-example").count(), 0);
     assert.ok(webApp.video.thumbnailUrl.endsWith("/art/milo-story.webp"));
     assert.equal(webApp.isAccessibleForFree, false);
     assert.equal(webApp.offers.length, filmLinks.length);
     assert.ok(webApp.offers.every(offer => Number(offer.price) > 0));
-    await page.locator(".story-classic").click();
-    await page.locator('.movie-starter input[type="file"]').waitFor({ state: "attached" });
-    assert.equal(await page.locator('.movie-starter .bundle-steps li').count(), 4);
-    assert.equal(await page.locator('.movie-starter a[href*="/create"]').count(), 0);
-    assert.equal(await page.locator(`.movie-starter a[href="/${locale}/recover"]`).count(), 1);
+    await page.locator(".cinema .story-answers").waitFor();
+    assert.equal(await page.locator(".story-classic, .movie-starter").count(), 0);
     await checkFit(page);
     const selectedOrder = locale === "fr" ? ultimateOrder : ["en", "es"].includes(locale) ? basicOrder : premiumOrder;
     await page.evaluate(id => sessionStorage.setItem("pawstory_video_order", id), selectedOrder);
@@ -623,7 +619,13 @@ try {
   }
   await page.goto(`${origin}/en/pet-video-maker`);
   await page.evaluate(() => document.fonts.ready);
+  assert.equal(await page.locator(".movie-example video").count(), 0);
   const example = page.locator(".movie-example video");
+  const oneMinuteOrder = crypto.randomUUID();
+  videoOrders.set(oneMinuteOrder, "basic");
+  await page.evaluate(id => sessionStorage.setItem("pawstory_video_order", id), oneMinuteOrder);
+  await page.reload();
+  await page.locator(".movie-options select").first().waitFor();
   await example.scrollIntoViewIfNeeded();
   await page.waitForFunction(() => document.querySelector(".movie-example video")?.currentTime > .1);
   await page.screenshot({ path: path.join(output, "pawstory-video-desktop.png") });
@@ -644,11 +646,6 @@ try {
   await page.getByRole("button", { name: "Hear the story" }).click();
   assert.ok(await example.evaluate(v => !v.muted && v.currentTime >= 18));
   await example.evaluate(v => v.pause());
-  const oneMinuteOrder = crypto.randomUUID();
-  videoOrders.set(oneMinuteOrder, "basic");
-  await page.evaluate(id => sessionStorage.setItem("pawstory_video_order", id), oneMinuteOrder);
-  await page.reload();
-  await page.locator(".movie-options select").first().waitFor();
   await page.locator(".story-modes button").last().click();
   const pic = path.join(root, "public/art/milo-run.webp");
   await page.locator('input[type="file"]').setInputFiles(pic);

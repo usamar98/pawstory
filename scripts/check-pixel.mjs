@@ -111,6 +111,8 @@ async function checkLocale(browser, dispatch, origin, id, locale, cat, navigatio
     const firstView = (await calls()).find(args => args[1] === "PageView");
     await page.goto(origin + cat);
     await page.waitForFunction(() => window.fbq?.queue.some(args => args[1] === "ViewContent"));
+    // The Pixel queue is created before the asynchronous script request.
+    await page.waitForFunction(() => performance.getEntriesByType("resource").some(e => e.name.includes("fbevents.js")));
     assert.equal(scripts, 2);
     const tracked = [firstView, ...(await calls()).filter(([cmd]) => cmd === "track")];
     for (const args of tracked) assert.match(args[3].eventID, /^[a-f0-9-]{36}(-product)?$/);

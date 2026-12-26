@@ -1,6 +1,7 @@
 import "server-only";
 import { imageEstimateCents, llmEstimateCents } from "@/lib/generation/config";
 import { storyCost } from "@/lib/movie";
+import { photoPackSize } from "@/lib/movie-extras";
 import { productionTier, type VideoTier } from "@/lib/marketing/movie-plans";
 import { filmSpec, includedDurations, sceneCount, type MovieSource, type VideoCapacity, type VideoPlan } from "@/lib/video";
 import { adminVideoPrefix, budgetSnapshot, paidVideoPrefix, utcDay, windowHits, withSpendLock } from "./ai-budget";
@@ -88,7 +89,8 @@ export async function reserveFilm(owner: string, ip: string, plan: VideoPlan, ti
   const limits = await runtimeSettings();
   if (limits.paused) throw new RequestError("paused", 503);
   const mode = plan.story && ((plan.story.profile ? "solo" : "book") + (plan.story.voice === "off" ? "" : "-voice"));
-  const needed = movieBudget(plan.duration, mode).units;
+  const needed = movieBudget(plan.duration, mode).units * (1 + (plan.extras?.films.length ?? 0)) +
+    (plan.extras?.photos ? Math.ceil(photoPackSize * imageEstimateCents("standard") / videoCents) : 0);
   const day = utcDay();
   const admin = adminOrder ? plan.orderId : plan.adminTest;
   if (admin && limits.disabledTiers.includes(productionTier(tier))) throw new RequestError("planDisabled", 503);

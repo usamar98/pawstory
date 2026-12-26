@@ -2,29 +2,23 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, BookOpen, CakeSlice, Cat, Check, Clapperboard, Dog, Heart, House, Leaf, PawPrint, Play, Sparkles, Users } from "lucide-react";
-import { moviePlans, movieLabels, moviePrice, movieTiers, type MovieTier } from "@/lib/marketing/movie-plans";
-import { bookAddOnPrice, formatUSD, bookForPets, formatPrice, fulfillmentTier, offers, petLimits, styles, traits, type BookOffer, type Locale, type Offer, type PetInput, type Style } from "@/lib/core";
+import { ArrowLeft, ArrowRight, BookOpen, CakeSlice, Cat, Check, Clapperboard, Dog, Heart, House, Leaf, PawPrint, Sparkles, Users } from "lucide-react";
+import { bookForPets, formatPrice, fulfillmentTier, bookOffers, petLimits, styles, traits, type BookOffer, type Locale, type PetInput, type Style } from "@/lib/core";
 import { guide, type GuideLabel } from "@/lib/guide-copy";
 import { comicFeatures, offerName, phrase, styleName, traitName, type PhraseKey } from "@/lib/messages";
 import { adventures, giftStories, isGiftStory, newProfile, occasions, recipients, suggestedStory, validStory, type Adventure, type GiftDetails } from "@/lib/movie";
 import { adventureName, synopsis } from "@/lib/movie-copy";
-import { sampleMovie, samplePoster, videoCopy } from "@/lib/marketing/video-copy";
-import { editorText } from "@/lib/marketing/video-editor";
 import { conceptArt, IdeaField } from "./story-controls";
 import { PhotoPoster } from "./photo-poster";
-import { VideoStarter, type VideoStore } from "./bundle-video";
-import { VideoMaker } from "./video-maker";
 
 type Pet = Omit<PetInput, "photoCount">;
 type Lead = { file: File; url: string };
-type Question = { key: "recipient" | "occasion" | "story" | "photo" | "species" | "name" | "personality" | "memory" | "message" | "free" | "choices" | "videoOrder"; index?: number };
-const icons = { myself: PawPrint, partner: Heart, family: House, friend: Users, celebration: CakeSlice, memorial: Leaf, adoption: House, everyday: Sparkles };
+type Question = { key: "recipient" | "occasion" | "story" | "photo" | "species" | "name" | "personality" | "memory" | "message" | "free" | "choices"; index?: number };
+const icons = { myself: PawPrint, partner: Heart, family: House, friend: Users, celebration: CakeSlice, memorial: Leaf, adoption: House, everyday: Sparkles, halloween: Sparkles, other: Heart };
 const clean = (s: string) => s.replace(/[\p{Cc}<>]+/gu, " ");
 
 type Props = {
-  locale: Locale; initial: Offer; admin?: string; store: VideoStore; enabled: boolean;
-  movie?: { initial: MovieTier; plans?: { id: string; tier: string }[] };
+  locale: Locale; initial: BookOffer; admin?: string; enabled: boolean;
   busy: boolean; pets: Pet[]; update: (i: number, changes: Partial<Pet>) => void; leads: (Lead | undefined)[];
   permission: boolean; upload: ReactNode; error: ReactNode; classic: () => void;
   adventure?: Adventure; choose: (choice: Adventure) => void; idea: string; prompt: (idea: string) => void;
@@ -32,7 +26,7 @@ type Props = {
   submit: (offer: BookOffer, gift: GiftDetails) => void;
 };
 
-export function GuidedStory({ locale, initial, admin: bookAdmin, movie, store, enabled, busy, pets, update, leads, permission, upload, error,
+export function GuidedStory({ locale, initial, admin, enabled, busy, pets, update, leads, permission, upload, error,
   classic, adventure, choose, idea, prompt, style, changeStyle, submit }: Props) {
   const g = (key: GuideLabel) => guide(locale, key);
   const t = (key: PhraseKey) => phrase(locale, key);
@@ -40,28 +34,23 @@ export function GuidedStory({ locale, initial, admin: bookAdmin, movie, store, e
   const [recipient, setRecipient] = useState<GiftDetails["recipient"]>();
   const [occasion, setOccasion] = useState<GiftDetails["occasion"]>();
   const [message, setMessage] = useState("");
-  const [offer, select] = useState<Offer>();
-  const [selection, setSelection] = useState<MovieTier>();
-  const tier: MovieTier = pets.length > 1 ? "premium" : selection ?? movie?.initial ?? "basic";
-  const admin = movie ? movie.plans?.find(plan => plan.tier === tier)?.id : bookAdmin;
-  const labels = movieLabels[locale];
+  const [offer, select] = useState<BookOffer>();
   const [missing, setMissing] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const Heading = initial === "video" ? "h2" : "h1";
-  const chosen = offer ?? initial;
-  const product = movie || (chosen === "video" && pets.length === 1) ? "video" : bookForPets(chosen === "video" ? "bundle" : chosen, pets.length);
+  const Heading = "h1";
+  const product = bookForPets(offer ?? initial, pets.length);
   const questions: Question[] = [
     { key: "recipient" }, { key: "occasion" }, { key: "story" }, { key: "photo" },
     ...pets.flatMap((_, index) => (["species", "name", "personality"] as const).map(key => ({ key, index }))),
-    { key: "memory" }, { key: "message" }, { key: "free" }, { key: "choices" }, { key: "videoOrder" },
+    { key: "memory" }, { key: "message" }, { key: "free" }, { key: "choices" },
   ];
   const { key, index = 0 } = questions[position] ?? questions[0];
   const pet = pets[index];
   const optional = key === "personality" || key === "memory" || key === "message";
-  const total = questions.length - 1;
+  const total = questions.length;
   const canContinue = key === "recipient" ? !!recipient : key === "occasion" ? !!occasion :
     key === "story" ? validStory(adventure, idea) : key === "name" ? !!pet.name.trim() :
-    key === "choices" ? product === "video" ? !!admin || (!movie?.plans && store.available) : enabled : true;
+    key !== "choices" || enabled;
   const gift = recipient && occasion && { recipient, occasion, message: message.trim() };
   const lead = leads[index];
 
@@ -90,33 +79,13 @@ export function GuidedStory({ locale, initial, admin: bookAdmin, movie, store, e
     event.preventDefault();
     if (busy || !canContinue) return;
     if (key === "photo" && (!permission || leads.some(item => !item))) { setMissing(true); return; }
-    if (key === "choices" && gift && product !== "video") return submit(product, gift);
+    if (key === "choices" && gift) return submit(product, gift);
     go(position + 1);
   }
 
-  if (key === "videoOrder" && lead && adventure && gift) {
-    const profile = { ...newProfile(locale), name: pet.name.trim(), species: pet.species, style, adventure, idea, gift,
-      personality: [pet.habits, ...pet.traits.map(trait => traitName(locale, trait))].filter(Boolean).join(", ").slice(0, 100),
-      ...(pets.length > 1 && { companions: pets.slice(1).map(other => ({
-        name: other.name.trim(), species: other.species,
-        personality: [other.habits, ...other.traits.map(trait => traitName(locale, trait))].filter(Boolean).join(", ").slice(0, 100),
-      })) }),
-      memory: pet.memory ?? "", owner: pet.owner ?? "", toy: pet.toy ?? "" };
-    const draft = { tier, photo: lead, others: leads.slice(1).map(other => other!.file), profile, back: () => go(position - 1, false) };
-    return <div className="story-review">
-      <h2 ref={heading} tabIndex={-1}>{t("videoOrder")}</h2>
-      {admin ? <>
-        <button className="site-button quiet" type="button" onClick={draft.back}><ArrowLeft size={16}/>{t("back")}</button>
-        <p>{t("adminTestNote")}</p>
-        <VideoMaker locale={locale} text={editorText(locale)} adminTest={admin} tier={tier} started={false} sample={null} guided={draft} />
-      </> : <VideoStarter locale={locale} store={store} sample={null} guided={draft} />}
-    </div>;
-  }
-
-  const title = key === "videoOrder" ? t(key) : movie && key === "choices" ? labels.choose : g(key).replace("{pet}", () => pet.name);
-  const more = adventure && !isGiftStory(adventure);
-  const action = busy ? t("busy") : key === "message" ? g("reveal") : key === "free" ? movie ? labels.label : g("choose") :
-    key === "choices" ? product === "video" ? t("bundleReview") : t("generate") :
+  const title = g(key).replace("{pet}", () => pet.name);
+  const action = busy ? t("busy") : key === "message" ? g("reveal") : key === "free" ? g("choose") :
+    key === "choices" ? t("generate") :
       optional && (key === "memory" ? !pet.memory : !pet.habits && !pet.traits.length) ? g("skip") : t("next");
   return <div className="story-guide" data-question={key}>
     <div className="story-progress">
@@ -136,7 +105,7 @@ export function GuidedStory({ locale, initial, admin: bookAdmin, movie, store, e
             <Image src={conceptArt(adventure)} alt="" width={44} height={44} />
             {adventureName(locale, adventure)}
           </p>
-        : <p className="story-help">{movie ? labels.movie + " · " + g("free") : g("hook")}</p>)}
+        : <p className="story-help">{g("hook")}</p>)}
       {(key === "recipient" || key === "occasion") && <div className="story-answers">
         {(key === "recipient" ? recipients : occasions).map(value => {
           const Icon = icons[value];
@@ -157,14 +126,7 @@ export function GuidedStory({ locale, initial, admin: bookAdmin, movie, store, e
             <span>{synopsis({ ...newProfile(locale), adventure: id })}</span>
           </label>)}
         </div>
-        <details className="story-drawer">
-          <summary><Play size={15}/> {t("example")} · {videoCopy[locale].sample}</summary>
-          <div className="story-trailers">
-            <video controls playsInline preload="none" poster={samplePoster} src={sampleMovie(locale)} aria-label={videoCopy[locale].sample} />
-            <video controls playsInline preload="none" muted poster="/art/milo-run.webp" src="/video/milo-30.mp4" aria-label="Milo · 30 s"/>
-          </div>
-        </details>
-        <details className="story-drawer" open={!!more || !!idea}>
+        <details className="story-drawer" open>
           <summary>{g("more")}</summary>
           <div className="studio-trait-grid">{adventures.filter(id => !isGiftStory(id)).map(id => <button key={id}
             className="studio-chip" type="button" aria-pressed={adventure === id} onClick={() => choose(id)}>{adventureName(locale, id)}</button>)}</div>
@@ -195,32 +157,23 @@ export function GuidedStory({ locale, initial, admin: bookAdmin, movie, store, e
       {key === "free" && adventure && <PhotoPoster locale={locale} story={adventure} cast={pets.map((p, i) => ({ name: p.name, src: leads[i]!.url }))}/>}
       {key === "choices" && <>
         <div className="story-answers story-products">
-          {movie ? movieTiers.map((id, i) => {
-            const fits = id === "premium" || pets.length === 1;
-            return <label key={id}>
-              <input type="radio" name="movie-tier" value={id} disabled={!fits} checked={tier === id} onChange={() => setSelection(id)} />
-              <span><strong>{labels.plans[i]}</strong>
-                <small>{t(moviePlans[id].length)} · {labels.cast[i]}</small>
-              </span>
-              {movie.plans ? <Check size={17}/> : <b>{moviePrice(locale, id)}</b>}
-            </label>;
-          }) : offers.map(id => {
+          {bookOffers.map(id => {
             const features = comicFeatures(locale, fulfillmentTier(id), id);
             const fits = petLimits[id] >= pets.length;
             return <label key={id}>
               <input type="radio" name="story-product" value={id} disabled={!fits} checked={id === product} onChange={() => select(id)} />
               <span><strong>{offerName(locale, id)}</strong>
-                <small>{[id !== "video" && features.pages, id !== "comic" && features.lengths, features.pets].filter(Boolean).join(" · ")}</small>
+                <small>{[features.pages, id !== "comic" && features.lengths, features.pets].filter(Boolean).join(" · ")}</small>
                 {!fits && <small>{t("planPets")}</small>}
               </span>
               {admin ? <Check size={17}/> : <b>{formatPrice(locale, id)}</b>}
             </label>;
           })}
         </div>
-        {!movie && <details className="story-drawer"><summary>{t("style")} · {styleName(locale, style)} ({t("optional")})</summary>
+        {<details className="story-drawer"><summary>{t("style")} · {styleName(locale, style)} ({t("optional")})</summary>
         <div className="studio-trait-grid">{styles.map(id => <button key={id} className="studio-chip" type="button"
           aria-pressed={style === id} onClick={() => changeStyle(id)}>{styleName(locale, id)}</button>)}</div></details>}
-        <p className="story-help">{admin ? t("adminTestNote") : t("payOnce") + " · " + (movie ? labels.del : g("delivery"))}</p>
+        <p className="story-help">{admin ? t("adminTestNote") : t("payOnce") + " · " + g("delivery")}</p>
         {!canContinue && <p className="studio-error" role="alert">{t("offerUnavailable")}</p>}
       </>}
       {error}
@@ -229,11 +182,7 @@ export function GuidedStory({ locale, initial, admin: bookAdmin, movie, store, e
         {key !== "recipient" && key !== "occasion" && key !== "species" &&
           <button type="submit" disabled={!canContinue || busy} className="site-button">{action}<ArrowRight size={16}/></button>}
       </div>
-      {key === "choices" && movie && !movie.plans && enabled && store.available && gift && tier === "basic" &&
-        <button type="button" disabled={busy} className="story-classic" onClick={() => submit("bundle", gift)}>
-          <BookOpen size={15}/>{t("addBook").replace("{price}", formatUSD(locale, bookAddOnPrice))} · {formatPrice(locale, "bundle")}
-        </button>}
     </form>
-    {position === 0 && <button type="button" className="story-classic" onClick={classic}>{movie ? <><Clapperboard size={15}/>{labels.advanced}</> : <><BookOpen size={15}/>{g("advanced")}</>}</button>}
+    {position === 0 && <button type="button" className="story-classic" onClick={classic}><BookOpen size={15}/>{g("advanced")}</button>}
   </div>;
 }

@@ -1,5 +1,9 @@
 "use client";
 
+import { MovieSummary } from "./movie-basket";
+import type { MovieExtras } from "@/lib/movie-extras";
+import { cinema } from "@/lib/cinema-copy";
+import { narrators } from "@/lib/movie";
 import { deliverPixel } from "@/lib/client/meta-pixel";
 
 import Image from "next/image";
@@ -54,7 +58,7 @@ function Controls({ locale, value, change, tier, species, bundleOnly }: SetupPro
 }
 
 export type VideoStore = { seller: string[]; methods: PaymentMethod[]; available: boolean };
-export type GuidedVideo = { tier?: MovieTier; others?: File[]; profile: MovieProfile; photo: { file: File; url: string }; back: () => void };
+export type GuidedVideo = { extras?: MovieExtras; tier?: MovieTier; others?: File[]; profile: MovieProfile; photo: { file: File; url: string }; back: () => void };
 export function VideoStarter({ locale, sample, admin = false, store, guided, initial = "basic" }: { initial?: MovieTier; guided?: GuidedVideo; locale: Locale; sample: ReactNode; admin?: boolean; store?: VideoStore }) {
   const router = useRouter();
   const t = editorText(locale);
@@ -62,7 +66,7 @@ export function VideoStarter({ locale, sample, admin = false, store, guided, ini
   const [step, setStep] = useState(guided ? 3 : 0);
   const [photo, setPhoto] = useState<GuidedVideo["photo"] | undefined>(guided?.photo);
   const [others, setOthers] = useState<File[]>(guided?.others ?? []);
-  const [setup, change] = useState<VideoSetup>(() => ({ ...initialSetup(), duration: moviePlans[guided?.tier ?? initial].duration, ...(guided?.profile.gift?.occasion === "memorial" && { sound: { music: "gentle" } }),
+  const [setup, change] = useState<VideoSetup>(() => ({ ...initialSetup(), extras: guided?.extras, duration: moviePlans[guided?.tier ?? initial].duration, ...(guided?.profile.gift?.occasion === "memorial" && { sound: { music: "gentle" } }),
     story: { ...sharedMovie(), profile: guided?.profile ?? newProfile(locale) } }));
   const [book, setBook] = useState(false);
   const [species, setSpecies] = useState<"cat" | "dog">(guided?.profile.species ?? "dog");
@@ -182,13 +186,14 @@ export function VideoStarter({ locale, sample, admin = false, store, guided, ini
   }
 
   if (!admin) labels.push(word("bundleReview"));
-  return <form className="movie-maker movie-starter" onSubmit={submit}>
+  const summary = step === 3 && tier === "short" && profile && photo;
+  return <form className={"movie-maker movie-starter" + (summary ? " cinema-checkout" : "")} onSubmit={submit}>
     <div className="movie-controls">
-      {!guided && <ol className="bundle-steps">
+      {!guided && !summary && <ol className="bundle-steps">
         {labels.map((label, i) => <li key={label} aria-current={step === i ? "step" : undefined} data-past={step > i}>{i + 1} · {label}</li>)}
       </ol>}
-      <h2 className="ps-display" ref={heading} tabIndex={-1}>
-        {step === 0 ? word(admin ? "adminBundle" : "videoOrder") : step === 1 ? setup.story ? movieWord(locale, "story") : t.motion : word(step === 2 ? "bundleMusicTitle" : "bundleReview")}
+      <h2 className={guided && summary ? "sr-only" : "ps-display"} ref={heading} tabIndex={-1}>
+        {summary ? cinema(locale, "summary") : step === 0 ? word(admin ? "adminBundle" : "videoOrder") : step === 1 ? setup.story ? movieWord(locale, "story") : t.motion : word(step === 2 ? "bundleMusicTitle" : "bundleReview")}
       </h2>
       <fieldset disabled={busy}>
         {step === 0 && <>
@@ -244,18 +249,24 @@ export function VideoStarter({ locale, sample, admin = false, store, guided, ini
             </fieldset>}
         </>}
         {step === 3 && solo && <>
-          <div className="bundle-summary">
+          {summary && photo && profile ? <MovieSummary locale={locale} profile={profile} photo={photo.url} value={setup.extras ?? { photos: false, films: [] }}/> : <div className="bundle-summary">
             <strong>{moviePlanName(locale, tier)} · {moviePrice(locale, tier)} · {word("payOnce")}</strong>
             <p>{word(moviePlans[tier].length)} · MP4 · {description} · {t[setup.sound.music]}</p>
-          </div>
-          {guided && <>
+          </div>}
+          {(guided || summary) && <>
             <details className="story-drawer">
               <summary>{guide(locale, "customize")} · {word("optional")}</summary>
-              <Controls locale={locale} tier={tier} value={setup} change={next => {
-                requestId.current = null;
-                setConfirmed(false);
-                change(next);
-              }} />
+              {setup.story && <>
+                <label className="studio-field">{movieWord(locale,"voice")}
+                  <select value={setup.story.voice} onChange={event => {
+                    requestId.current = null; setConfirmed(false);
+                    change({ ...setup, story: { ...setup.story!, voice: event.target.value as typeof narrators[number] } });
+                  }}>{narrators.map(id => <option value={id} key={id}>{movieWord(locale,id)}</option>)}</select>
+                </label>
+                <label className="movie-permission"><input type="checkbox" checked={setup.story.subtitles}
+                  onChange={event => { requestId.current = null; setConfirmed(false); change({ ...setup, story: { ...setup.story!, subtitles: event.target.checked } }); }}/>
+                  {movieWord(locale,"subtitles")}</label>
+              </>}
               <MusicPicker t={t} value={setup.sound} duration={Number(setup.duration)} change={sound => {
                 requestId.current = null;
                 setConfirmed(false);
@@ -280,7 +291,7 @@ export function VideoStarter({ locale, sample, admin = false, store, guided, ini
       </fieldset>
       {problem && <p className="studio-error" role="alert">{problem}</p>}
       <div className="bundle-actions">
-        {step > 0 && (guided || !others.length || step > 1) && <button type="button" className="site-button quiet" disabled={busy} onClick={() => { requestId.current = null; setConfirmed(false); setConsent(false); if (guided) guided.back(); else move(step - 1); }}>
+        {step > 0 && (guided || !others.length || step > 1) && <button type="button" className="site-button quiet" disabled={busy} onClick={() => { requestId.current = null; setConfirmed(false); setConsent(false); if (guided) guided.back(); else if (summary) router.push("/" + locale + "/pet-video-maker?offer=video"); else move(step - 1); }}>
           <ArrowLeft size={16} />{word("back")}</button>}
         <button type="submit" className="site-button" disabled={busy || !photo || !agreed || (step >= 2 && !validSetup(setup)) || (step === 3 && !store?.available)}>
           {busy ? <LoaderCircle className="animate-spin" size={17}/> : step === 2 && !solo ? <BookOpen size={17}/> : null}
@@ -290,11 +301,11 @@ export function VideoStarter({ locale, sample, admin = false, store, guided, ini
       {admin ? <a className="bundle-recover" href="#admin">{t.adminChange}</a> :
         <Link className="bundle-recover" href={`/${locale}/recover`}>{word("videoRecover")}</Link>}
     </div>
-    <div className="movie-view">
+    {!summary && <div className="movie-view">
       {photo && profile && isActiveAdventure(profile.adventure) && step > 0 ? <MoviePoster profile={profile} photo={photo.url} /> : photo ? <><div className="movie-screen movie-frame" data-ratio={setup.ratio}>
         <Image src={photo.url} width={720} height={900} unoptimized alt={t.preview} />
       </div><span>{t.preview}</span></> : sample}
-    </div>
+    </div>}
   </form>;
 }
 

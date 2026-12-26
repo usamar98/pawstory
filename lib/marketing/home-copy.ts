@@ -49,7 +49,7 @@ type HomeCopy = {
 export const homeCopy = regionalCopy<HomeCopy>({
   en: {
     title: "Personalized Pet Movies from Your Photos",
-    description: "Create a personalized AI pet movie in 1080p with narration, subtitles and music. Choose 30 seconds for $19, one minute for $29 or two minutes for $49.",
+    description: "Create a personalized 1080p AI movie starring your dog or cat, with narration, subtitles and music. Get a free poster before you order for $49.",
     hero: ["Your pet.", "Their own movie."],
     intro: "Turn your dog or cat’s photo into a personal story with narration, subtitles and music.",
     watch: "Watch Milo",
@@ -71,7 +71,7 @@ export const homeCopy = regionalCopy<HomeCopy>({
     steps: [
       { title: "Choose a story", body: "Pick an adventure and who it’s for. You can make it for yourself, too." },
       { title: "Make it personal", body: "Add a photo, their name and a favorite memory. See your free poster." },
-      { title: "Choose your movie", body: "Pick 30 seconds, one minute or two minutes. After payment, we’ll email you a private link to your movie." },
+      { title: "Review your movie", body: "Choose any extras and check your total. After payment, we’ll email a private link to your order." },
     ],
     transform: { title: "Same ears. Bigger adventures.", body: "Slide to see how an example pet photo becomes an illustrated character.", slider: "Compare the pet photo with the illustrated character", before: "Pet photo", after: "Illustrated pet" },
     styleTitle: "Pick a look for their story",
@@ -88,7 +88,7 @@ export const homeCopy = regionalCopy<HomeCopy>({
     ordersPaused: "Paid comic orders are currently unavailable.",
     faq: [
       { title: "What can I try for free?", body: "Create a personalized movie poster with your pet’s photo. You can save it before deciding whether to order the movie." },
-      { title: "Can my pets star together?", body: "Yes. Mini and Standard each feature one pet. With Premium, add a photo of each dog or cat and up to five pets can share one story." },
+      { title: "How many pets can I add?", body: "Each movie stars one pet. Choose one or two photos of the same dog or cat, then pick your favorite for the movie." },
       { title: "What’s in the movie?", body: "Every movie comes in 1080p with narration, subtitles and music. Download your MP4 within 24 hours of generation." },
       { title: "What photos work best?", body: "Use a sharp JPG, PNG, or WebP taken in good light. Include a clear view of your cat or dog’s face. A second angle helps if your pet has distinctive patches or markings." },
       { title: "Can I give it as a gift?", body: "Yes. Use your own email at checkout. When the story is ready, you can create a private gift link and send it to the recipient. All formats are digital." },
@@ -98,7 +98,7 @@ export const homeCopy = regionalCopy<HomeCopy>({
   },
   de: {
     title: "Persönliche Tierfilme aus deinen Fotos",
-    description: "Erstelle einen persönlichen KI-Tierfilm in 1080p mit Erzählstimme, Untertiteln und Musik. 30 Sekunden für 19 USD, eine Minute für 29 USD oder zwei Minuten für 49 USD.",
+    description: "Erstelle einen persönlichen KI-Film in 1080p mit deinem Hund oder deiner Katze, Erzählstimme, Untertiteln und Musik. Das Plakat ist gratis, der Film kostet 49 USD.",
     hero: ["Dein Tier.", "Sein eigener Film."],
     intro: "Aus einem Foto deines Hundes oder deiner Katze wird eine persönliche Geschichte mit Erzählstimme, Untertiteln und Musik.",
     watch: "Milos Film",
@@ -120,7 +120,7 @@ export const homeCopy = regionalCopy<HomeCopy>({
     steps: [
       { title: "Geschichte auswählen", body: "Wähle ein Abenteuer und entscheide, wem du es schenken möchtest. Auch dir selbst." },
       { title: "Persönlich gestalten", body: "Ergänze ein Foto, den Namen und eine Erinnerung. Dein Fotoposter ist kostenlos." },
-      { title: "Filmlänge wählen", body: "Wähle 30 Sekunden, eine Minute oder zwei Minuten. Nach der Zahlung erhältst du einen privaten Link per E-Mail." },
+      { title: "Bestellung prüfen", body: "Wähle auf Wunsch Extras aus und prüfe die Summe. Nach der Zahlung erhältst du einen privaten Link per E-Mail." },
     ],
     transform: { title: "Die gleichen Ohren. Ein neues Abenteuer.", body: "Zieh den Regler, um das Beispielfoto mit der fertigen Comicfigur zu vergleichen.", slider: "Tierfoto und illustrierte Figur vergleichen", before: "Tierfoto", after: "Comicfigur" },
     styleTitle: "Welcher Zeichenstil passt zu euch?",
@@ -137,7 +137,7 @@ export const homeCopy = regionalCopy<HomeCopy>({
     ordersPaused: "Zurzeit kannst du keinen kostenpflichtigen Comic bestellen.",
     faq: [
       { title: "Was kann ich kostenlos ausprobieren?", body: "Gestalte ein persönliches Filmplakat mit deinem Tierfoto. Du kannst es speichern, bevor du dich für einen Film entscheidest." },
-      { title: "Können meine Tiere zusammen auftreten?", body: "Ja. Bei Mini und Standard steht ein Tier im Mittelpunkt. Mit Premium spielen bis zu fünf Hunde oder Katzen gemeinsam mit. Lade für jedes Tier ein Foto hoch." },
+      { title: "Wie viele Tiere kann ich hinzufügen?", body: "Jeder Film zeigt ein Tier. Lade ein oder zwei Fotos desselben Hundes oder derselben Katze hoch und wähle dein Lieblingsfoto aus." },
       { title: "Was ist im Film enthalten?", body: "Jeder Film ist in 1080p und enthält eine Erzählstimme, Untertitel und Musik. Lade die MP4-Datei innerhalb von 24 Stunden nach der Erstellung herunter." },
       { title: "Welche Fotos eignen sich am besten?", body: "Ein gut belichtetes Bild im JPG-, PNG- oder WebP-Format eignet sich am besten. Das Gesicht sollte scharf zu sehen sein. Ein Foto aus einer anderen Perspektive hilft bei besonderen Fellzeichnungen." },
       { title: "Kann ich die Geschichte verschenken?", body: "Ja. Gib beim Bezahlen deine eigene E-Mail-Adresse an. Sobald die Geschichte fertig ist, kannst du einen privaten Geschenklink erstellen und verschicken. Alle Formate sind digital." },
@@ -147,7 +147,7 @@ export const homeCopy = regionalCopy<HomeCopy>({
   },
   fr: {
     title: "Films personnalisés à partir de vos photos d’animaux",
-    description: "Créez un film personnalisé en 1080p avec narration IA, sous-titres et musique. 30 secondes à 19 USD, une minute à 29 USD ou deux minutes à 49 USD.",
+    description: "Créez un film IA en 1080p avec votre chien ou chat, narration, sous-titres et musique. L’affiche est gratuite et le film coûte 49 USD.",
     hero: ["Votre animal,", "son propre film."],
     intro: "Une photo de votre chien ou de votre chat devient une histoire personnalisée avec narration, sous-titres et musique.",
     watch: "Voir Milo",
@@ -169,7 +169,7 @@ export const homeCopy = regionalCopy<HomeCopy>({
     steps: [
       { title: "Choisissez une histoire", body: "Choisissez une aventure et la personne à qui l’offrir. Vous pouvez aussi la garder pour vous." },
       { title: "Ajoutez vos souvenirs", body: "Ajoutez une photo, son nom et un souvenir. Découvrez votre affiche offerte." },
-      { title: "Choisissez la durée", body: "Choisissez 30 secondes, une minute ou deux minutes. Après le paiement, vous recevrez un lien privé par e-mail." },
+      { title: "Vérifiez votre commande", body: "Ajoutez des options si vous le souhaitez. Vérifiez le total avant de payer et recevez un lien privé par e-mail." },
     ],
     transform: { title: "Les mêmes oreilles, une toute nouvelle histoire", body: "Déplacez le curseur pour passer de la photo d’exemple au personnage illustré.", slider: "Comparer la photo et le personnage illustré", before: "Photo de l’animal", after: "Animal illustré" },
     styleTitle: "À chaque histoire son coup de crayon",
@@ -186,7 +186,7 @@ export const homeCopy = regionalCopy<HomeCopy>({
     ordersPaused: "Les commandes de BD payantes sont indisponibles pour le moment.",
     faq: [
       { title: "Que puis-je essayer gratuitement ?", body: "Créez une affiche personnalisée avec la photo de votre animal. Vous pouvez la télécharger avant de décider de commander le film." },
-      { title: "Mes animaux peuvent-ils jouer ensemble ?", body: "Oui. Mini et Standard mettent en scène un seul animal. Avec Premium, ajoutez une photo par chien ou chat pour réunir jusqu’à cinq animaux dans un même film." },
+      { title: "Combien d’animaux puis-je ajouter ?", body: "Chaque film met en scène un seul animal. Ajoutez une ou deux photos du même chien ou chat et choisissez votre préférée." },
       { title: "Que contient le film ?", body: "Chaque film est en 1080p avec narration, sous-titres et musique. Téléchargez le MP4 dans les 24 heures suivant sa création." },
       { title: "Quelles photos dois-je choisir ?", body: "Privilégiez une photo JPG, PNG ou WebP bien éclairée, avec un visage net. Un deuxième angle peut aider à reproduire les taches particulières du pelage." },
       { title: "Puis-je offrir l’histoire ?", body: "Oui. Saisissez votre propre adresse e-mail lors du paiement. Une fois l’histoire prête, vous pouvez créer un lien cadeau privé et l’envoyer à la personne de votre choix. Tous les formats sont numériques." },
@@ -196,7 +196,7 @@ export const homeCopy = regionalCopy<HomeCopy>({
   },
   "pt-br": {
     title: "Filmes personalizados com fotos do seu pet",
-    description: "Crie um filme do seu pet em 1080p com narração por IA, legendas e música. 30 segundos por US$ 19, um minuto por US$ 29 ou dois minutos por US$ 49.",
+    description: "Crie um filme com IA em 1080p do seu cão ou gato, com narração, legendas e música. O pôster é grátis e o filme custa US$ 49.",
     hero: ["Seu pet,", "o filme dele."],
     intro: "Transforme uma foto do seu cão ou gato em uma história personalizada com narração, legendas e música.",
     watch: "Ver o Milo",
@@ -218,7 +218,7 @@ export const homeCopy = regionalCopy<HomeCopy>({
     steps: [
       { title: "Escolha uma história", body: "Escolha uma aventura e quem vai ganhar o presente. Pode ser você também." },
       { title: "Dê seu toque", body: "Adicione uma foto, o nome do pet e uma lembrança. Veja seu pôster grátis." },
-      { title: "Escolha a duração", body: "Escolha 30 segundos, um minuto ou dois minutos. Após o pagamento, enviaremos um link privado por e-mail." },
+      { title: "Confira o pedido", body: "Escolha os extras que quiser e confira o total. Após o pagamento, você recebe um link privado por e-mail." },
     ],
     transform: { title: "As mesmas orelhas, outra aventura", body: "Arraste para comparar a foto de exemplo com o personagem ilustrado.", slider: "Comparar a foto do pet com o desenho", before: "Foto do pet", after: "Personagem ilustrado" },
     styleTitle: "Escolha o traço da história",
@@ -235,7 +235,7 @@ export const homeCopy = regionalCopy<HomeCopy>({
     ordersPaused: "No momento, os pedidos de gibis pagos estão indisponíveis.",
     faq: [
       { title: "O que posso experimentar de graça?", body: "Crie um pôster personalizado com a foto do seu pet. Você pode baixá-lo antes de decidir se quer comprar o filme." },
-      { title: "Meus pets podem aparecer juntos?", body: "Sim. Os planos Mini e Padrão incluem um pet cada. No Premium, envie uma foto de cada cão ou gato para reunir até cinco pets na mesma história." },
+      { title: "Quantos pets posso incluir?", body: "Cada filme tem um único pet. Adicione uma ou duas fotos do mesmo cão ou gato e escolha a sua favorita." },
       { title: "O que vem no filme?", body: "Todos os filmes são em 1080p, com narração, legendas e música. Baixe o MP4 em até 24 horas após a criação." },
       { title: "Quais fotos posso enviar?", body: "Use uma foto JPG, PNG ou WebP, em boa luz e com o rosto do seu cachorro ou gato em foco. Uma segunda foto de outro ângulo ajuda a mostrar as marquinhas dele." },
       { title: "Posso dar a história de presente?", body: "Sim. Use seu próprio e-mail na hora de pagar. Quando a história ficar pronta, você poderá criar um link privado de presente e enviá-lo a quem quiser. Todos os formatos são digitais." },
@@ -245,7 +245,7 @@ export const homeCopy = regionalCopy<HomeCopy>({
   },
   es: {
     title: "Películas personalizadas con fotos de tu mascota",
-    description: "Crea una película de tu mascota en 1080p con narración por IA, subtítulos y música. 30 segundos por 19 USD, un minuto por 29 USD o dos minutos por 49 USD.",
+    description: "Crea una película con IA de tu perro o gato en 1080p con narración, subtítulos y música. El póster es gratis y la película cuesta 49 USD.",
     hero: ["Tu mascota,", "su propia película."],
     intro: "Convierte una foto de tu perro o gato en una historia personalizada con narración, subtítulos y música.",
     watch: "Ver a Milo",
@@ -267,7 +267,7 @@ export const homeCopy = regionalCopy<HomeCopy>({
     steps: [
       { title: "Elige una historia", body: "Elige una aventura y para quién será el regalo. También puede ser para ti." },
       { title: "Dale tu toque", body: "Añade una foto, su nombre y un recuerdo. Descubre tu póster gratis." },
-      { title: "Elige la duración", body: "Elige 30 segundos, un minuto o dos minutos. Después del pago, recibirás un enlace privado por correo." },
+      { title: "Revisa tu pedido", body: "Elige los extras que quieras y revisa el total. Tras el pago, recibirás un enlace privado por correo electrónico." },
     ],
     transform: { title: "Las mismas orejas, una aventura nueva", body: "Desliza para comparar la foto de ejemplo con el personaje ilustrado.", slider: "Comparar la foto con el personaje ilustrado", before: "Foto de la mascota", after: "Versión ilustrada" },
     styleTitle: "Elige cómo quieres que se vea su historia",
@@ -284,7 +284,7 @@ export const homeCopy = regionalCopy<HomeCopy>({
     ordersPaused: "Por el momento no se pueden comprar cómics.",
     faq: [
       { title: "¿Qué puedo probar gratis?", body: "Crea un póster personalizado con la foto de tu mascota. Puedes guardarlo antes de decidir si quieres comprar la película." },
-      { title: "¿Pueden salir juntas mis mascotas?", body: "Sí. Mini y Estándar incluyen una mascota. Con Premium, sube una foto de cada perro o gato para reunir hasta cinco mascotas en una sola historia." },
+      { title: "¿Cuántas mascotas puedo incluir?", body: "Cada película tiene una sola mascota. Sube una o dos fotos del mismo perro o gato y elige tu favorita." },
       { title: "¿Qué incluye la película?", body: "Todas las películas se entregan en 1080p con narración, subtítulos y música. Descarga el MP4 en las 24 horas siguientes a su creación." },
       { title: "¿Qué fotos funcionan mejor?", body: "Sube una foto JPG, PNG o WebP bien iluminada, con la cara de tu perro o gato en foco. Un segundo ángulo ayuda si tiene manchas o marcas particulares." },
       { title: "¿Puedo regalar la historia?", body: "Sí. Usa tu propio correo al pagar. Cuando la historia esté lista, podrás crear un enlace privado de regalo y enviárselo a quien quieras. Todos los formatos son digitales." },
@@ -295,7 +295,7 @@ export const homeCopy = regionalCopy<HomeCopy>({
 }, es => ({
   ...es,
   title: "Una película personalizada para tu mascota",
-  description: "Crea una película de tu perro o gato en 1080p con narración, subtítulos y música. 30 segundos por 19 USD, un minuto por 29 USD o dos minutos por 49 USD.",
+  description: "Crea una película de tu perro o gato con IA en 1080p con narración, subtítulos y música. El cartel es gratis y la película cuesta 49 USD.",
   hero: ["Tu mascota.", "Su propia película."],
   intro: "Con una foto de tu perro o gato, crea una historia a medida con narración, subtítulos y música.",
   guest: "Sin registro", pauseReel: "Pausar las vistas previas", resumeReel: "Reanudar las vistas previas",
@@ -306,11 +306,11 @@ export const homeCopy = regionalCopy<HomeCopy>({
   steps: [
     { title: "Elige una aventura", body: "Piensa para quién es la película y elige una historia. También puedes regalártela a ti." },
     { title: "Hazla tuya", body: "Sube una foto, dinos su nombre y cuéntanos un recuerdo. Verás su cartel de cine gratis." },
-    { title: "Elige la duración", body: "Escoge 30 segundos, un minuto o dos minutos. Tras el pago te enviaremos un enlace privado por correo electrónico." },
+    { title: "Revisa tu pedido", body: "Elige los extras que quieras y comprueba el total. Tras pagar, recibirás un enlace privado por correo electrónico." },
   ],
   faq: [
     { title: "¿Qué puedo probar gratis?", body: "Crea y descarga un cartel de cine con la foto de tu mascota antes de decidir si quieres comprar la película." },
-    { title: "¿Pueden salir juntas mis mascotas?", body: "Sí. Mini y Estándar incluyen una mascota. Con Premium puedes reunir hasta cinco perros y gatos en la misma historia. Sube una foto de cada uno." },
+    { title: "¿Cuántas mascotas puedo incluir?", body: "Cada película tiene una sola mascota. Sube una o dos fotos del mismo perro o gato y elige tu favorita." },
     es.faq[2],
     { title: "¿Qué fotos quedan mejor?", body: "Elige una foto JPG, PNG o WebP bien iluminada y con la cara de tu mascota enfocada. Una segunda foto desde otro ángulo ayuda a distinguir sus manchas." },
     ...es.faq.slice(4),

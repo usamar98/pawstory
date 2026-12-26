@@ -221,8 +221,8 @@ for (const row of paths) {
       const starts = tags(html, /<a [^>]*>/g).filter(a => a.href?.includes("offer=video&amp;tier="));
       assert.equal(starts.length, rates.length, path + " movie links and prices");
       if (rates.length) {
-        assert.deepEqual(rates.map(item => [item.priceCurrency, item.price]), [["USD","19.00"], ["USD","29.00"], ["USD","49.00"]]);
-        for (const [index, tier] of ["short", "basic", "premium"].entries()) {
+        assert.deepEqual(rates.map(item => [item.priceCurrency, item.price]), [["USD","49.00"]]);
+        for (const [index, tier] of ["short"].entries()) {
           const entry = path + "/pet-video-maker?offer=video&tier=" + tier;
           assert.equal(starts[index].href.replaceAll("&amp;", "&"), entry);
           assert.equal(rates[index].url, host + entry);
@@ -245,9 +245,9 @@ for (const row of paths) {
     if (row === paths[1]) {
       const editor = data.find(item => item["@type"] === "WebApplication");
       assert.equal(editor.isAccessibleForFree, false);
-      assert.ok([0, 3].includes(editor.offers.length));
-      assert.ok(editor.offers.every((offer, index) => offer.priceCurrency === "USD" &&
-        Number(offer.price) === [19, 29, 49][index] && offer.description.includes("1080p") && offer.description.startsWith(["30 ", "1 ", "2 "][index])));
+      assert.ok([0, 1].includes(editor.offers.length));
+      assert.ok(editor.offers.every(offer => offer.priceCurrency === "USD" &&
+        Number(offer.price) === 49 && offer.description.startsWith("1080p")));
       const movie = editor.video;
       assert.equal(movie.duration, "PT60S");
       assert.equal(movie.inLanguage, languages[i]);
@@ -333,5 +333,5 @@ if (live) {
   const home = await body("/en");
   for (const id of ["examples", "pricing", "how-it-works"]) assert.ok(home.includes('id="' + id + '"'));
   console.log("Live root language, campaign, assets and 404 checks passed. Unavailable English plans:",
-    3 - tags(home, /<a [^>]*>/g).filter(a => a.href?.includes("offer=video&amp;tier=")).length);
+    1 - tags(home, /<a [^>]*>/g).filter(a => a.href?.includes("offer=video&amp;tier=")).length);
 }

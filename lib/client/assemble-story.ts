@@ -92,7 +92,9 @@ export async function assembleStory(script: Screenplay, count: number, read: Rea
   if (count < 1 || count > script.lines.length || ![3, 6, 12].includes(script.lines.length)) throw new Error("Invalid chapters");
   const narrated = script.voice !== "off";
   const canvas = document.createElement("canvas");
-  const first = open(await read(0));
+  // Probing dimensions must not download a second copy of a private scene.
+  let opening: Blob | undefined = await read(0);
+  const first = open(opening);
   try {
     const track = await first.getPrimaryVideoTrack();
     if (!track) throw new Error("Missing video");
@@ -119,7 +121,8 @@ export async function assembleStory(script: Screenplay, count: number, read: Rea
       signal.throwIfAborted();
       const final = i === script.lines.length - 1;
       const mixdown = audio ? await mix(i, final, score, narrated ? await voice(i) : undefined) : undefined;
-      const input = open(await read(i));
+      const input = open(opening ?? await read(i));
+      opening = undefined;
       try {
         const track = await input.getPrimaryVideoTrack();
         if (!track) throw new Error("Missing scene");

@@ -99,104 +99,71 @@ export async function checkBundle(browser, dispatch, origin, marketing = false) 
       // The standalone product never creates a cover, consumes a preview or starts an unpaid render.
       const before = uploads.length, beforeCheckout = checkouts.length;
       await page.goto(url + "/pet-video-maker?offer=video");
-      await page.locator(".story-classic").click();
-      await page.locator(".movie-starter .studio-field select").selectOption("cat");
-      await page.locator(".movie-starter input[type=file]").setInputFiles("public/art/milo-run.webp");
-      await page.locator(".movie-starter .movie-pick img").waitFor();
-      await page.locator(".movie-starter input[type=checkbox]").check();
-      await next.click();
-      assert.equal(await duration.inputValue(), "60");
-      await page.locator("input[name=story-name]").fill("Milo");
+      const proceed = page.locator(".cinema-next");
+      await page.click("[data-answer=myself]");
+      await page.click("[data-answer=everyday]");
       const prompt = page.locator("textarea[name=story-idea]");
-      assert.equal(await page.locator(".story-personal").count(), 0);
-      assert.equal(await page.locator(".story-details input:visible:not([required])").count(), 4);
-      assert.ok((await page.locator(".story-details small").allTextContents()).every(s => s.includes(phrase(locale, "optional"))));
-      assert.ok(await prompt.isVisible());
-      assert.ok(await prompt.evaluate(e => e.required && e.validity.valueMissing));
-      assert.equal(await prompt.getAttribute("placeholder"), movieWord(locale, "promptExample"));
-      await next.click();
-      assert.equal(checkouts.length, beforeCheckout);
-      assert.ok(await prompt.isVisible());
+      assert.ok(await prompt.evaluate(e=>e.required));
+      assert.equal(checkouts.length,beforeCheckout);
       await prompt.fill("Milo finds a lost kite");
       const hint = page.locator(".story-prompt-note span").first();
-      assert.equal(await hint.innerText(), movieWord(locale, "promptReady"));
-      await page.locator("input[name=movie-adventure][value=birthday]").check();
-      assert.ok(await prompt.evaluate(e => !e.required));
-      assert.equal(await hint.innerText(), movieWord(locale, "promptExtra"));
-      assert.equal(await prompt.inputValue(), "Milo finds a lost kite");
+      assert.equal(await hint.innerText(), movieWord(locale,"promptReady"));
+      await page.click("[data-adventure=birthday]");
+      assert.ok(await prompt.evaluate(e=>!e.required));
+      assert.equal(await hint.innerText(),movieWord(locale,"promptExtra"));
       await page.locator(".story-prompt button").click();
-      assert.ok(await prompt.evaluate(e => e.required && e === document.activeElement));
-      assert.equal(await prompt.inputValue(), "Milo finds a lost kite");
-      if (!index) await page.locator(".story-controls").screenshot({ path: "test-results/story-prompt.png" });
-      await page.locator("[name=narrator]").selectOption("deep");
-      await page.locator("[name=subtitles]").uncheck();
-      await fit();
-      await next.click();
-      assert.match(await page.locator(".story-poster").innerText(), /Milo finds a lost kite/);
-      assert.equal(await page.locator('input[name=product]:checked').inputValue(), "video");
-      await next.click();
+      assert.ok(await prompt.evaluate(e=>e.required && e===document.activeElement));
+      assert.equal(await prompt.inputValue(),"Milo finds a lost kite");
+      await proceed.click();
+      await page.locator(".studio-drop input").setInputFiles("public/art/milo-run.webp");
+      await page.locator(".studio-photo").waitFor();
+      await page.locator(".studio-checkbox input").check();
+      await proceed.click();
+      await page.locator(".story-answers button").last().click();
+      await page.fill("[name=pet-name]","Milo");
+      for(let n=0;n<6;n++) await proceed.click();
+      await page.locator(".movie-starter summary").first().click();
+      await page.locator(".movie-starter details select").first().selectOption("deep");
+      await page.locator(".movie-starter details input[type=checkbox]").first().uncheck();
       await page.locator(".movie-starter input[type=email]").fill("test@example.invalid");
-      const confirmations = page.locator(".movie-starter input[type=checkbox]");
+      const confirmations = page.locator(".movie-starter input[type=checkbox][required]");
       await confirmations.first().check();
       await next.click();
-      assert.equal(await confirmations.last().evaluate(el => el.validity.valueMissing), true);
+      assert.equal(await confirmations.last().evaluate(el=>el.validity.valueMissing),true);
       await confirmations.last().check();
       await fit();
       await next.click();
       await page.waitForURL(origin + "/checkout-fixture");
       const standalone = checkouts.at(-1);
       assert.match(standalone.video.id, /^[a-f0-9-]{36}$/);
-      assert.deepEqual(standalone, { offer: "video", tier: "basic", type: "image/jpeg", species: "cat", email: "test@example.invalid", consent: true, locale,
-        video: { id: standalone.video.id, story: { voice: "deep", subtitles: false, profile: {
+      assert.deepEqual(standalone, { offer: "video", tier: "short", type: "image/jpeg", species: "cat", email: "test@example.invalid", consent: true, locale,
+        video: { id: standalone.video.id, extras: { photos: false, films: [] }, story: { voice: "deep", subtitles: false, profile: {
           locale, name: "Milo", species: "cat", adventure: "original", style: "cinematic", idea: "Milo finds a lost kite",
-          personality: "", toy: "", memory: "", owner: "",
-        } }, duration: "60", motion: "tilt", permission: true, music: "playful", ratio: "auto", pet: 0 } });
+          personality: "", toy: "", memory: "", owner: "", gift: { occasion: "everyday", recipient: "myself", message: "" },
+        } }, duration: "30", motion: "tilt", permission: true, music: "playful", ratio: "auto", pet: 0 } });
       assert.equal(uploads.length, before);
       await page.goto(url + "/pet-video-maker#resume=" + standalone.video.id);
       await confirmations.first().waitFor();
       assert.equal(await confirmations.first().isChecked(), false);
       const count = checkouts.length;
-      if (!index && !marketing) {
-        // A customer returning from an old cancelled checkout keeps the photo and note,
-        // but has to pick a current story before seeing payment again.
-        await page.evaluate(id => new Promise((resolve, reject) => {
-          const open = indexedDB.open("pawstory.video.planner");
-          open.onerror = () => reject(open.error);
-          open.onsuccess = () => {
-            const db = open.result;
-            const tx = db.transaction("draft", "readwrite");
-            tx.oncomplete = () => { db.close(); resolve(); };
-            tx.onabort = () => { db.close(); reject(tx.error); };
-            const drafts = tx.objectStore("draft");
-            const get = drafts.get(id);
-            get.onsuccess = () => {
-              Object.assign(get.result.setup.story.profile, { adventure: "heaven", idea: "",
-                gift: { occasion: "memorial", recipient: "friend", message: "For you" } });
-              drafts.put(get.result, id);
-            };
-          };
-        }), standalone.video.id);
-        await page.reload();
-        const butterfly = page.locator('input[name=movie-adventure][value="golden-butterfly"]');
-        await butterfly.waitFor({ state: "attached" });
-        assert.equal(await page.locator("input[name=story-name]").inputValue(), "Milo");
-        assert.equal(await page.locator('input[value="heaven"], input[type=email], input[name=movie-adventure]:checked').count(), 0);
-        await butterfly.check();
-        await next.click();
-        assert.match(await page.locator(".story-poster").innerText(), /The Golden Butterfly/);
-        assert.equal(checkouts.length, count);
-      }
-      await page.goto(url + "/pet-video-maker");
-      await page.locator(".story-classic").click();
-      await page.locator(".movie-starter input[type=file]").setInputFiles("public/art/milo-run.webp");
-      await page.locator(".movie-starter .movie-pick img").waitFor();
-      await page.locator(".movie-starter input[type=checkbox]").check();
-      await next.click();
-      await duration.selectOption(length);
+      // Exercise the existing comic bundle without exposing a second movie checkout.
+      await page.goto(url + "/create?editor=classic&offer=" + offer);
+      await page.locator(".studio-drop input").first().setInputFiles("public/art/milo-run.webp");
+      await page.locator(".studio-photo").first().waitFor();
+      await page.locator(".studio-checkbox input").check();
+      const nextComic = page.locator(".studio-footer button[type=submit]");
+      await nextComic.click();
+      await page.locator("input[name='pet-name']").fill("Milo");
+      await nextComic.click();
+      await page.locator('input[name=adventure][value=superhero]').check();
+      await nextComic.click();
+      await nextComic.click();
+      await videoConsent.waitFor();
+      const bundle = page.locator(".bundle-editor details");
+      await bundle.locator("summary").click();
       await page.locator(".story-modes button").last().click();
       await page.locator(".movie-looks input[value=run]").evaluate(node => node.click());
       await fit();
-      await next.click();
       const music = locale === "es" ? "upload" : "gentle";
       await page.locator(".movie-music select").selectOption(music);
       if (music === "upload") {
@@ -204,16 +171,6 @@ export async function checkBundle(browser, dispatch, origin, marketing = false) 
         await page.locator(".movie-audio-file span").waitFor();
       }
       await fit();
-      await page.locator('input[name=product][value="' + offer + '"]').check();
-      await next.click();
-      await page.locator("input[name='pet-name']").fill("Milo");
-      const nextComic = page.locator(".studio-footer button[type=submit]");
-      await nextComic.click();
-      await page.locator('input[name=adventure][value=superhero]').check();
-      assert.ok(await page.locator("[name=story-idea]").evaluate(e => !e.required && !e.value));
-      await nextComic.click();
-      await nextComic.click();
-      await videoConsent.waitFor();
       assert.deepEqual(uploads.at(-1), ["Milo", "yes", "image/jpeg"]);
       assert.equal(await page.locator("input[name=package]:checked").inputValue(), offer);
       assert.equal(await page.locator(".movie-looks input:checked").inputValue(), "run");
@@ -270,8 +227,7 @@ export async function checkBundle(browser, dispatch, origin, marketing = false) 
         assert.ok(await download.evaluate(async link =>
           new TextDecoder().decode(await (await fetch(link.href)).arrayBuffer()).includes("mp4a")));
         await page.getByRole("button", { name: phrase(locale, "bundleStartOver") }).click();
-        await page.locator(".story-classic").click();
-        await page.locator(".movie-starter").waitFor();
+        await page.locator(".cinema .story-answers").waitFor();
         await page.goto(cancel);
         await videoConsent.waitFor();
       }
@@ -314,7 +270,7 @@ export async function checkBundle(browser, dispatch, origin, marketing = false) 
       assert.deepEqual(expected.filter(event => !received.includes(event)), [], "Missing Pixel events");
       assert.deepEqual(received.sort(), expected.sort(), "Each server-supplied event must be dispatched once, including on redirect.");
     }
-    console.log("Passed standalone video, book-first and video-first checkout, consent, resume and deferral in all six locales.");
+    console.log("Passed standalone movie and book bundle checkout, consent, resume and deferral in all six locales.");
   } catch (error) {
     console.error(page.url(), await page.locator("main").innerText().catch(() => ""), errors);
     throw error;
