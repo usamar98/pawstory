@@ -5,7 +5,7 @@ import { tsImport } from "tsx/esm/api";
 import { hdFixture } from "./hd-fixture.mjs";
 
 export async function checkGuided(browser, dispatch, origin) {
-  const { locales, formatPrice, offers } = await tsImport("../lib/core.ts", import.meta.url);
+  const { locales, formatPrice, formatUSD, offers } = await tsImport("../lib/core.ts", import.meta.url);
   const { giftStories } = await tsImport("../lib/movie.ts", import.meta.url);
   const { adventureName } = await tsImport("../lib/movie-copy.ts", import.meta.url);
   const { guide } = await tsImport("../lib/guide-copy.ts", import.meta.url);
@@ -24,7 +24,7 @@ export async function checkGuided(browser, dispatch, origin) {
   async function payload(req) {
     return new Response(req.postDataBuffer(), { headers: { "Content-Type": req.headers()["content-type"] } }).formData();
   }
-  await page.route("**/api/admin/video", r => r.fulfill({ json: { tests: admin ? [{ tier: "basic", id: "x".repeat(43) }, { tier: "premium", id: "y".repeat(43) }] : [] } }));
+  await page.route("**/api/admin/video", r => r.fulfill({ json: { tests: admin ? [{ tier: "short", id: "w".repeat(43) }, { tier: "basic", id: "x".repeat(43) }, { tier: "premium", id: "y".repeat(43) }] : [] } }));
   await page.route("**/api/video/capacity", r => r.fulfill({ json: { remaining: 36, reserved: 0, falCents: 3000, sceneCents: 120 } }));
   await page.route("**/api/preview", async r => {
     const req = r.request(), body = await payload(req);
@@ -70,17 +70,18 @@ export async function checkGuided(browser, dispatch, origin) {
   };
   const answer = i => page.locator(".story-answers button").nth(i).click();
   try {
-    for (let i = 0; i < 13; i++) {
+    for (let i = 0; i < 15; i++) {
       const locale = i === 9 ? "es-es" : locales[i % locales.length], story = giftStories[i % giftStories.length];
-      admin = [5,7,10,12].includes(i);
-      const count = [1, 1, 2, 5, 1, 2, 1, 1, 5, 1, 5, 1, 1][i];
-      const offer = ["comic", "video", "bundle", "premium", "video", "bundle", "comic", "video", "video", "video", "video", "bundle", "video"][i];
+      admin = [5,7,10,12,14].includes(i);
+      const count = [1, 1, 2, 5, 1, 2, 1, 1, 5, 1, 5, 1, 1, 1, 1][i];
+      const offer = ["comic", "video", "bundle", "premium", "video", "bundle", "comic", "video", "video", "video", "video", "bundle", "video", "video", "video"][i];
       const moviesOnly = i === 1 || i >= 8;
       const premium = i === 8 || i === 9 || i === 10;
-      const entry = moviesOnly ? "pet-video-maker?offer=video&tier=" + (i === 9 ? "premium" : "basic") : "create" + (admin ? "?test=bundle" : "");
+      const short = i === 13 || i === 14;
+      const entry = moviesOnly ? "pet-video-maker?offer=video&tier=" + (short ? "short" : i === 9 ? "premium" : "basic") : "create" + (admin ? "?test=bundle" : "");
       const base = origin + "/" + locale;
       const before = previews.length, sales = orders.length;
-      const width = [1440,320,390,768,360,1280,414,390,390,1440,390,390,320][i];
+      const width = [1440,320,390,768,360,1280,414,390,390,1440,390,390,320,390,1280][i];
       await page.setViewportSize({ width, height: 900 });
       await page.goto(base + "/" + entry);
       await at("recipient");
@@ -132,18 +133,18 @@ export async function checkGuided(browser, dispatch, origin) {
       await next(); await at("choices");
       if (moviesOnly) {
         const options = page.locator("input[name=movie-tier]");
-        assert.equal(await options.count(), 2);
+        assert.equal(await options.count(), 3);
         assert.equal(await page.locator("input[name=story-product]").count(), 0);
-        assert.equal(await page.locator("input[name=movie-tier]:checked").inputValue(), premium ? "premium" : "basic");
+        assert.equal(await page.locator("input[name=movie-tier]:checked").inputValue(), short ? "short" : premium ? "premium" : "basic");
         assert.equal(await options.first().isDisabled(), count > 1);
         if (i === 9) {
-          await options.first().check();
+          await options.nth(1).check();
           assert.equal(await page.locator(".story-guide .story-classic").count(), 1);
           await options.last().check();
           assert.equal(await page.locator(".story-guide .story-classic").count(), 0);
         }
-        for (const [index, product] of ["video","premium"].entries()) {
-          assert.equal((await page.locator(".story-products label").nth(index).textContent()).includes(formatPrice(locale, product)), !admin);
+        for (const [index, cents] of [1900,2900,4900].entries()) {
+          assert.equal((await page.locator(".story-products label").nth(index).textContent()).includes(formatUSD(locale, cents)), !admin);
         }
         if (i === 11) await page.locator(".story-guide .story-classic").click();
         else await next();
@@ -169,9 +170,9 @@ export async function checkGuided(browser, dispatch, origin) {
             await page.locator(".movie-submit").click();
             const req = await sent;
             const body = await payload(req);
-            assert.equal(req.headers()["x-pawstory-admin-video"], (premium ? "y" : "x").repeat(43));
+            assert.equal(req.headers()["x-pawstory-admin-video"], (short ? "w" : premium ? "y" : "x").repeat(43));
             assert.equal(body.getAll("photo").length, count);
-            assert.equal(body.get("duration"), premium ? "120" : "60");
+            assert.equal(body.get("duration"), short ? "30" : premium ? "120" : "60");
             assert.equal(previews.length, before);
           }
           assert.equal(orders.length, sales);
@@ -191,8 +192,8 @@ export async function checkGuided(browser, dispatch, origin) {
         assert.equal(order.video.story.profile.gift.message, "For you ♥");
         assert.equal(order.video.story.voice, "deep");
         assert.equal(order.video.story.subtitles, false);
-        assert.equal(order.video.duration, premium ? "120" : "60");
-        assert.equal(order.tier, premium ? "premium" : "basic");
+        assert.equal(order.video.duration, short ? "30" : premium ? "120" : "60");
+        assert.equal(order.tier, short ? "short" : premium ? "premium" : "basic");
         assert.equal(order.photos, count);
         assert.deepEqual((order.video.story.profile.companions ?? []).map(p => p.name),
           Array.from({length:count-1}, (_,n) => "Milo" + (n+1)));

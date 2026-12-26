@@ -15,7 +15,7 @@ const eventSchema = z.object({
   navigationId: z.uuid().optional(),
   path: z.string().max(150).optional(), projectId: z.uuid().optional(),
   properties: z.object({
-    theme: z.enum(themes).optional(), style: z.enum(styles).optional(), tier: z.enum(tiers).optional(), offer: z.enum(offers).optional(),
+    theme: z.enum(themes).optional(), style: z.enum(styles).optional(), tier: z.enum(["short", ...tiers]).optional(), offer: z.enum(offers).optional(),
     channel: z.enum(["copy", "facebook", "whatsapp", "publish"]).optional(),
   }),
 });

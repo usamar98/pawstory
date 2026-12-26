@@ -2,7 +2,7 @@ import "server-only";
 import sharp from "sharp";
 import { z } from "zod";
 import { bookOffers, locales, petLimits, storedThemes, styles, themes, tiers, traits } from "@/lib/core";
-import { movieTiers } from "@/lib/marketing/movie-plans";
+import { moviePlans, movieTiers } from "@/lib/marketing/movie-plans";
 import { maxComicPhotos, maxComicUploadBytes } from "@/lib/photo-limits";
 import { adventures, storedAdventures, isActiveAdventure, baseTheme, occasions, recipients, narrators, promptLimit, validProfile, validStory } from "@/lib/movie";
 import { motionLimit, motionText, supportedFilms, videoMotions, videoMusic, videoRatios } from "@/lib/video";
@@ -50,7 +50,7 @@ export const storedFilmChoiceSchema = z.strictObject({
   id: z.uuid().toLowerCase(), permission: z.literal(true), duration: z.enum(supportedFilms), ratio: z.enum(videoRatios),
   story: storedMovieChoiceSchema.optional(), motion: z.enum(videoMotions), customMotion: z.string().max(motionLimit).optional(),
   pet: z.int().min(0).max(1), music: z.enum(videoMusic),
-}).refine(value => !value.story || (value.duration !== "30" && value.motion === "tilt"))
+}).refine(value => !value.story || value.motion === "tilt")
   .refine(value => value.motion === "custom" ? !!motionText(value.customMotion ?? "") : value.customMotion === undefined);
 export const filmChoiceSchema = storedFilmChoiceSchema.safeExtend({ story: movieChoiceSchema.optional() });
 
@@ -64,7 +64,8 @@ export const videoCheckoutSchema = checkoutSchema.pick({ email: true, consent: t
   tier: z.enum(movieTiers).default("basic"),
   offer: z.literal("video"), species: z.enum(["cat", "dog"]), locale: z.enum(locales), video: filmChoiceSchema,
 }).strict().refine(({ tier, video }) =>
-  tier === "premium" ? video.duration === "120" : video.duration === "60" && !video.story?.profile?.companions
+  video.duration === moviePlans[tier].duration && (tier !== "short" || !!video.story) &&
+  (tier === "premium" || !video.story?.profile?.companions)
 ).refine(({ video, locale, species }) => !video.story ||
   (video.story.profile?.locale === locale && video.story.profile.species === species));
 export const recoverySchema = z.object({ locale: z.enum(locales), email: z.email().max(254).transform((email) => email.toLowerCase()) });

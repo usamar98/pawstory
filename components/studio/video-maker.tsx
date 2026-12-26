@@ -2,8 +2,8 @@
 
 import { phrase } from "@/lib/messages";
 import { brandName } from "@/lib/brand";
-import type { Locale, Tier } from "@/lib/core";
-import { movieLabels } from "@/lib/marketing/movie-plans";
+import type { Locale } from "@/lib/core";
+import { movieLabels, type VideoTier } from "@/lib/marketing/movie-plans";
 import { useVideoCapacity } from "./video-capacity";
 import Image from "next/image";
 import { Check, Download, Film, ImagePlus, LoaderCircle, LockKeyhole, Music2, X } from "lucide-react";
@@ -27,7 +27,7 @@ type Photo = { file: File; url: string };
 
 export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, started, adminOrder, legacy, groupSize, book, bookReady, guided }: {
   guided?: import("./bundle-video").GuidedVideo;
-  locale: Locale; text: EditorText; sample: ReactNode; tier: Tier; started: boolean; adminOrder?: boolean; legacy?: boolean; groupSize?: number; book?: boolean; bookReady?: boolean;
+  locale: Locale; text: EditorText; sample: ReactNode; tier: VideoTier; started: boolean; adminOrder?: boolean; legacy?: boolean; groupSize?: number; book?: boolean; bookReady?: boolean;
 } & MovieSource) {
   const [restoring, setRestoring] = useState(true);
   const [used, setUsed] = useState(started);
@@ -157,7 +157,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
     task.current = controller;
     setStage("preparing");
     try {
-      const file = await compressPhoto(inputs[0], duration !== "30");
+      const file = await compressPhoto(inputs[0], !legacy || duration !== "30");
       if (!controller.signal.aborted) setPhoto({ file, url: URL.createObjectURL(file) });
     } catch {
       if (!controller.signal.aborted) setProblem("badPhoto");
@@ -216,7 +216,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
       </div> : <>
         {!generating && !draft && <fieldset disabled={locked}>
           <legend className="sr-only">{t.create}</legend>
-          {useBook ? !bookReady && <p className="movie-hint" role="status">{movieWord(locale, "waiting")}</p> : groupSize ? <p className="movie-hint">{book || legacy ? phrase(locale, "groupVideo") : movieLabels[locale].cast[1]}</p> : <div className="movie-upload" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+          {useBook ? !bookReady && <p className="movie-hint" role="status">{movieWord(locale, "waiting")}</p> : groupSize ? <p className="movie-hint">{book || legacy ? phrase(locale, "groupVideo") : movieLabels[locale].cast[2]}</p> : <div className="movie-upload" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
             event.preventDefault();
             void choose(Array.from(event.dataTransfer.files));
           }}>

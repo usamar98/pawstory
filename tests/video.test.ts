@@ -139,7 +139,7 @@ async function setup(t: TestContext) {
       assert.equal(body.store, false);
       assert.equal(body.text.format.name, "pet_story_movie");
       calls.scripts.push(JSON.stringify(body.input));
-      const shots = Array.from({ length: calls.tier === "basic" ? 6 : 12 }, (_, i) => ({
+      const shots = Array.from({ length: calls.scripts.at(-1)?.includes("exactly 3 consecutive") ? 3 : calls.tier === "basic" ? 6 : 12 }, (_, i) => ({
         line: "Milo explores his garden in chapter " + (i + 1), scene: "A new garden, scene " + i,
         action: "Milo explores patch " + i,
       }));
@@ -491,8 +491,10 @@ test("founder tests require a current admin session at selection, submission and
   const response = await adminPlans();
   assert.match(response.headers.get("cache-control")!, /private, no-store/);
   const { tests } = await response.json();
-  assert.deepEqual(tests.map((plan: { tier: string }) => plan.tier), ["basic", "premium"]);
-  const [{ id: basic }, { id: premium }] = tests;
+  assert.deepEqual(tests.map((plan: { tier: string }) => plan.tier), ["short", "basic", "premium"]);
+  const [{ id: short }, { id: basic }, { id: premium }] = tests;
+  assert.notEqual(short, basic);
+  assert.equal((await post({ duration: "60" }, origin, undefined, "", short)).status, 403);
   assert.notEqual(basic, premium);
   assert.ok(!JSON.stringify(tests).includes(founder.email));
   assert.equal((await post({}, origin, undefined, orderId, basic)).status, 403);
@@ -529,7 +531,7 @@ test("founder tests require a current admin session at selection, submission and
 test("founders have no count quota, even after customer windows close, and can only start current durations", async t => {
   const { post, calls, sessions, capacity, poll, tick } = await setup(t);
   sessions.set("pawstory_admin_session", createAdminCookie(founder));
-  const { tests: [{ id: basic }, { id: hd }] } = await (await adminPlans()).json();
+  const { tests: [, { id: basic }, { id: hd }] } = await (await adminPlans()).json();
   process.env.VIDEO_SESSION_LIMIT = process.env.VIDEO_IP_LIMIT = "0";
   calls.counters.set("video:daily", 10);
   const start = (duration: string, key = hd) => post({ id: randomUUID(), duration }, origin, undefined, "", key);
@@ -568,7 +570,7 @@ test("an existing admin film stopped at scene 11 can resume without a fresh cust
   const { nextScene } = await import("../lib/server/video");
   const { calls, id, sessions, post, capacity } = await setup(t);
   sessions.set("pawstory_admin_session", createAdminCookie(founder));
-  const { tests: [, { id: adminTest }] } = await (await adminPlans()).json();
+  const { tests: [, , { id: adminTest }] } = await (await adminPlans()).json();
   calls.counters.set("video:daily", 10);
   calls.counters.set("video:submit:" + id + ":10", 1);
   const next = nextScene(tokenHash(sessions.get("pawstory_session")!), {
@@ -590,7 +592,7 @@ test("balance checks are private, optional and enforce the estimate before submi
   assert.deepEqual(await (await capacity()).json(), { remaining: 125, reserved: 0 });
   assert.equal(calls.billingReads, 0);
   sessions.set(cookie, createAdminCookie(founder));
-  const { tests: [, { id }] } = await (await adminPlans()).json();
+  const { tests: [, , { id }] } = await (await adminPlans()).json();
   const submit = () => post({ duration: "120" }, origin, undefined, "", id);
   calls.falCents = 719;
   const response = await capacity(id);
@@ -618,7 +620,7 @@ test("balance checks are private, optional and enforce the estimate before submi
 test("competing admin films cannot reserve the same remaining budget", async t => {
   const { calls, sessions, post, receipts } = await setup(t);
   sessions.set("pawstory_admin_session", createAdminCookie(founder));
-  const { tests: [, { id }] } = await (await adminPlans()).json();
+  const { tests: [, , { id }] } = await (await adminPlans()).json();
   calls.books = 14180;
   const results = await Promise.all([1, 2].map(() => post({ id: randomUUID(), duration: "120" }, origin, undefined, "", id)));
   assert.deepEqual(results.map(r => r.status).sort(), [202, 429]);
@@ -1197,7 +1199,7 @@ test("admin standalone movie renders its own illustrated shots once, without pay
   calls.tier = "basic";
   sessions.set("pawstory_admin_session", createAdminCookie(founder));
   const { tests } = await (await adminPlans()).json();
-  const admin = tests[0].id;
+  const admin = tests.find((plan: { tier: string }) => plan.tier === "basic").id;
   const profile = { ...newProfile("pt-br"), name: "Milo", toy: "ball", adventure: "original", idea: "A ball rolls to the moon" };
   const send = (story: object) => post({ motion: "tilt", story: JSON.stringify(story) }, origin, undefined, "", admin);
   const settings = { voice: "off", subtitles: true, profile };
@@ -1225,6 +1227,24 @@ test("admin standalone movie renders its own illustrated shots once, without pay
   assert.equal(calls.submissions.length, 12);
 });
 
+test("Mini grants just 30 seconds for paid and founder movies and keeps legacy motion separate", async t => {
+  const { calls, sessions, orderId, check, post } = await setup(t);
+  calls.tier = "basic";
+  await recordOffer(orderId, "en", "video", false, 1, "short");
+  assert.equal((await (await check()).json()).tier, "short");
+  await assert.rejects(recordOffer(orderId, "en", "video", true, 1, "basic"), /checkoutActive/);
+  const story = JSON.stringify({ ...sharedMovie(), profile: { ...newProfile("en"), name: "Milo", adventure: "birthday" } });
+  for (const duration of ["60", "120"]) assert.equal((await post({ duration, motion: "tilt", story })).status, 403);
+  assert.equal((await post({ duration: "30" })).status, 403);
+  sessions.set("pawstory_admin_session", createAdminCookie(founder));
+  const { tests } = await (await adminPlans()).json();
+  const admin = tests.find((plan: { tier: string }) => plan.tier === "short").id;
+  assert.equal((await post({ duration: "30", motion: "tilt", story }, origin, undefined, "", admin)).status, 202);
+  assert.match(calls.scripts[0], /exactly 3 consecutive/);
+  assert.equal(calls.submissions.filter(r => r.url.endsWith("/fixture")).length, 3);
+  assert.equal(calls.emails.length + calls.testOrders.length, 0);
+});
+
 test("a deferred book movie enforces entitlements and accepts only the owned comic as its source", async t => {
   const { post, calls, orderId, check } = await setup(t);
   calls.tier = "basic";
@@ -1241,47 +1261,53 @@ test("a deferred book movie enforces entitlements and accepts only the owned com
   assert.match(calls.scripts[0], /Original story page 18/);
 });
 
-test("paid movie waits for payment, keeps setup sealed, completes speech and animation once and sends a single notification", async t => {
-  const { calls, id, orderId, sessions, receipts, tick, poll } = await setup(t);
-  calls.tier = "basic";
-  calls.orderStatus = "awaiting_payment";
-  calls.paidAt = null;
-  calls.locale = "fr";
-  const profile = { ...newProfile("fr"), name: "Lune", memory: "a private memory", adventure: "birthday" as const, idea: "Le ruban violet" };
-  await recordOffer(orderId, "fr", "video");
-  await bindBundleVideo(orderId, tokenHash(sessions.get("pawstory_session")!), "net", false, {
-    ...selected(), id, duration: "60", ratio: "auto", motion: "tilt", customMotion: undefined,
-    story: { voice: "deep", subtitles: false, profile },
+for (const [duration, chapters] of [["30", 3], ["60", 6]] as const) {
+  test(duration + "s paid movie waits for payment, keeps setup sealed, completes speech and animation once and sends a single notification", async t => {
+    const { calls, id, orderId, sessions, receipts, tick, poll } = await setup(t);
+    calls.tier = "basic";
+    calls.orderStatus = "awaiting_payment";
+    calls.paidAt = null;
+    calls.locale = "fr";
+    const profile = { ...newProfile("fr"), name: "Lune", memory: "a private memory", adventure: "birthday" as const, idea: "Le ruban violet" };
+    const movieTier = duration === "30" ? "short" : undefined; // Older standard orders omitted the marker.
+    await recordOffer(orderId, "fr", "video", false, 1, movieTier);
+    await bindBundleVideo(orderId, tokenHash(sessions.get("pawstory_session")!), "net", false, {
+      ...selected(), id, duration, ratio: "auto", motion: "tilt", customMotion: undefined,
+      story: { voice: "deep", subtitles: false, profile },
+    });
+    assert.doesNotMatch(JSON.stringify(receipts.get("video_setup:" + orderId)), /Lune|private memory|ruban violet|profile/);
+    await startBundleFilms();
+    assert.equal(calls.scripts.length + calls.submissions.length, 0);
+    calls.orderStatus = "paid";
+    calls.paidAt = "2026-12-01";
+    await Promise.all([startBundleFilms(), startBundleFilms()]);
+    assert.equal(calls.scripts.length, 1);
+    assert.match(calls.scripts[0], /Le ruban violet/);
+    assert.match(calls.scripts[0], /birthday surprise/i);
+    assert.equal(calls.submissions.length, 2 * chapters);
+    assert.equal((await calls.submissions[0].json()).aspect_ratio, "9:16");
+    const voice = await calls.submissions.find(r => r.url.includes("elevenlabs"))!.json();
+    assert.deepEqual([voice.voice, voice.language_code, voice.enable_safety_checker], ["Daniel", "fr", true]);
+    assert.doesNotMatch(JSON.stringify(voice), /private memory/);
+    calls.status = "COMPLETED";
+    tick();
+    await sweepFilms();
+    assert.equal(calls.submissions.length, 3 * chapters);
+    const shot = await calls.submissions.at(-1)!.json();
+    assert.equal(shot.resolution, "1080p");
+    assert.equal(shot.duration, 10);
+    assert.equal(await videoProgress(orderId), "rendering");
+    assert.equal(calls.emails.length, 0);
+    tick();
+    await Promise.all([sweepFilms(), poll()]);
+    assert.equal(await videoProgress(orderId), "ready");
+    const { screenplay, ready } = await (await poll()).json();
+    assert.equal(screenplay.lines[0], voice.text);
+    assert.equal(screenplay.subtitles, false);
+    assert.equal(ready.length, chapters);
+    await sweepFilms();
+    await sweepFilms();
+    assert.equal(calls.emails.length, 1);
+    assert.equal(calls.submissions.length, 3 * chapters);
   });
-  assert.doesNotMatch(JSON.stringify(receipts.get("video_setup:" + orderId)), /Lune|private memory|ruban violet|profile/);
-  await startBundleFilms();
-  assert.equal(calls.scripts.length + calls.submissions.length, 0);
-  calls.orderStatus = "paid";
-  calls.paidAt = "2026-12-01";
-  await Promise.all([startBundleFilms(), startBundleFilms()]);
-  assert.equal(calls.scripts.length, 1);
-  assert.match(calls.scripts[0], /Le ruban violet/);
-  assert.match(calls.scripts[0], /birthday surprise/i);
-  assert.equal(calls.submissions.length, 12);
-  assert.equal((await calls.submissions[0].json()).aspect_ratio, "9:16");
-  const voice = await calls.submissions.find(r => r.url.includes("elevenlabs"))!.json();
-  assert.deepEqual([voice.voice, voice.language_code, voice.enable_safety_checker], ["Daniel", "fr", true]);
-  assert.doesNotMatch(JSON.stringify(voice), /private memory/);
-  calls.status = "COMPLETED";
-  tick();
-  await sweepFilms();
-  assert.equal(calls.submissions.length, 18);
-  assert.equal(await videoProgress(orderId), "rendering");
-  assert.equal(calls.emails.length, 0);
-  tick();
-  await Promise.all([sweepFilms(), poll()]);
-  assert.equal(await videoProgress(orderId), "ready");
-  const { screenplay, ready } = await (await poll()).json();
-  assert.equal(screenplay.lines[0], voice.text);
-  assert.equal(screenplay.subtitles, false);
-  assert.equal(ready.length, 6);
-  await sweepFilms();
-  await sweepFilms();
-  assert.equal(calls.emails.length, 1);
-  assert.equal(calls.submissions.length, 18);
-});
+}

@@ -14,7 +14,7 @@ import { POST as open } from "../app/api/gift/route";
 import { POST as publish, DELETE as revoke, GET as current } from "../app/api/orders/[id]/gift/route";
 
 test("every gift story has translated titles, distinct synopses and supported solo and shared inputs in all locales", () => {
-  assert.deepEqual(usdPrices, { comic: 1999, video: 1999, bundle: 2999, premium: 3999 });
+  assert.deepEqual(usdPrices, { comic: 1999, video: 2900, bundle: 2999, premium: 3999 });
   assert.deepEqual(petLimits, { comic: 1, video: 1, bundle: 2, premium: 5 });
   for (const locale of locales) {
     assert.equal(new Set(giftStories.map(key => adventureName(locale, key))).size, 8);
@@ -53,7 +53,7 @@ test("retired stories are only accepted for existing books and scheduled movies"
   assert.equal(movieChoiceSchema.safeParse(film.story).success, false);
   film.story.profile.adventure = "golden-butterfly";
   assert.equal(filmChoiceSchema.parse(film).story?.profile?.adventure, "golden-butterfly");
-  assert.equal(filmChoiceSchema.safeParse({ ...film, duration: "30" }).success, false);
+  assert.equal(filmChoiceSchema.safeParse({ ...film, duration: "30" }).success, true);
 });
 
 test("gift scopes stay within completed orders and exact delivered book paths", () => {

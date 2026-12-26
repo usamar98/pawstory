@@ -1,4 +1,5 @@
 import { type Offer, brandName, translated, type Translations, pageWidth, petLimits, plans, styles, themes, type Locale, type Style, type Theme, type Tier } from "@/lib/core";
+import { moviePlans, type VideoTier } from "@/lib/marketing/movie-plans";
 import { adventures } from "@/lib/adventures";
 
 const words = {
@@ -62,6 +63,7 @@ const words = {
   videoReady: ["Your video scenes are ready", "Deine Videoszenen sind fertig", "Vos scènes vidéo sont prêtes", "As cenas do seu vídeo estão prontas", "Las escenas de tu video están listas", "Las escenas de tu vídeo están listas"],
   videoReadyEmail: ["Open the video maker from your order to finish and download your MP4 within 24 hours of starting it. Use the same browser for your own soundtrack.", "Öffne das Videostudio in deiner Bestellung und lade die MP4 innerhalb von 24 Stunden nach dem Start herunter. Nutze für eigene Musik denselben Browser.", "Ouvrez le studio depuis votre commande pour finaliser et télécharger votre MP4 dans les 24 heures suivant le lancement. Utilisez le même navigateur pour votre propre musique.", "Abra o editor no pedido para finalizar e baixar o MP4 em até 24 horas após o início da criação. Use o mesmo navegador para manter sua música.", "Abre el editor desde tu pedido para terminar y descargar el MP4 en las 24 horas siguientes al inicio. Usa el mismo navegador para conservar tu música.", "Abre el editor desde tu pedido para terminar y descargar el MP4 en las 24 horas posteriores al inicio. Usa el mismo navegador para conservar tu música."],
   includedVideo: ["1 pet movie with music", "1 Tierfilm mit Musik", "1 film avec musique", "1 filme com música", "1 película con música"],
+  shortVideoLengths: ["30 sec · 1080p", "30 Sek. · 1080p", "30 s · 1080p", "30 s · 1080p", "30 s · 1080p"],
   basicVideoLengths: ["1 min · 1080p", "1 Min. · 1080p", "1 min · 1080p", "1 min · 1080p", "1 min · 1080p"],
   fullVideoLengths: ["2 min · 1080p", "2 Min. · 1080p", "2 min · 1080p", "2 min · 1080p", "2 min · 1080p"],
   previousBasic: ["30 sec · 720p", "30 Sek. · 720p", "30 s · 720p", "30 s · 720p", "30 s · 720p"],
@@ -272,6 +274,11 @@ const words = {
 export type PhraseKey = keyof typeof words;
 export function phrase(locale: Locale, key: PhraseKey) { return translated(locale, words[key]); }
 
+export function videoLengthLabel(locale: Locale, tier: VideoTier, legacy = false) {
+  if (legacy) return phrase(locale, tier === "basic" ? "previousBasic" : "previousPremium");
+  return phrase(locale, moviePlans[tier === "ultimate" ? "premium" : tier].length);
+}
+
 // Keep the public comparison and the package picker tied to the same order limits.
 export function offerName(locale: Locale, offer: Offer) {
   return phrase(locale, ({ comic: "comicOnly", video: "videoOnly", bundle: "completeBundle", premium: "premiumBundle" } as const)[offer]);
@@ -282,7 +289,7 @@ export function comicFeatures(locale: Locale, tier: Tier, offer?: Offer, legacy 
   const maxPets = offer ? petLimits[offer] : plans[tier].maxPets;
   return {
     video: phrase(locale, "includedVideo"),
-    lengths: legacy ? phrase(locale, tier === "basic" ? "previousBasic" : "previousPremium") : phrase(locale, tier === "basic" ? "basicVideoLengths" : "fullVideoLengths"),
+    lengths: videoLengthLabel(locale, tier, legacy),
     pages: stories === 1 ? `${pages} ${phrase(locale, "pages")}`
       : phrase(locale, "bundlePages").replace("{stories}", String(stories)).replace("{pages}", String(pages)),
     pets: maxPets === 1 ? phrase(locale, "singlePet") : phrase(locale, "petLimit").replace("{pets}", String(maxPets)),

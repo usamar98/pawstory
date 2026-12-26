@@ -17,7 +17,7 @@ import { BookIntro, BookSpread, Hardcover } from "@/components/book";
 import { AdventureCover } from "@/components/adventure-cover";
 import { BookPreview } from "@/components/book-preview";
 import { PhotoDeletion } from "./photo-deletion";
-import { movieLabels, moviePrice } from "@/lib/marketing/movie-plans";
+import { movieLabels, moviePrice, type MovieTier } from "@/lib/marketing/movie-plans";
 import { GuidedStory } from "./guided-story";
 import { guide } from "@/lib/guide-copy";
 import { adventures, baseTheme, isActiveAdventure, isGiftStory, validStory, type Adventure, type GiftDetails } from "@/lib/movie";
@@ -63,7 +63,7 @@ const stepTitles = ["uploadTitle", "detailsTitle", "themeTitle", "styleTitle"] a
 const stepDescriptions = ["uploadSubtitle", "detailsSubtitle", "themeSubtitle", "styleSubtitle"] as const;
 
 export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmPage }: {
-  videoAvailable: boolean; filmPage?: { classic: () => void; plans?: { id: string; tier: Tier }[] }; locale: Locale; enabled: boolean; seller: string[]; methods: PaymentMethod[] }) {
+  videoAvailable: boolean; filmPage?: { initial: MovieTier; classic: () => void; plans?: { id: string; tier: MovieTier }[] }; locale: Locale; enabled: boolean; seller: string[]; methods: PaymentMethod[] }) {
   const t = (key: PhraseKey) => phrase(locale, key);
   const router = useRouter();
   const [guided, setGuided] = useState(true);
@@ -683,7 +683,7 @@ export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmP
             <PawPrint size={17} aria-hidden="true"/>{t("addPet")}
           </button>
           <span className="studio-note">{capacity(-1) < 1 ? t("makeRoom") :
-            filmPage ? [movieLabels[locale].plans[1], movieLabels[locale].cast[1], !filmPage.plans && moviePrice(locale, "premium")].filter(Boolean).join(" · ") :
+            filmPage ? [movieLabels[locale].plans[2], movieLabels[locale].cast[2], !filmPage.plans && moviePrice(locale, "premium")].filter(Boolean).join(" · ") :
             [offerName(locale, nextOffer), comicFeatures(locale, fulfillmentTier(nextOffer), nextOffer).pets,
               !(testRequested || adminPlan) && formatPrice(locale, nextOffer)].filter(Boolean).join(" · ")}</span>
         </div>}
@@ -693,7 +693,7 @@ export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmP
     const Frame = filmPage ? "div" : "main";
     return <Frame className="studio-page guide-frame"><div className="studio-shell">
       <GuidedStory locale={locale} initial={videoFirst ? "video" : offer} admin={adminPlan}
-        movie={filmPage ? { initial: offer === "premium" ? "premium" : "basic", plans: filmPage.plans } : undefined}
+        movie={filmPage ? { initial: filmPage.initial, plans: filmPage.plans } : undefined}
         store={{ seller, methods, available: videoAvailable }} enabled={enabled}
         pets={pets} update={updatePet} leads={picks.map(pick => pick[0])} permission={permission}
         adventure={adventure} choose={chooseAdventure} idea={idea} prompt={value => { setIdea(value); setError(""); }}

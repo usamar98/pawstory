@@ -2,7 +2,7 @@ import "server-only";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { GenerationError } from "@/lib/generation/config";
-import type { Tier } from "@/lib/core";
+import type { VideoTier } from "@/lib/marketing/movie-plans";
 import { availableRatios, includedDurations, type FilmChoice } from "@/lib/video";
 import { videoEnabled } from "./config";
 import { orderTerms } from "./order-offer";
@@ -32,8 +32,8 @@ function unseal(orderId: string, value: string) {
   return details.parse(JSON.parse(Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString()));
 }
 
-export function validateBundleVideo(video: FilmChoice, tier: Tier, petCount: number, legacy = false) {
-  if (video.pet >= petCount || (!legacy && video.pet !== 0) || !includedDurations(tier, legacy).includes(video.duration) ||
+export function validateBundleVideo(video: FilmChoice, tier: VideoTier, petCount: number, legacy = false) {
+  if ((tier === "short" && !video.story?.profile) || video.pet >= petCount || (!legacy && video.pet !== 0) || !includedDurations(tier, legacy).includes(video.duration) ||
     !availableRatios(tier, legacy).includes(video.ratio)) throw new RequestError("invalid", 422);
   if (video.story && (!process.env.OPENAI_API_KEY?.trim() || (video.story.profile && !process.env.FAL_IMAGE_MODEL?.trim())))
     throw new RequestError("unavailable", 503);
@@ -97,7 +97,7 @@ async function launch(task: Task) {
     const { owner, ip, video, founder } = settings;
     const adminOrder = founder !== undefined;
     const terms = await orderTerms(orderId);
-    const bound = order && { ...order, offer: terms.offer };
+    const bound = order && { ...order, ...terms };
     const tier = adminOrder ? testVideoTier(bound) : paidVideoTier(bound);
     if (!order || !tier || video.id !== order.project_id) throw new RequestError("orderRequired", 403);
     if (adminOrder && (!adminAddressAllowed(order.email) || founder !== founderProof(orderId, order.email))) throw new RequestError("adminRequired", 403);

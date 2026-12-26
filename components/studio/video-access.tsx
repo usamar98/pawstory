@@ -2,17 +2,17 @@
 
 import { ArrowRight } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { isId, tiers, type Locale, type Tier } from "@/lib/core";
-import { comicFeatures, phrase } from "@/lib/messages";
+import { isId, tiers, type Locale } from "@/lib/core";
+import { phrase, videoLengthLabel } from "@/lib/messages";
 import { guide } from "@/lib/guide-copy";
-import { movieStart } from "@/lib/marketing/movie-plans";
+import { movieStart, moviePlanName, movieTiers, type MovieTier, type VideoTier } from "@/lib/marketing/movie-plans";
 import { editorText } from "@/lib/marketing/video-editor";
 import { VideoStarter, type VideoStore } from "./bundle-video";
 import { Wizard } from "./wizard";
 import { VideoMaker } from "./video-maker";
 
-type Access = { orderId: string; tier: Tier; started: boolean; scheduled?: boolean; adminOrder?: boolean; legacy?: boolean; book?: boolean; bookReady?: boolean; groupSize?: number };
-type AdminPlan = { id: string; tier: Tier };
+type Access = { orderId: string; tier: VideoTier; started: boolean; scheduled?: boolean; adminOrder?: boolean; legacy?: boolean; book?: boolean; bookReady?: boolean; groupSize?: number };
+type AdminPlan = { id: string; tier: MovieTier };
 
 function selectedTest() {
   return new URLSearchParams(location.hash.slice(1)).get("admin");
@@ -40,7 +40,7 @@ function AdminVideo({ locale, plans, sample }: { locale: Locale; plans: AdminPla
       <p>{text.adminIntro}</p>
       <ul>{plans.map(({ tier }) => <li key={tier}>
         <a href={`#admin=${tier}`}>
-          <span><strong>{phrase(locale, tier)}</strong><small>{comicFeatures(locale, tier).lengths}</small></span>
+          <span><strong>{moviePlanName(locale, tier)}</strong><small>{videoLengthLabel(locale, tier)}</small></span>
           <ArrowRight size={18} aria-hidden="true" />
         </a>
       </li>)}</ul>
@@ -51,7 +51,7 @@ function AdminVideo({ locale, plans, sample }: { locale: Locale; plans: AdminPla
   </div>;
   return <>
     <div className="movie-entitlement">
-      <strong>{text.adminTitle} · {phrase(locale, selected.tier)} · {comicFeatures(locale, selected.tier).lengths}</strong>
+      <strong>{text.adminTitle} · {moviePlanName(locale, selected.tier)} · {videoLengthLabel(locale, selected.tier)}</strong>
       <a href="#admin">{text.adminChange}</a>
       {dashboard}
       <span>{text.adminNote}</span>
@@ -113,7 +113,7 @@ export function VideoAccess({ locale, sample, store, previewEnabled }: { preview
         }
         if (!result.ok) throw new Error();
         const { tier, started, scheduled, adminOrder, legacy, groupSize, book, bookReady } = await result.json();
-        if (!tiers.includes(tier) || typeof started !== "boolean") throw new Error();
+        if ((!tiers.includes(tier) && tier !== "short") || typeof started !== "boolean") throw new Error();
         if (controller.signal.aborted) return;
         setAccess({ orderId: id, tier, started, scheduled, adminOrder, legacy, groupSize, book, bookReady });
         if (scheduled || (book && !bookReady)) timer = window.setTimeout(check, 9000);
@@ -130,9 +130,11 @@ export function VideoAccess({ locale, sample, store, previewEnabled }: { preview
     return () => { controller.abort(); window.clearTimeout(timer); };
   }, [locale, newOrder]);
 
+  const requested = typeof window !== "undefined" && new URLSearchParams(location.search).get("tier");
+  const initial = movieTiers.find(tier => tier === requested) ?? "basic";
   if (tests && !classic && !selectedTest() && new URLSearchParams(location.search).get("offer") === "video") {
     return <Wizard locale={locale} seller={store.seller} methods={store.methods} videoAvailable={store.available}
-      enabled={previewEnabled} filmPage={{ plans: tests, classic: () => setClassic(true) }} />;
+      enabled={previewEnabled} filmPage={{ initial, plans: tests, classic: () => setClassic(true) }} />;
   }
   if (tests) return <AdminVideo locale={locale} plans={tests} sample={sample} />;
   if (adminError) return <div className="movie-entitlement">
@@ -141,18 +143,17 @@ export function VideoAccess({ locale, sample, store, previewEnabled }: { preview
   </div>;
   if (!access) return <>
     {problem && <p role="alert" className="studio-error">{problem}</p>}
-    {checked && !problem ? classic ? <VideoStarter locale={locale} sample={sample} store={store} /> : <>
+    {checked && !problem ? classic ? <VideoStarter locale={locale} sample={sample} store={store} initial={initial} /> : <>
       <Wizard locale={locale} seller={store.seller} methods={store.methods} videoAvailable={store.available}
-        enabled={previewEnabled} filmPage={{ classic: () => setClassic(true) }} />
+        enabled={previewEnabled} filmPage={{ initial, classic: () => setClassic(true) }} />
       <div className="story-example">{sample}</div>
     </> : problem ?
       <a className="site-button" href={`/${locale}/recover`}>{phrase(locale, "videoRecover")}</a>
       : <p role="status">{phrase(locale, "busy")}</p>}
   </>;
-  const features = comicFeatures(locale, access.tier, undefined, access.legacy);
   return <>
     <div className="movie-entitlement">
-      <strong>{features.video} · {features.lengths}</strong>
+      <strong>{phrase(locale, "includedVideo")} · {videoLengthLabel(locale, access.tier, access.legacy)}</strong>
       <a href={`/${locale}/orders/${access.orderId}`}>{phrase(locale, "openOrder")}</a>
       {access.adminOrder ? <>
         <a href={`/${locale}/create?test=bundle`}>{phrase(locale, "adminNewTest")}</a>

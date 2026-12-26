@@ -60,7 +60,7 @@ export async function POST(request: Request) {
     if ((adminOrder || groupSize) && (index || continuation)) throw new RequestError("invalid", 422);
     // An existing signed continuation can finish a legacy movie. All starts
     // must use the current paid plan, even if the browser sends old fields.
-    if (!index && (!includedDurations(tier, legacy).some(value => value === duration)
+    if (!index && ((tier === "short" && !story?.profile) || !includedDurations(tier, legacy).some(value => value === duration)
       || !availableRatios(tier, legacy).includes(ratio))) throw new RequestError("orderRequired", 403);
     const customMotion = motionText(input.data.customMotion ?? "");
     if ((input.data.customMotion?.length ?? 0) > motionLimit ||
@@ -79,7 +79,7 @@ export async function POST(request: Request) {
       if (savedGroup) references.push(...await movieReferences(projectId, groupSize));
       else references.push(Buffer.from(await readPrivate(groupArtwork(projectId))));
     } else {
-      for (const photo of photos) references.push(await normalizePhoto(photo as File, !index && duration !== "30" ? 1920 : 1200));
+      for (const photo of photos) references.push(await normalizePhoto(photo as File, !index && (!legacy || duration !== "30") ? 1920 : 1200));
     }
     const [jpeg, ...others] = references;
     if (!index && source.orderId && await videoScheduled(source.orderId)) throw new RequestError("videoUsed", 409);

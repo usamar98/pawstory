@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { baseLocale, marketPricing, styles, themes } from "@/lib/core";
-import { moviePriceKey } from "@/lib/marketing/movie-plans";
+import { moviePlans, productionTier } from "@/lib/marketing/movie-plans";
 import { baseTheme } from "@/lib/movie";
 import { validateBundleVideo } from "./bundle-video";
 import { offerAvailability } from "./config";
@@ -23,14 +23,15 @@ export async function videoOrder(request: Request, owner: string) {
   const form = await parseUpload(request);
   const parsed = videoCheckoutSchema.safeParse(jsonField(form, "order"));
   if (!parsed.success) throw new RequestError("invalid", 422);
-  const { locale, video, email, offer, species, tier } = parsed.data;
+  const { locale, video, email, offer, species, tier: movieTier } = parsed.data;
+  const tier = productionTier(movieTier);
   const market = marketPricing[locale];
-  const amount = market[moviePriceKey(tier)];
+  const amount = moviePlans[movieTier].cents;
   const profile = video.story?.profile;
   const cast = [{ name: profile?.name ?? "Pet", species }, ...(profile?.companions ?? [])];
   const files = form.getAll("photo");
   if (files.length !== cast.length) throw new RequestError("invalid", 422);
-  validateBundleVideo(video, tier, cast.length);
+  validateBundleVideo(video, movieTier, cast.length);
   const controls = await runtimeSettings();
   if (!offerAvailability(locale).video || controls.paused || controls.disabledTiers.includes(tier)) {
     throw new RequestError("unavailable", 503);
@@ -101,6 +102,6 @@ export async function videoOrder(request: Request, owner: string) {
     row = error ? await current() : { id: orderId, stripe_session_id: null, status: "checkout_pending" };
   }
   if (!row) throw new RequestError("checkoutActive", 409);
-  return { locale, video, movieTier: tier, amount, petCount: cast.length, projectId: id, email, offer, orderId: row.id as string,
+  return { locale, video, movieTier, amount, petCount: cast.length, projectId: id, email, offer, orderId: row.id as string,
     sessionId: row.stripe_session_id as string | null, market };
 }

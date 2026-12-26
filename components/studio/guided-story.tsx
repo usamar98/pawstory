@@ -3,8 +3,8 @@
 import Image from "next/image";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, CakeSlice, Cat, Check, Clapperboard, Dog, Heart, House, Leaf, PawPrint, Play, Sparkles, Users } from "lucide-react";
-import { movieLabels, moviePrice, movieTiers, type MovieTier } from "@/lib/marketing/movie-plans";
-import { addOnPrice, formatUSD, bookForPets, formatPrice, fulfillmentTier, offers, petLimits, styles, traits, type BookOffer, type Locale, type Offer, type PetInput, type Style } from "@/lib/core";
+import { moviePlans, movieLabels, moviePrice, movieTiers, type MovieTier } from "@/lib/marketing/movie-plans";
+import { bookAddOnPrice, formatUSD, bookForPets, formatPrice, fulfillmentTier, offers, petLimits, styles, traits, type BookOffer, type Locale, type Offer, type PetInput, type Style } from "@/lib/core";
 import { guide, type GuideLabel } from "@/lib/guide-copy";
 import { comicFeatures, offerName, phrase, styleName, traitName, type PhraseKey } from "@/lib/messages";
 import { adventures, giftStories, isGiftStory, newProfile, occasions, recipients, suggestedStory, validStory, type Adventure, type GiftDetails } from "@/lib/movie";
@@ -200,7 +200,7 @@ export function GuidedStory({ locale, initial, admin: bookAdmin, movie, store, e
             return <label key={id}>
               <input type="radio" name="movie-tier" value={id} disabled={!fits} checked={tier === id} onChange={() => setSelection(id)} />
               <span><strong>{labels.plans[i]}</strong>
-                <small>{t(i ? "fullVideoLengths" : "basicVideoLengths")} · {labels.cast[i]}</small>
+                <small>{t(moviePlans[id].length)} · {labels.cast[i]}</small>
               </span>
               {movie.plans ? <Check size={17}/> : <b>{moviePrice(locale, id)}</b>}
             </label>;
@@ -231,7 +231,7 @@ export function GuidedStory({ locale, initial, admin: bookAdmin, movie, store, e
       </div>
       {key === "choices" && movie && !movie.plans && enabled && store.available && gift && tier === "basic" &&
         <button type="button" disabled={busy} className="story-classic" onClick={() => submit("bundle", gift)}>
-          <BookOpen size={15}/>{t("addBook").replace("{price}", formatUSD(locale, addOnPrice))} · {formatPrice(locale, "bundle")}
+          <BookOpen size={15}/>{t("addBook").replace("{price}", formatUSD(locale, bookAddOnPrice))} · {formatPrice(locale, "bundle")}
         </button>}
     </form>
     {position === 0 && <button type="button" className="story-classic" onClick={classic}>{movie ? <><Clapperboard size={15}/>{labels.advanced}</> : <><BookOpen size={15}/>{g("advanced")}</>}</button>}

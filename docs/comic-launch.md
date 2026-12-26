@@ -5,9 +5,11 @@ Start with the [German superhero offer](https://www.mypawstory.app/de/haustier-s
 | Offer | USD in all languages | Pages | Video | Pets |
 | --- | ---: | ---: | --- | ---: |
 | Comic only | 19.99 | 18 | — | 1 |
-| Video only | 19.99 | — | 1 minute | 1 |
+| Mini movie | 19.00 | — | 30 seconds | 1 |
+| Standard movie | 29.00 | — | 1 minute | 1 |
+| Premium movie | 49.00 | — | 2 minutes | 1–5 |
 | Comic + video | 29.99 | 18 | 1 minute | 1–2 |
-| Premium | 39.99 | 24 | 2 minutes | 1–5 |
+| Premium bundle | 39.99 | 24 | 2 minutes | 1–5 |
 
 All offers are digital. Comic orders include PDF, EPUB and the online reader. Both bundles animate the full group from the preview illustration when two or more pets are selected. The package comparison uses the width of the exported comic pages. The free cover and teaser already come from the same generation job. The browser can preview the visitor's own dedication. No paid pages are generated speculatively.
 

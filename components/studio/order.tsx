@@ -4,8 +4,9 @@ import Link from "next/link";
 import { BookOpen, Copy, Download, ExternalLink, Film } from "lucide-react";
 import { useEffect, useState } from "react";
 import { brandName, publicUrl } from "@/lib/brand";
-import type { Locale, Theme, Tier, Offer } from "@/lib/core";
-import { comicFeatures, errorText, phrase, themeName, type PhraseKey } from "@/lib/messages";
+import type { Locale, Theme, Offer } from "@/lib/core";
+import type { VideoTier } from "@/lib/marketing/movie-plans";
+import { videoLengthLabel, errorText, phrase, themeName, type PhraseKey } from "@/lib/messages";
 import type { BundleProgress } from "@/lib/video";
 import { track } from "@/lib/client/analytics";
 import { SendGift } from "./send-gift";
@@ -17,7 +18,7 @@ type DeliveredItem = {
   pages: ComicPage[]; share?: string;
 };
 type Snapshot = {
-  offer?: Offer; legacy?: boolean; videoTier?: Tier; videoProgress?: BundleProgress;
+  offer?: Offer; legacy?: boolean; videoTier?: VideoTier; videoProgress?: BundleProgress;
   status: string; progress?: number; stage?: string; removalRequested: boolean; projectId: string; items?: DeliveredItem[];
 };
 const stages = ["pending","character","story","illustrations","composing","pdf"] as const;
@@ -60,7 +61,7 @@ export function Order({ locale, id, initialStatus, adminTest, initialOffer }: { 
   const waiting = status === "awaiting_payment" || status === "checkout_pending";
   const producing = status === "paid" || status === "generating";
   const finished = status === "completed";
-  const video = snapshot?.videoTier && comicFeatures(locale, snapshot.videoTier, undefined, snapshot.legacy);
+  const video = snapshot?.videoTier && videoLengthLabel(locale, snapshot.videoTier, snapshot.legacy);
   const film = snapshot?.videoProgress ?? "included";
   const offer = snapshot?.offer ?? initialOffer;
   const standalone = offer === "video";
@@ -85,7 +86,7 @@ export function Order({ locale, id, initialStatus, adminTest, initialOffer }: { 
         </section>}
         <section className="studio-card" data-video-status={film}>
           <h2><Film size={21} />{t(standalone ? "videoOnly" : "bundleVideo")}</h2>
-          <strong>{video.lengths}</strong>
+          <strong>{video}</strong>
           <p role="status">{t(film === "ready" ? "videoReady" : film === "scheduled" ? "bundleScheduled" :
             film === "rendering" ? adminTest ? "adminRendering" : "bundleRendering" : film === "expired" ? "bundleExpired" :
               film === "retry" ? adminTest ? "adminRetry" : "bundleRetry" : adminTest ? "adminDeferred" : "bundleDeferred")}</p>

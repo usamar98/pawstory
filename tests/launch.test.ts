@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test, type TestContext } from "node:test";
 import headers from "next/headers";
 import { compareSales } from "../lib/server/offer-report";
-import { siteUrl, locales, marketPricing, offers, bundleSavings, addOnPrice } from "../lib/core";
+import { siteUrl, locales, marketPricing, offers, bundleSavings, addOnPrice, bookAddOnPrice } from "../lib/core";
 import { comicIntent, comicPath, landingPath, languagePath, offerPath } from "../lib/marketing/landing-paths";
 import { POST, DELETE } from "../app/api/analytics/route";
 import { GET as noScriptView } from "../app/api/meta/pageview/route";
@@ -34,10 +34,11 @@ function request(consent: string, body: Record<string, unknown> = {}) {
 }
 
 test("all four offers preserve only the selected product across languages and use the same USD prices", () => {
-  assert.equal(bundleSavings, 999);
+  assert.equal(bundleSavings, 1900);
   assert.equal(addOnPrice, 1000);
+  assert.equal(bookAddOnPrice, 99);
   for (const locale of locales) {
-    assert.deepEqual(offers.map(offer => marketPricing[locale][offer]), [1999, 1999, 2999, 3999]);
+    assert.deepEqual(offers.map(offer => marketPricing[locale][offer]), [1999, 2900, 2999, 3999]);
     for (const offer of offers) {
       const url = new URL(offerPath(locale, offer) + "&email=private#resume=private", siteUrl);
       for (const target of locales) assert.equal(languagePath(locale, target, url), offerPath(target, offer));

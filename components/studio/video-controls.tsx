@@ -3,7 +3,8 @@
 import { ArrowUpFromLine, Dog, EyeClosed, Hand, Heart, Music4, PawPrint, PencilLine, RotateCw, Sunrise, Waves, Zap } from "lucide-react";
 import { StoryControls } from "./story-controls";
 import type { MovieChoice } from "@/lib/movie";
-import type { Locale, Tier } from "@/lib/core";
+import type { VideoTier } from "@/lib/marketing/movie-plans";
+import type { Locale } from "@/lib/core";
 import type { EditorText } from "@/lib/marketing/video-editor";
 import {
   availableRatios, filmSpec, includedDurations, motionLimit, motionText, videoDurations, videoMotions,
@@ -22,18 +23,18 @@ const tips = {
 type FilmLength = FilmChoice["duration"];
 type Props = {
   locale: Locale; story?: MovieChoice; setStory: (story?: MovieChoice) => void;
-  standalone?: boolean; lockStory?: boolean; editProfile?: boolean; species?: "dog" | "cat"; t: EditorText; tier?: Tier; legacy?: boolean;
+  standalone?: boolean; bundleOnly?: boolean; lockStory?: boolean; editProfile?: boolean; species?: "dog" | "cat"; t: EditorText; tier?: VideoTier; legacy?: boolean;
   motion: VideoMotion; setMotion: (value: VideoMotion) => void;
   customMotion: string; setCustomMotion: (value: string) => void;
   ratio: VideoRatio; setRatio: (value: VideoRatio) => void;
   duration: FilmLength; setDuration: (value: FilmLength) => void;
 };
 
-export function VideoControls({ locale, story, setStory, standalone, lockStory, editProfile, species, t, tier, legacy, motion, setMotion, customMotion, setCustomMotion,
+export function VideoControls({ locale, story, setStory, standalone, bundleOnly, lockStory, editProfile, species, t, tier, legacy, motion, setMotion, customMotion, setCustomMotion,
   ratio, setRatio, duration, setDuration }: Props) {
   const custom = motion === "custom" && motionText(customMotion);
   return <>
-    {!legacy && <StoryControls locale={locale} value={story} standalone={standalone} lockStory={lockStory} editProfile={editProfile} species={species} change={setStory} />}
+    {!legacy && <StoryControls locale={locale} value={story} standalone={standalone} lockStory={lockStory || duration === "30"} editProfile={editProfile} species={species} change={setStory} />}
     {!story && <div className="movie-actions">
       <fieldset className="movie-looks">
         <legend>{t.motion}</legend>
@@ -65,7 +66,7 @@ export function VideoControls({ locale, story, setStory, standalone, lockStory, 
       </label>
       <label className="movie-format">{t.duration}
         <select disabled={!!tier && includedDurations(tier, legacy).length === 1} value={duration} onChange={(event) => setDuration(event.target.value as FilmLength)}>
-          {(tier ? includedDurations(tier, legacy) : videoDurations).map((length) => <option key={length} value={length}>{t[length]} · {filmSpec(length).resolution}</option>)}
+          {(tier ? includedDurations(tier, legacy) : videoDurations.filter(length => length !== "30" || (!bundleOnly && !!story))).map((length) => <option key={length} value={length}>{t[length]} · {filmSpec(length, !!story).resolution}</option>)}
         </select>
       </label>
     </div>

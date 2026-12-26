@@ -89,7 +89,7 @@ function open(blob: Blob) {
 }
 
 export async function assembleStory(script: Screenplay, count: number, read: Read, voice: Read, music: Blob | null, signal: AbortSignal) {
-  if (count < 1 || count > script.lines.length || ![6, 12].includes(script.lines.length)) throw new Error("Invalid chapters");
+  if (count < 1 || count > script.lines.length || ![3, 6, 12].includes(script.lines.length)) throw new Error("Invalid chapters");
   const narrated = script.voice !== "off";
   const canvas = document.createElement("canvas");
   const first = open(await read(0));

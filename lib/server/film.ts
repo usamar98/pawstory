@@ -1,5 +1,5 @@
 import "server-only";
-import { type Tier } from "@/lib/core";
+import type { VideoTier } from "@/lib/marketing/movie-plans";
 import { GenerationError } from "@/lib/generation/config";
 import { openFalMedia, readFalResult, privateFalAsset } from "@/lib/generation/fal";
 import type { QueueReceipt } from "@/lib/generation/schemas";
@@ -32,7 +32,7 @@ async function claimTest(owner: string, test: string, id: string) {
 }
 
 export async function beginFilm(owner: string, ip: string, plan: VideoPlan & MovieSource,
-  tier: Tier, photo: Buffer, music: VideoMusic, adminOrder = false, others: Buffer[] = []) {
+  tier: VideoTier, photo: Buffer, music: VideoMusic, adminOrder = false, others: Buffer[] = []) {
   const { duration, id, motion, ratio } = plan;
   const { count } = filmSpec(duration, !!plan.story);
   const receipt = plan.orderId ? await claimScene(plan.orderId, 0) : await claimTest(owner, plan.adminTest!, id);

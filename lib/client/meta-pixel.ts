@@ -1,4 +1,5 @@
 import { offers, siteUrl, type Locale } from "@/lib/core";
+import { movieTiers } from "../marketing/movie-plans";
 import { pixelPath, privateSurface, type BrowserEvent } from "../marketing/meta-events";
 import { browserConsent } from "./consent";
 
@@ -82,7 +83,7 @@ export function pixelPageView(id: string | undefined, locale: Locale, pathname: 
   lastPage = page;
   const query = new URLSearchParams(location.search);
   const selected = query.get("offer");
-  const tier = page === `/${locale}/pet-video-maker` && query.get("tier") === "premium" ? "premium" : undefined;
+  const tier = page === `/${locale}/pet-video-maker` ? movieTiers.find(tier => tier === query.get("tier")) : undefined;
   const offer = offers.find(o => o === selected);
   const body = JSON.stringify({ event: "pixel_navigation", locale, path: page, properties: { offer, tier }, attribution: {},
     navigationId: crypto.randomUUID() });

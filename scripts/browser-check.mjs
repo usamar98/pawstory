@@ -93,11 +93,14 @@ async function checkPricingLayout(page, locale, width) {
       left: box.left, right: box.right, fits: [...card.querySelectorAll("a, p, h3, strong")].every(el =>
         el.scrollWidth <= el.clientWidth + 1 && (el.tagName !== "A" || el.getBoundingClientRect().height >= 44)) };
   }));
-  assert.deepEqual(plans.map(p => p.tier), ["basic", "premium"]);
+  assert.deepEqual(plans.map(p => p.tier), ["short", "basic", "premium"]);
   assert.ok(plans.every(p => p.left >= 0 && p.right <= width + 1 && p.fits), "Movie pricing at " + locale + " " + width);
-  const [a,b] = plans;
-  if (width >= 768) assert.ok(a.right < b.left && Math.abs(a.top - b.top) < 1 && Math.abs(a.bottom - b.bottom) < 1);
-  if (width <= 390) assert.ok(a.bottom < b.top);
+  for (const [i, plan] of plans.entries()) {
+    if (!i) continue;
+    const prev = plans[i - 1];
+    if (width > 900) assert.ok(prev.right < plan.left && Math.abs(prev.top - plan.top) < 1 && Math.abs(prev.bottom - plan.bottom) < 1);
+    else assert.ok(prev.bottom < plan.top);
+  }
 }
 
 async function checkFit(page) {
@@ -228,7 +231,7 @@ const browser = await chromium.launch({
 });
 try {
   const { siteUrl } = await tsImport("../lib/brand.ts", import.meta.url);
-  const { formatPrice } = await tsImport("../lib/core.ts", import.meta.url);
+  const { formatUSD } = await tsImport("../lib/core.ts", import.meta.url);
   if (process.env.PAWSTORY_BROWSER_SUITE === "reel") {
     await checkReel(browser, dispatch, origin);
   } else if (process.env.PAWSTORY_BROWSER_SUITE === "guided") {
@@ -312,13 +315,13 @@ try {
     const offers = products.flatMap(product => product.offers);
     assert.deepEqual(filmLinks.map(href => new URL(href).search), offers.map(offer => new URL(offer.url).search));
     if (filmLinks.length) {
-      assert.deepEqual(offers.map(o => [o.priceCurrency, o.price]), [["USD","19.99"], ["USD","39.99"]]);
-      assert.deepEqual(filmLinks.map(s => new URL(s).search), ["?offer=video&tier=basic","?offer=video&tier=premium"]);
+      assert.deepEqual(offers.map(o => [o.priceCurrency, o.price]), [["USD","19.00"], ["USD","29.00"], ["USD","49.00"]]);
+      assert.deepEqual(filmLinks.map(s => new URL(s).search), ["?offer=video&tier=short","?offer=video&tier=basic","?offer=video&tier=premium"]);
     }
-    for (const [i, key] of ["video", "premium"].entries()) {
+    for (const [i, cents] of [1900, 2900, 4900].entries()) {
       const plan = prices.locator("article").nth(i);
-      assert.equal(await plan.locator(".movie-rate strong").textContent(), formatPrice(locale, key));
-      assert.match(await plan.textContent(), new RegExp((i+1) + " [mM]in.*1080p.*MP4"));
+      assert.equal(await plan.locator(".movie-rate strong").textContent(), formatUSD(locale, cents));
+      assert.match(await plan.textContent(), new RegExp(["30 [sS]", "1 [mM]in", "2 [mM]in"][i] + ".*1080p.*MP4"));
       assert.ok(await plan.locator(".movie-strip img").count() >= 3);
     }
     assert.equal(await page.locator(".front-lead a").getAttribute("href"), "/" + locale + "/pet-video-maker?offer=video");
@@ -433,6 +436,8 @@ try {
   await showcase.screenshot({ path: path.join(output, "pawstory-video-home.png") });
   await showcase.getByRole("button", { name: "Hear the story" }).click();
   await showcase.getByRole("button", { name: "Mute sound" }).click();
+  await page.locator("#pricing").scrollIntoViewIfNeeded();
+  await page.locator("#pricing .movie-strip img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
   await page.locator("#pricing").screenshot({ path: path.join(output, "pawstory-pricing.png") });
   assert.deepEqual(browserErrors, []);
 
@@ -487,6 +492,8 @@ try {
   await phone.locator(".reel-film").tap();
   await phone.getByRole("button", { name: "Close movie" }).tap();
   await phone.locator(".reel-dialog").waitFor({ state: "hidden" });
+  await phone.locator("#pricing").scrollIntoViewIfNeeded();
+  await phone.locator("#pricing .movie-strip img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
   await phone.locator("#pricing").screenshot({ path: path.join(output, "pawstory-pricing-mobile.png") });
   const wizard = await phone.goto(`${origin}/en/create?theme=christmas&style=watercolor`);
   assert.equal(wizard?.ok(), true);

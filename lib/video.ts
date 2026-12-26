@@ -1,5 +1,5 @@
 import type { MovieChoice, Screenplay } from "./movie";
-import type { Tier } from "./core";
+import { moviePlans, movieTiers, type VideoTier } from "./marketing/movie-plans";
 
 export const videoMotions = [
   "tilt", "dance", "wave", "run", "spin", "jump", "boop", "wag", "relax", "stretch", "zoomies", "custom",
@@ -15,16 +15,16 @@ export const videoRatios = ["auto", "9:16", "1:1", "16:9"] as const;
 export type VideoMotion = (typeof videoMotions)[number];
 export type VideoRatio = (typeof videoRatios)[number];
 export const legacyDurations = ["5", "10", "15", "20", "25", "30", "60", "120", "180"] as const;
-export const videoDurations = ["60", "120"] as const;
-// Retain previous paid sessions, sealed requests and resumed downloads.
-export const supportedFilms = ["30", ...videoDurations] as const;
-export function includedDurations(tier: Tier, legacy = false): FilmChoice["duration"][] {
+export const videoDurations = movieTiers.map(tier => moviePlans[tier].duration);
+export const supportedFilms = videoDurations;
+export function includedDurations(tier: VideoTier, legacy = false): FilmChoice["duration"][] {
   if (legacy) return tier === "basic" ? ["30"] : ["60", "120"];
-  return tier === "basic" ? ["60"] : ["120"];
+  return [moviePlans[tier === "ultimate" ? "premium" : tier].duration];
 }
 export function filmSpec(duration: VideoDuration, story = false) {
   if (!supportedFilms.some(value => value === duration)) throw new Error("Unsupported film length");
-  const hd = duration !== "30";
+  // Legacy 30-second motion clips keep their six 720p segments. Mini uses three narrated HD shots.
+  const hd = story || duration !== "30";
   const seconds = hd ? story ? 10 : 20 : 5;
   return { seconds, count: Number(duration) / seconds, resolution: hd ? "1080p" : "720p", cents: hd ? seconds * 6 : 10 } as const;
 }
@@ -32,7 +32,7 @@ export type FilmStatus = {
   id: string; duration: VideoDuration; ratio: VideoRatio; motion: VideoMotion; music: VideoMusic;
   screenplay?: Screenplay; ready: number[]; startedAt: number;
 };
-export function availableRatios(tier: Tier, legacy = false) {
+export function availableRatios(tier: VideoTier, legacy = false) {
   return videoRatios.filter(ratio => (legacy && tier === "basic") || ratio !== "1:1");
 }
 export const videoScores = ["playful", "gentle", "disco", "lofi", "adventure", "lullaby"] as const;

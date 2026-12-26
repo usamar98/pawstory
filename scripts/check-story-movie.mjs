@@ -6,14 +6,15 @@ import { hdFixture } from "./hd-fixture.mjs";
 // Real offline AVC encode and audio mix through the production editor. Use
 // our own five-second instrumental in place of a paid provider voice sample.
 export async function checkStoryMovie(browser, dispatch, origin) {
+  await checkLength(browser, dispatch, origin, 30);
   await checkLength(browser, dispatch, origin, 60);
   await checkLength(browser, dispatch, origin, 120);
 }
 
 async function checkLength(browser, dispatch, origin, seconds) {
-  const tier = seconds === 60 ? "basic" : "premium";
+  const tier = seconds === 30 ? "short" : seconds === 60 ? "basic" : "premium";
   const count = seconds / 10;
-  const narrated = seconds === 60;
+  const narrated = seconds <= 60;
   const context = await browser.newContext({ reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
   await context.route("**/*", dispatch);
   await context.addCookies([{ name: "pawstory_consent", value: "essential", url: origin }]);
@@ -34,6 +35,7 @@ async function checkLength(browser, dispatch, origin, seconds) {
     const form = await new Response(request.postDataBuffer(), { headers: { "content-type": request.headers()["content-type"] } }).formData();
     assert.equal(request.headers()["x-pawstory-admin-video"], admin);
     assert.equal(request.headers()["x-pawstory-order"], undefined);
+    assert.equal(form.get("duration"), String(seconds));
     const story = JSON.parse(form.get("story"));
     assert.equal(story.profile.name, "Milo");
     assert.equal(story.profile.adventure, narrated ? "space-explorer" : "original");

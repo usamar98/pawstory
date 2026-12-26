@@ -16,7 +16,7 @@ export function GET() {
     "## AI pet movies",
     "",
     videoCopy.en.description,
-    "Standard includes a one-minute movie for one pet. Premium includes two minutes and up to five pets in the same story. The editor picks one primary photo per pet. You can change the selection before checkout.",
+    "Mini includes 30 seconds and Standard includes one minute, each for one pet. Premium includes two minutes and up to five pets in the same story. The editor picks one primary photo per pet. You can change the selection before checkout.",
     "Choose a story or write your own prompt. Customize the narrator, subtitles and music. The movie starts after payment. Daily limits apply. Open the private order link within 24 hours of starting to save the MP4 and share a digital gift.",
     "The advanced editor also supports simple and custom movements. You can use your own music in the original browser.",
     "",

@@ -1,5 +1,5 @@
 import "server-only";
-import { isTierListed, tiers } from "@/lib/core";
+import { movieTiers } from "@/lib/marketing/movie-plans";
 import { adminSession } from "./admin";
 import { isToken, RequestError, scopedToken } from "./security";
 
@@ -8,7 +8,7 @@ import { isToken, RequestError, scopedToken } from "./security";
 export async function adminVideoPlans() {
   const admin = await adminSession();
   if (!admin) return [];
-  return tiers.filter(isTierListed).map(tier => ({
+  return movieTiers.map(tier => ({
     tier, id: scopedToken("admin-video:" + tier, admin.email),
   }));
 }

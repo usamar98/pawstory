@@ -8,11 +8,12 @@ import { movieLabels, moviePrice, movieStart, movieTiers } from "@/lib/marketing
 import { movieOffers } from "@/lib/marketing/movie-offers";
 import { publicUrl } from "@/lib/marketing/seo";
 import { samplePoster } from "@/lib/marketing/video-copy";
-import { phrase } from "@/lib/messages";
+import { phrase, videoLengthLabel } from "@/lib/messages";
 import { storefrontMethods } from "@/lib/server/checkout-payments";
 import { StructuredData } from "./structured-data";
 
 const previews = [
+  ["birthday", "space-explorer", "pirate-treasure"],
   ["real-pet", "milo-run", "milo-story"],
   ["milo-coast", "cinematic", "the-day-i-found-you"],
 ];
@@ -40,7 +41,7 @@ export async function MoviePricing({ locale }: { locale: Locale }) {
               {previews[index].map(image => <Image key={image} src={"/art/" + image + ".webp"} alt="" width={224} height={192} sizes="150px"/>)}
             </div>
             <div className="movie-rate"><h3>{labels.plans[index]}</h3><strong>{moviePrice(locale, tier)}</strong></div>
-            <p><Check size={18} aria-hidden="true" />{phrase(locale, index ? "fullVideoLengths" : "basicVideoLengths")} · MP4</p>
+            <p><Check size={18} aria-hidden="true" />{videoLengthLabel(locale, tier)} · MP4</p>
             <p><Check size={18} aria-hidden="true" />{labels.cast[index]}</p>
             {offers.length > 0 ? <Link href={movieStart(locale, tier)} className="ps-button">
               {labels.cta[index]}<ArrowRight size={18} aria-hidden="true" />

@@ -1,7 +1,7 @@
 import "server-only";
 import { imageEstimateCents, llmEstimateCents } from "@/lib/generation/config";
 import { storyCost } from "@/lib/movie";
-import type { Tier } from "@/lib/core";
+import { productionTier, type VideoTier } from "@/lib/marketing/movie-plans";
 import { filmSpec, includedDurations, sceneCount, type MovieSource, type VideoCapacity, type VideoPlan } from "@/lib/video";
 import { adminVideoPrefix, budgetSnapshot, paidVideoPrefix, utcDay, windowHits, withSpendLock } from "./ai-budget";
 import { integerSetting, oneDay, videoCents, videoDailyKey } from "./config";
@@ -53,7 +53,7 @@ export function movieBudget(duration: VideoPlan["duration"], mode?: string) {
 
 // The requested mode is advisory. Admission derives it again from the validated plan.
 export async function videoCapacity(owner: string | undefined, ip: string, source: MovieSource,
-  tier: Tier, draft?: string, adminOrder = false, legacy = false, mode?: string): Promise<VideoCapacity> {
+  tier: VideoTier, draft?: string, adminOrder = false, legacy = false, mode?: string): Promise<VideoCapacity> {
   const limits = await runtimeSettings();
   const day = utcDay();
   if (limits.paused) return { remaining: 0, reserved: 0, blocked: "paused" };
@@ -61,7 +61,7 @@ export async function videoCapacity(owner: string | undefined, ip: string, sourc
   const toScenes = (available: number) => Math.floor(available * estimate.count / estimate.units);
   const test = adminOrder ? source.orderId : source.adminTest;
   if (test) {
-    if (limits.disabledTiers.includes(tier)) return { remaining: 0, reserved: 0, blocked: "planDisabled" };
+    if (limits.disabledTiers.includes(productionTier(tier))) return { remaining: 0, reserved: 0, blocked: "planDisabled" };
     const [remaining, reserved, falCents] = await Promise.all([
       availableScenes(limits, day),
       owner && draft ? windowHits(filmKey(owner, test, draft), day) : 0,
@@ -84,14 +84,14 @@ async function paidFilmUnits(limits: Limits, day: string) {
   return Math.max(0, Math.floor((limits.dailyAi - books) / videoCents) + limits.dailyVideos - admin - customers);
 }
 
-export async function reserveFilm(owner: string, ip: string, plan: VideoPlan, tier: Tier, adminOrder = false) {
+export async function reserveFilm(owner: string, ip: string, plan: VideoPlan, tier: VideoTier, adminOrder = false) {
   const limits = await runtimeSettings();
   if (limits.paused) throw new RequestError("paused", 503);
   const mode = plan.story && ((plan.story.profile ? "solo" : "book") + (plan.story.voice === "off" ? "" : "-voice"));
   const needed = movieBudget(plan.duration, mode).units;
   const day = utcDay();
   const admin = adminOrder ? plan.orderId : plan.adminTest;
-  if (admin && limits.disabledTiers.includes(tier)) throw new RequestError("planDisabled", 503);
+  if (admin && limits.disabledTiers.includes(productionTier(tier))) throw new RequestError("planDisabled", 503);
   if (admin) await checkFalCredits(needed * videoCents);
   const key = admin ? filmKey(owner, admin, plan.id)
     : paidVideoPrefix + keyedHash("paid-film", JSON.stringify([plan.orderId, plan.id]));
@@ -136,11 +136,11 @@ async function reserveAdminFilm(owner: string, adminTest: string, plan: VideoPla
   return key;
 }
 
-export async function reserveVideo(owner: string, ip: string, plan: VideoPlan, tier: Tier) {
+export async function reserveVideo(owner: string, ip: string, plan: VideoPlan, tier: VideoTier) {
   const limits = await runtimeSettings();
   if (limits.paused) throw new RequestError("paused", 503);
   if (plan.adminTest) {
-    if (limits.disabledTiers.includes(tier)) throw new RequestError("planDisabled", 503);
+    if (limits.disabledTiers.includes(productionTier(tier))) throw new RequestError("planDisabled", 503);
     if (!limits.dailyAi) throw new RequestError("adminBudget", 429);
     const key = await reserveAdminFilm(owner, plan.adminTest, plan, limits);
     // The initial insert is itself the first scene's replay guard. Subsequent

@@ -74,7 +74,7 @@ export async function POST(request: Request) {
       return noStore({ url: existing.status === "open" && existing.url ? existing.url : orderUrl });
     }
 
-    const metadata = { order_id: orderId, offer, ...(movieTier === "premium" && { movie_tier: movieTier }) };
+    const metadata = { order_id: orderId, offer, ...(movieTier && { movie_tier: movieTier }) };
     const siteUrl = sessionOrigin(new URL(request.url).origin);
     const checkout = await createComicCheckout(stripe, {
       mode: "payment", adaptive_pricing: { enabled: false },

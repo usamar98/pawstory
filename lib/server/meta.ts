@@ -2,7 +2,8 @@ import "server-only";
 import { isIP } from "node:net";
 import { after } from "next/server";
 import { z } from "zod";
-import { baseLocale, isLocale, siteUrl, type Locale, type Offer, type Tier } from "@/lib/core";
+import { baseLocale, isLocale, siteUrl, type Locale, type Offer } from "@/lib/core";
+import type { VideoTier } from "@/lib/marketing/movie-plans";
 import { edition, regionalFields } from "./regional-locale";
 import { navigationEvents, pixelPath, productData, type BrowserEvent } from "@/lib/marketing/meta-events";
 import { setting } from "./config";
@@ -123,7 +124,7 @@ async function dispatch(events: BrowserEvent[], visitor: Visitor, locale: Locale
   return browserPixelId() ? events : [];
 }
 
-export async function marketingNavigation(request: Request, hash: string | undefined, locale: Locale, path: string, id: string, offer?: Offer, tier?: Tier) {
+export async function marketingNavigation(request: Request, hash: string | undefined, locale: Locale, path: string, id: string, offer?: Offer, tier?: VideoTier) {
   const visitor = metaVisitor(request, hash);
   if (!visitor) return [];
   return dispatch(navigationEvents(locale, path, id, offer, tier), visitor, locale);

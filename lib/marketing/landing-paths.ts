@@ -1,5 +1,6 @@
 import { bookOffers, type Offer, locales, styles, themes, tiers, type Tier, type Locale } from "../core";
 
+import { movieTiers } from "./movie-plans";
 import { giftStories } from "../movie";
 
 // Only slugs travel with the language picker and the redirect handler.
@@ -101,7 +102,7 @@ export function languagePath(locale: Locale, target: Locale, location: Pick<URL,
   if (slug === "pet-video-maker") {
     const original = new URLSearchParams(location.search);
     const presets = new URLSearchParams();
-    for (const [key, choices] of Object.entries({ offer: ["video"], tier: ["basic", "premium"], story: giftStories, theme: themes })) {
+    for (const [key, choices] of Object.entries({ offer: ["video"], tier: movieTiers, story: giftStories, theme: themes })) {
       const selected = choices.find(value => value === original.get(key));
       if (selected) presets.set(key, selected);
     }

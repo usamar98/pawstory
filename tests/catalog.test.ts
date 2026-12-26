@@ -74,9 +74,10 @@ test("all locales describe the AI clip and label every supported movement and sh
     for (const option of [...videoMotions, ...videoMusic, ...videoRatios]) assert.ok(text[option].trim());
     assert.match(text.permission, /fal/);
     const moviePath = "/" + locale + "/pet-video-maker";
-    assert.equal(navigationEvents(locale, moviePath, "example", "video")[1].data?.value, 19.99);
-    assert.equal(navigationEvents(locale, moviePath, "example", "video", "premium")[1].data?.value, 39.99);
-    assert.match(videoCopy[locale].description, /1080p.*19[,.]99.*39[,.]99/);
+    assert.equal(navigationEvents(locale, moviePath, "example", "video")[1].data?.value, 29);
+    assert.equal(navigationEvents(locale, moviePath, "example", "video", "short")[1].data?.value, 19);
+    assert.equal(navigationEvents(locale, moviePath, "example", "video", "premium")[1].data?.value, 49);
+    assert.match(videoCopy[locale].description, /1080p.*30.*19.*29.*49/);
     assert.ok(videoCopy[locale].answers.some(([, body]) => movieLabels[locale].plans.every(name => body.includes(name))));
     assert.equal(videoMotions.at(-1), "custom");
     assert.equal(videoMusic.at(-1), "upload");

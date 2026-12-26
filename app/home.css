@@ -174,8 +174,8 @@ body:has(.reel-dialog[open]) { overflow: hidden; }
 .film-prices { background: var(--ps-white); }
 .film-prices em { color: var(--ps-accent); }
 .film-prices .ps-section-head p { max-width: 58ch; text-wrap: balance; }
-.film-prices .ps-shell { max-width: 58rem; }
-.film-plans { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: clamp(1rem, 3vw, 2rem); }
+.film-prices .ps-shell { max-width: 74rem; }
+.film-plans { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: clamp(.8rem, 1.8vw, 1.5rem); }
 .film-plans article {
   --film: var(--ps-ink);
   border: 1px solid var(--ps-line); border-radius: 1.35rem; padding: clamp(1rem, 2vw, 1.5rem);
@@ -200,7 +200,7 @@ body:has(.reel-dialog[open]) { overflow: hidden; }
 .movie-rate strong { font-size: 1.3rem; }
 .film-plans article p { display: flex; gap: .5rem; align-items: center; margin: 0 0 .6rem; }
 .film-plans article p svg { color: var(--film); }
-.film-plans .ps-button { margin-top: auto; background: var(--film); }
+.film-plans .ps-button { margin-top: auto; background: var(--film); padding-inline: .7rem; text-wrap: balance; }
 .film-plans article p:last-of-type { margin-bottom: 1.35rem; }
 .film-plans .ps-button:hover { background: var(--ps-accent-hover); }
 .ps-front .ps-sticky-create .site-creator-links { display: flex; justify-content: center; }
@@ -211,7 +211,11 @@ body:has(.reel-dialog[open]) { overflow: hidden; }
   .film-synopsis > span { justify-content: center; }
   .film-synopsis p { margin-inline: auto; }
 }
-@media (max-width: 650px) {
+@media (min-width: 901px) and (max-width: 1130px) {
+  .film-plans article { padding: .95rem; }
+  .film-plans .ps-button { min-height: 4.2rem; }
+}
+@media (max-width: 900px) {
   .film-prices .ps-shell { max-width: 26rem; }
   .film-plans { grid-template-columns: 1fr; }
   .movie-strip img { aspect-ratio: 1.25; }
