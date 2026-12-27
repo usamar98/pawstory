@@ -7,6 +7,14 @@ const labels = {
   watch: ["Tap a preview to play it with sound. Choose a story for your pet.", "Tippe auf eine Vorschau für ein Video mit Ton. Wähle eine Geschichte für dein Tier.", "Touchez un extrait pour le voir avec le son. Choisissez une histoire pour votre animal.", "Toque na prévia para assistir com som. Escolha uma história para seu pet.", "Toca una vista previa para verla con sonido. Elige una historia para tu mascota.", "Pulsa en un vídeo para verlo con sonido. Elige una historia para tu mascota."],
   previewInfo: ["These clips show the mood of each story. Your AI movie will star your pet.", "Die Clips zeigen die Stimmung der Geschichten. In deinem KI-Film spielt dein Tier die Hauptrolle.", "Ces extraits donnent le ton. Votre animal sera la star de votre film créé par IA.", "Os vídeos mostram o clima das histórias. Seu pet será a estrela do filme criado com IA.", "Estos vídeos muestran el tono de cada historia. Tu mascota protagonizará la película creada con IA."],
   step: ["Step","Schritt","Étape","Etapa","Paso"],
+  stepError: [
+    "This step couldn’t load. Your answers are still here.",
+    "Dieser Schritt konnte nicht geladen werden. Deine Antworten sind noch da.",
+    "Cette étape n’a pas pu s’afficher. Vos réponses sont toujours là.",
+    "Não foi possível carregar esta etapa. Suas respostas continuam aqui.",
+    "No se pudo cargar este paso. Tus respuestas siguen aquí."
+  ],
+  retryStep: ["Try again","Erneut versuchen","Réessayer","Tentar novamente","Volver a intentar","Inténtalo de nuevo"],
   dogAbout: ["Tell us about your dog","Erzähl uns von deinem Hund","Parlez-nous de votre chien","Fale sobre seu cachorro","Cuéntanos sobre tu perro","Háblanos de tu perro"],
   catAbout: ["Tell us about your cat","Erzähl uns von deiner Katze","Parlez-nous de votre chat","Fale sobre seu gato","Cuéntanos sobre tu gato","Háblanos de tu gato"],
   dogSearch: ["Find a dog breed","Hunderasse suchen","Rechercher une race de chien","Buscar raça de cachorro","Buscar raza de perro"],

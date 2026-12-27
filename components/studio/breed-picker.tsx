@@ -74,7 +74,8 @@ export function BreedPicker({ locale, species, value, change }: {
         const selected = value === text;
         return <button type="button" data-breed={key} key={key} aria-pressed={selected}
           onMouseDown={e => e.preventDefault()} onClick={() => choose(selected ? "" : text)}>
-          {selected && <Check size={16}/>}{text}
+          {/* Translators can replace the label's text node. Keep both siblings mounted. */}
+          <Check size={16} aria-hidden="true"/><span>{text}</span>
         </button>;
       })}
     </div>

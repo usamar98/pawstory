@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, CakeSlice, Check, Clapperboard, Heart, House, Info, Leaf, Moon, Pause, PawPrint, Play, RefreshCw, Sparkles, Users } from "lucide-react";
 import { formatUSD, traits, usdPrices, type Locale, type PetInput } from "@/lib/core";
 import { guide, type GuideLabel } from "@/lib/guide-copy";
@@ -31,6 +31,30 @@ type Props = {
   permission: boolean; upload: ReactNode; error: ReactNode;
   adventure?: Adventure; choose: (choice: Adventure) => void; idea: string; prompt: (idea: string) => void;
 };
+
+// Keep the photo and answers in MovieGuide and Wizard if a single question
+// fails. A full-page GET from the framework's reload form drops ?offer=video.
+class MovieQuestion extends Component<{
+  locale: Locale; children: ReactNode; back: ReactNode; onContinue?: () => void;
+}, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    const { locale, children, back, onContinue } = this.props;
+    if (this.state.failed) return <div className="cinema-actions">
+      <p className="story-help" role="alert">{cinema(locale, "stepError")}</p>
+      <button type="button" className="cinema-next" onClick={() => this.setState({ failed: false })}>
+        <RefreshCw size={16} aria-hidden="true"/>{cinema(locale, "retryStep")}
+      </button>
+      {back}
+    </div>;
+    return <form onSubmit={event => { event.preventDefault(); onContinue?.(); }}>{children}</form>;
+  }
+}
 
 function Teaser({ locale, species, film, recommended, select }: { locale: Locale; species: PetSpecies; film: FilmConcept; recommended: boolean; select: () => void }) {
   const media = useRef<HTMLVideoElement>(null);
@@ -142,7 +166,7 @@ export function MovieGuide({ locale, admin, store, busy, pet, update, lead, perm
 
   return <div className="story-guide cinema" data-question={key} ref={top} tabIndex={-1}>
     <div className="story-progress">
-      <span><Clapperboard size={16} aria-hidden="true"/>{progressLabel}</span>
+      <span key={progressLabel}><Clapperboard size={16} aria-hidden="true"/>{progressLabel}</span>
       <strong role="status" aria-live="polite" aria-atomic="true">
         {c("step")} <b key={key} translate="no">{current + " / " + count}</b>
       </strong>
@@ -152,7 +176,7 @@ export function MovieGuide({ locale, admin, store, busy, pet, update, lead, perm
     {key === "summary" && draft ? admin ? <>
       {back}<VideoMaker locale={locale} text={editorText(locale)} adminTest={admin} tier="short" started={false} sample={null} guided={draft} />
     </> : <VideoStarter locale={locale} store={store} sample={null} guided={draft}/> :
-    <form key={key} onSubmit={e => { e.preventDefault(); if (!autoNext) next(); }}>
+    <MovieQuestion key={key} locale={locale} back={position > 0 && back} onContinue={autoNext ? undefined : next}>
       {key === "species" && <div className="cinema-stars">
         {(["dog","cat"] as const).map(id => <button key={id} type="button" data-species={id} onClick={() => {
           if (pet.species !== id) {
@@ -250,6 +274,6 @@ export function MovieGuide({ locale, admin, store, busy, pet, update, lead, perm
           {busy ? t("busy") : key === "personality" ? g("reveal") : t("next")}<ArrowRight size={18}/></button>}
         {position > 0 && back}
       </div>
-    </form>}
+    </MovieQuestion>}
   </div>;
 }

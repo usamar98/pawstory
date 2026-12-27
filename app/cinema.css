@@ -164,6 +164,8 @@
   display:flex; align-items:center; justify-content:center; position:relative; min-width:0; gap:5px;
 }
 .breed-shortcuts button { font-weight:600; }
+.breed-shortcuts button[aria-pressed=false] > svg { display:none; }
+.breed-shortcuts button > svg { flex:none; }
 .breed-shortcuts button:hover,.look-row button:hover { border-color:var(--accent-dark); }
 .breed-shortcuts [aria-pressed=true],.look-row [aria-pressed=true] {
   box-shadow:inset 0 0 0 1px var(--accent-dark),0 7px 16px #54281a14; border-color:var(--accent-dark); background:#fff7e7;

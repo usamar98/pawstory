@@ -73,6 +73,7 @@ export async function checkGuided(browser, dispatch, origin) {
     const { occasions } = await tsImport("../lib/movie.ts", import.meta.url);
     const { occasionFilms, filmTitle } = await tsImport("../lib/occasion-films.ts", import.meta.url);
     const { phrase } = await tsImport("../lib/messages.ts", import.meta.url);
+    const { cinema } = await tsImport("../lib/cinema-copy.ts", import.meta.url);
     for (const [i,locale] of [...locales,...locales].entries()) {
       admin = i >= locales.length;
       const selected = admin ? "everyday" : occasions[i % occasions.length];
@@ -86,7 +87,13 @@ export async function checkGuided(browser, dispatch, origin) {
       };
       const width = (admin ? [474,320,375,390,360,1200] : [1440,320,390,768,360,390])[i % locales.length];
       await page.setViewportSize({width,height:900});
-      await page.goto(origin + "/" + locale + "/pet-video-maker?offer=video&tier=premium");
+      const moviePath = "/" + locale + "/pet-video-maker";
+      const fromAdminMenu = admin && locale === "es-es";
+      if (fromAdminMenu) {
+        await page.goto(origin + moviePath);
+        await page.locator('.movie-bundles a[href="'+moviePath+'?offer=video"]').click();
+        await page.waitForURL(origin+moviePath+"?offer=video");
+      } else await page.goto(origin + moviePath + "?offer=video&tier=premium");
       const species = i%2 ? "cat" : "dog";
       await progress("species",1);
       if(i < 2) await page.locator(".cinema").screenshot({path:"test-results/cinema-start-"+locale+".png"});
@@ -146,8 +153,47 @@ export async function checkGuided(browser, dispatch, origin) {
       if (i<2) await page.locator(".cinema").screenshot({path:"test-results/cinema-breeds-"+locale+".png"});
       await field.press("ArrowDown"); await field.press("Enter");
       assert.equal(await field.inputValue(),matches[0]);
-      await page.locator("[data-breed=mixed]").click();
-      await page.locator("[data-breed=none]").click();
+      if (fromAdminMenu) {
+        // Move a list out of its expected parent to exercise step recovery independently
+        // of the shortcut fix. Retrying should never submit a GET or replace the draft.
+        await field.click();
+        await page.locator(".breed-picker [role=listbox]").evaluate(list => {
+          const wrapper = document.createElement("div");
+          list.replaceWith(wrapper);
+          wrapper.append(list);
+        });
+        await field.press("Escape");
+        await page.getByRole("button", { name: cinema(locale,"retryStep") }).click();
+        await progress("breed",7);
+        assert.equal(await field.inputValue(), matches[0]);
+        assert.equal(page.url(),origin+moviePath+"?offer=video");
+      }
+
+      // Browser translation may replace the original text node with a new font element.
+      // Selecting either shortcut must leave that replacement intact.
+      const shortcuts = page.locator(".breed-shortcuts button");
+      if (admin || locale === "es-es") await shortcuts.evaluateAll(buttons => {
+        for (const button of buttons) {
+          const text = document.createTreeWalker(button, NodeFilter.SHOW_TEXT).nextNode();
+          const translated = document.createElement("font");
+          translated.textContent = button.dataset.breed === "mixed" ? "Mixed" : "None";
+          text.replaceWith(translated);
+        }
+      });
+      for (const choice of ["mixed","none"]) {
+        const button = page.locator("[data-breed="+choice+"]");
+        await button.click();
+        assert.equal(await button.getAttribute("aria-pressed"),"true");
+        assert.equal(await field.inputValue(),cinema(locale,choice));
+        assert.equal(await button.locator("svg").isVisible(),true);
+        if (admin || locale === "es-es") assert.equal(await button.locator("font").count(),1);
+      }
+      if (fromAdminMenu) {
+        await next(); await progress("look",8);
+        await page.click(".cinema-back"); await progress("breed",7);
+        assert.equal(await field.inputValue(),cinema(locale,"none"));
+        assert.equal(page.url(),origin+moviePath+"?offer=video");
+      }
       await field.fill(breed.slice(0,3)); await page.getByRole("option",{name:breed,exact:true}).click();
       assert.equal(await field.inputValue(),breed);
       await next();
