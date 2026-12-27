@@ -8,7 +8,7 @@ import { guide, type GuideLabel } from "@/lib/guide-copy";
 import { cinema, type CinemaLabel } from "@/lib/cinema-copy";
 import { phrase, traitName, type PhraseKey } from "@/lib/messages";
 import { storyChoices, newProfile, occasions, recipients, validStory, isActiveAdventure, type Adventure, type GiftDetails, type MovieProfile } from "@/lib/movie";
-import { filmTitle, findFilm, occasionFilms, type ConceptId } from "@/lib/occasion-films";
+import { featuredFilms, filmTitle, findFilm, fitsPet, type ConceptId } from "@/lib/occasion-films";
 import { type MovieExtras } from "@/lib/movie-extras";
 import { adventureName, movieTitle } from "@/lib/movie-copy";
 import { editorText } from "@/lib/marketing/video-editor";
@@ -216,6 +216,7 @@ export function MovieGuide({ locale, admin, store, session, restart, busy, pet, 
       {key === "species" && <div className="cinema-stars">
         {(["dog","cat"] as const).map(id => <button key={id} type="button" data-species={id} onClick={() => {
           if (pet.species !== id) {
+            if (selected && !fitsPet(selected, id)) select("original");
             setBreed("");
             setLook({});
             update({ species: id });
@@ -246,7 +247,7 @@ export function MovieGuide({ locale, admin, store, session, restart, busy, pet, 
       </div>}
       {key === "story" && occasion && <>
         <p className="story-help">{c("watch")}</p>
-        <StoryShelf locale={locale} species={pet.species} films={occasionFilms(occasion)}
+        <StoryShelf locale={locale} species={pet.species} films={featuredFilms(pet.species, occasion)}
           select={film => { select(film.adventure, film.id); go(position + 1); }}/>
         <p className="cinema-info">{c("previewInfo")}</p>
         <details className="story-drawer" open>

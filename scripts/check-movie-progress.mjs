@@ -58,7 +58,7 @@ export async function checkMovieProgress(browser, dispatch, origin) {
   const story=async()=>{
     await step("recipient",2); await click("[data-answer=partner]");
     await step("occasion",3); await click("[data-answer=everyday]");
-    await step("story",4); await click("[data-film=duck]");
+    await step("story",4); await click(".cinema-feature [data-film]");
     await step("photo",5);
   };
   try {
@@ -180,7 +180,7 @@ export async function checkMovieProgress(browser, dispatch, origin) {
         assert.equal(orders.length,1);
         assert.equal(orders[0].size,signature[1][0]);
         assert.equal(orders[0].video.extras.comic,true);
-        assert.equal(orders[0].video.story.profile.concept,"duck");
+        assert.equal(orders[0].video.story.profile.concept,"one-more");
         assert.equal(orders[0].video.story.profile.gift.message,"For Milo");
       } else {
         await startOver(false); await step("summary",12);

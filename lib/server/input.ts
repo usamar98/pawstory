@@ -4,7 +4,7 @@ import { z } from "zod";
 import { bookOffers, locales, petLimits, storedThemes, styles, themes, tiers, traits } from "@/lib/core";
 import { petSizes, petBuilds, petTails, curls, validLook } from "@/lib/pet-look";
 import { maxExtraFilms } from "@/lib/movie-extras";
-import { findFilm, films } from "@/lib/occasion-films";
+import { additionalFilms, findFilm, films, fitsPet } from "@/lib/occasion-films";
 import { maxComicPhotos, maxComicUploadBytes } from "@/lib/photo-limits";
 import { adventures, storedAdventures, isActiveAdventure, baseTheme, occasions, recipients, narrators, promptLimit, validProfile, validStory } from "@/lib/movie";
 import { motionLimit, motionText, supportedFilms, videoMotions, videoMusic, videoRatios } from "@/lib/video";
@@ -26,7 +26,8 @@ const gift = z.strictObject({
 }).optional();
 const concept = z.enum(films.map(f => f.id));
 export const extrasSchema = z.strictObject({
-  photos: z.boolean(), comic: z.boolean().optional(), films: z.array(concept).max(maxExtraFilms).refine(ids => new Set(ids).size === ids.length),
+  photos: z.boolean(), comic: z.boolean().optional(), films: z.array(concept).max(maxExtraFilms)
+    .refine(ids => new Set(ids).size === ids.length && ids.every(id => additionalFilms.some(f => f.id === id))),
 });
 const storedMovieChoiceSchema = z.strictObject({
   voice: z.enum(narrators), subtitles: z.boolean(),
@@ -44,7 +45,10 @@ const storedMovieChoiceSchema = z.strictObject({
     adventure: z.enum(storedAdventures).default("original"), style: z.enum([...styles, "realistic"]),
     personality: detail(100).default(""), toy: detail(60).default(""), owner: detail(35).default(""),
     memory: detail(200).default(""), idea: detail(promptLimit).default(""),
-  }).refine(validProfile).refine(p => validLook(p.species, p.look)).refine(p => !p.concept || findFilm(p.concept)?.adventure === p.adventure).optional(),
+  }).refine(validProfile).refine(p => validLook(p.species, p.look)).refine(p => {
+    const film = findFilm(p.concept);
+    return !p.concept || (film && film.adventure === p.adventure && fitsPet(film, p.species));
+  }).optional(),
 });
 export const movieChoiceSchema = storedMovieChoiceSchema.refine(v => !v.profile || isActiveAdventure(v.profile.adventure));
 const projectFields = z.object({

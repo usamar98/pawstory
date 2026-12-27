@@ -5,14 +5,13 @@ import { ArrowRight, Pause, Play, RotateCcw, Sparkles, Volume2, VolumeX, X } fro
 import { useEffect, useRef, useState } from "react";
 import { cinema } from "@/lib/cinema-copy";
 import type { Locale } from "@/lib/core";
-import { guide } from "@/lib/guide-copy";
 import { phrase } from "@/lib/messages";
-import { filmTitle, type FilmConcept } from "@/lib/occasion-films";
+import { filmTitle, type Premiere } from "@/lib/occasion-films";
 import type { PetSpecies } from "@/lib/pet-look";
-import { storyCaptions } from "@/lib/story-captions";
+import { captionAt, storyCaptions } from "@/lib/story-captions";
 
-// Each edit already has a music bed. Share the much smaller spoken track
-// between the dog and cat edits, with the picture as the playback clock.
+// Each film has its own score and six small localized voice tracks.
+// The MP4 playback clock controls both the narration and captions.
 function addVoice(video: HTMLVideoElement, url: string, resume: () => void) {
   const controller = new AbortController();
   const { signal } = controller;
@@ -89,8 +88,8 @@ function addVoice(video: HTMLVideoElement, url: string, resume: () => void) {
 type ShelfProps = {
   locale: Locale;
   species: PetSpecies;
-  films: readonly FilmConcept[];
-  select: (film: FilmConcept) => void;
+  films: readonly Premiere[];
+  select: (film: Premiere) => void;
 };
 
 const clock = (time: number) => "0:" + String(Math.floor(time)).padStart(2, "0");
@@ -99,7 +98,7 @@ export function StoryShelf({ locale, species, films, select }: ShelfProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const player = useRef<HTMLVideoElement>(null);
   const dispose = useRef<(() => void) | null>(null);
-  const [film, choose] = useState<FilmConcept>();
+  const [film, choose] = useState<Premiere>();
   const [time, setTime] = useState(0);
   const [muted, setMuted] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -115,7 +114,7 @@ export function StoryShelf({ locale, species, films, select }: ShelfProps) {
       if (err.name !== "AbortError" && err.name !== "NotAllowedError") setFailed(true);
     });
   }
-  function preview(item: FilmConcept) {
+  function preview(item: Premiere) {
     const video = player.current!;
     dispose.current?.();
     choose(item);
@@ -151,23 +150,22 @@ export function StoryShelf({ locale, species, films, select }: ShelfProps) {
     <div className="cinema-grid">
       {films.map((item, i) => {
         const name = filmTitle(locale, item);
-        return <article key={item.id}>
+        return <article key={item.id} className={i === 0 ? "cinema-feature" : undefined}>
           <button type="button" className="cinema-preview" aria-haspopup="dialog"
             aria-label={cinema(locale, "play") + " · " + name + " · 0:30"} onClick={() => preview(item)}>
-            <Image src={path + item.id + ".webp"} unoptimized alt="" width={432} height={576}/>
-            <span className="cinema-category">{guide(locale, item.occasion)}</span>
+            <Image src={path + item.id + ".webp"} unoptimized alt="" width={item.portrait ? 864 : 1280} height={item.portrait ? 1080 : 720}/>
+            {i === 0 && <span className="cinema-category"><Sparkles size={13} aria-hidden="true"/>{phrase(locale, "recommended")}</span>}
             <span className="cinema-play"><Play/></span>
             <span className="cinema-runtime">0:30</span>
           </button>
           <h3>{name}</h3>
-          <div className="cinema-rec">{i < 3 && <small><Sparkles size={12} aria-hidden="true"/>{phrase(locale, "recommended")}</small>}</div>
           <button className="cinema-create" type="button" data-film={item.id} onClick={() => select(item)}>
             {cinema(locale, "create")}<ArrowRight size={15}/>
           </button>
         </article>;
       })}
     </div>
-    <dialog className="story-screen" ref={dialog} aria-label={title} onClose={event => { if (!event.currentTarget.open) close(); }}
+    <dialog className="story-screen" data-portrait={film?.portrait} ref={dialog} aria-label={title} onClose={event => { if (!event.currentTarget.open) close(); }}
       onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
       <div className="story-player">
         <div className="story-player-header">
@@ -183,9 +181,9 @@ export function StoryShelf({ locale, species, films, select }: ShelfProps) {
             aria-label={cinema(locale, playing ? "pause" : "play")}>
             {!playing && <span className="cinema-play">{time >= 30 || failed ? <RotateCcw/> : <Play/>}</span>}
           </button>
-          {failed
-            ? <span className="story-caption" role="alert">{phrase(locale, "network")}</span>
-            : <span className="story-caption">{captions?.[Math.min(4, Math.floor(time / 6))]}</span>}
+        </div>
+        <div className="story-caption" role={failed ? "alert" : undefined}>
+          {failed ? phrase(locale, "network") : captions && captionAt(captions, time)}
         </div>
         <div className="story-transport">
           <button type="button" onClick={toggle} aria-label={cinema(locale, playing ? "pause" : time >= 30 ? "replay" : "play")}>

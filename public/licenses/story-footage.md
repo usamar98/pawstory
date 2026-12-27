@@ -6,6 +6,23 @@ The numbers below link to the source clips, including the shots used for the car
 
 The localized scripts are in `lib/story-captions.ts`. Speech was produced offline with Kokoro (English, French, Brazilian Portuguese and both Spanish editions) and the Thorsten CC0 German voice. The music is from `public/music`.
 
+## Films on the story shelf
+
+The camera files are listed in story order. To rebuild the picture and music, save each original as `ID.mp4` and run `python scripts/render-story-films.py SOURCE_DIR OUTPUT_DIR` from the project root. See the script for its Python dependencies. The Little Lantern includes an animated firefly and additional light effects. Original audio is omitted from every take.
+
+| Film | Pet | Footage | Score |
+| --- | --- | --- | --- |
+| One More Throw | dog | [1556](https://mixkit.co/free-stock-video/a-dog-in-the-park-1556/), [1558](https://mixkit.co/free-stock-video/dog-and-frisbee-1558/), [1552](https://mixkit.co/free-stock-video/smiling-dog-1552/), [1557](https://mixkit.co/free-stock-video/dog-catches-a-frisbee-in-mid-air-1557/) | adventure |
+| A Promise at the Creek | dog | [1499](https://mixkit.co/free-stock-video/person-and-dog-walk-in-a-creek-1499/), [1494](https://mixkit.co/free-stock-video/dog-catches-a-ball-in-a-river-1494/), [1495](https://mixkit.co/free-stock-video/dog-and-owner-playing-with-a-ball-in-a-creek-1495/), [1496](https://mixkit.co/free-stock-video/a-cute-dog-giving-the-paw-while-sitting-on-a-1496/) | gentle |
+| The Hardest Trick | dog | [41691000](https://www.pexels.com/video/golden-retrievers-celebrate-birthday-indoors-41691000/) | playful |
+| The Little Lantern | cat | [3116737](https://www.pexels.com/video/a-pet-kitten-resting-and-trying-to-catch-insect-in-the-grass-3116737/) | lullaby |
+| The Garden Bells | cat | [5478165](https://www.pexels.com/video/a-white-kitten-playing-with-a-flowering-plant-5478165/) | playful |
+| The Hallway Champion | cat | [5544179](https://www.pexels.com/video/cat-reaching-and-playing-with-a-hanged-carton-5544179/) | disco |
+
+## Additional story artwork and previous edits
+
+The following credits cover the earlier previews, including the stills used to choose extra films.
+
 | Story | Dog edit | Cat edit | Music |
 | --- | --- | --- | --- |
 | cake | [41691000](https://www.pexels.com/video/golden-retrievers-celebrate-birthday-indoors-41691000/), [5111](https://mixkit.co/free-stock-video/birthday-cake-on-a-table-with-candies-and-balloons-5111/), [5101](https://mixkit.co/free-stock-video/birthday-party-table-with-balloons-falling-5101/), [5108](https://mixkit.co/free-stock-video/birthday-cake-on-a-table-with-candies-on-a-white-5108/) | [4013641](https://www.pexels.com/video/cat-sniffing-food-on-the-table-4013641/), [5111](https://mixkit.co/free-stock-video/birthday-cake-on-a-table-with-candies-and-balloons-5111/), [5101](https://mixkit.co/free-stock-video/birthday-party-table-with-balloons-falling-5101/), [5108](https://mixkit.co/free-stock-video/birthday-cake-on-a-table-with-candies-on-a-white-5108/) | playful |

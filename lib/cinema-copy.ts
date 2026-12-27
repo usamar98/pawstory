@@ -4,7 +4,7 @@ const labels = {
   create: ["Create","Erstellen","Créer","Criar","Crear"],
   play: ["Play preview","Vorschau abspielen","Lire l’extrait","Ver prévia","Ver avance"],
   pause: ["Pause","Pause","Pause","Pausar","Pausar"],
-  watch: ["Watch a story with sound, then choose your pet’s adventure.", "Schau dir eine Geschichte mit Ton an und wähle ein Abenteuer für dein Tier.", "Regardez une histoire avec le son, puis choisissez l’aventure de votre animal.", "Assista a uma história com som e escolha a aventura do seu pet.", "Disfruta de una historia con sonido y elige la aventura de tu mascota."],
+  watch: ["Watch a short film, then choose a story for your pet.", "Schau dir einen Kurzfilm an und wähle eine Geschichte für dein Tier.", "Regardez un court métrage et choisissez une histoire pour votre animal.", "Assista a um curta e escolha uma história para seu pet.", "Mira un cortometraje y elige una historia para tu mascota.", "Ve un corto y elige una historia para tu mascota."],
   previewInfo: ["These sample stories use real animal footage. Your AI movie will star your pet.", "Die Beispiele zeigen echte Tiere. Im KI-Film spielt dein Tier die Hauptrolle.", "Ces exemples montrent de vrais animaux. Votre animal sera la vedette du film créé par IA.", "Os exemplos usam cenas de animais reais. Seu pet será a estrela do filme criado com IA.", "Los ejemplos muestran animales reales. Tu mascota protagonizará la película creada con IA."],
   closePreview: ["Close preview", "Vorschau schließen", "Fermer l’aperçu", "Fechar prévia", "Cerrar vista previa"],
   mute: ["Mute", "Ton aus", "Couper le son", "Silenciar", "Silenciar"],

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { occasions } from "../lib/movie";
+import { premieres } from "../lib/occasion-films";
 import { locales } from "../lib/core";
 import { progressScope, readProgress, type MovieProgress } from "../lib/client/movie-progress";
 import { comicJpegBytes } from "../lib/photo-limits";
@@ -29,6 +31,18 @@ test("restore keeps the answers and prepared files and excludes ephemeral and pa
   const original = readProgress({ ...draft, idea:"Milo finds a kitten", concept:undefined, adventure:"original" });
   assert.equal(original?.step, "summary");
   assert.equal(original?.idea, "Milo finds a kitten");
+});
+
+test("the original draft and every featured story restore with the chosen occasion and correct pet", () => {
+  assert.deepEqual(readProgress(draft), draft);
+  for (const film of premieres) for (const occasion of occasions) {
+    const scene = { ...draft, concept:film.id, adventure:film.adventure, occasion, look:{},
+      pet:{ ...pet, species:film.species } };
+    assert.deepEqual(readProgress(scene), scene);
+    const other = film.species === "dog" ? "cat" : "dog";
+    assert.equal(readProgress({ ...scene, pet:{ ...pet, species:other } }), undefined);
+    assert.equal(readProgress({ ...draft, extras:{ photos:false, films:[film.id] } }), undefined);
+  }
 });
 
 test("incomplete answers can only resume up to the first missing requirement", () => {

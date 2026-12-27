@@ -1,7 +1,7 @@
 import * as z from "zod/mini";
 import { traits, type Locale } from "../core";
 import { adventures, narrators, occasions, promptLimit, recipients, validStory } from "../movie";
-import { findFilm, type ConceptId } from "../occasion-films";
+import { additionalFilms, findFilm, fitsPet, type ConceptId } from "../occasion-films";
 import { maxExtraFilms } from "../movie-extras";
 import { curls, petBuilds, petSizes, petTails, validLook } from "../pet-look";
 import { comicJpegBytes } from "../photo-limits";
@@ -58,8 +58,11 @@ export function readProgress(raw: unknown): MovieProgress | undefined {
   if (!result.success) return;
   const data = result.data;
   const { pet, concept, adventure, recipient, occasion, idea, extras } = data;
-  if (!validLook(pet.species, data.look) || (concept && (findFilm(concept)?.adventure !== adventure ||
-    findFilm(concept)?.occasion !== occasion)) || extras.films.some(id => id === concept) ||
+  const selected = findFilm(concept);
+  if (!validLook(pet.species, data.look) ||
+    (concept && (!selected || selected.adventure !== adventure || !fitsPet(selected, pet.species) ||
+      (!("species" in selected) && selected.occasion !== occasion))) ||
+    extras.films.some(id => id === concept || !additionalFilms.some(f => f.id === id)) ||
     new Set(extras.films).size !== extras.films.length) return;
   // Never restore past a missing prerequisite, even after a catalog change.
   const limit = !recipient ? "recipient" : !occasion ? "occasion" : !validStory(adventure,idea) ? "story"

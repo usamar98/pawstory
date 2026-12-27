@@ -6,8 +6,7 @@ type Concept = {
   titles: Translations; premise: string;
 };
 
-// Every teaser has a matching story brief. Only the identifier crosses checkout.
-export const films = [
+export const additionalFilms = [
   { id: "cake", occasion: "celebration", adventure: "human-birthday",
     titles: ["The Birthday Surprise","Die Geburtstagsüberraschung","La surprise d’anniversaire","A surpresa de aniversário","La sorpresa de cumpleaños"],
     premise: "A birthday cake needs a final flourish. The pet finds a perfect paw-shaped decoration." },
@@ -117,10 +116,48 @@ export const films = [
     titles: ["The First Snow","Der erste Schnee","La première neige","A primeira neve","La primera nevada"],
     premise: "The pet investigates tiny paw prints in fresh snow and discovers a new playmate." },
 ] as const satisfies readonly Concept[];
+// Only these stories have an edited, species-specific film on the main shelf.
+// The earlier IDs remain valid for saved projects, paid orders and additional films.
+export const premieres = [
+  { id: "one-more", species: "dog", occasion: "everyday", adventure: "first-adventure", portrait: false,
+    titles: ["One More Throw","Noch ein Wurf","Un dernier lancer","Só mais uma vez","Otro lanzamiento","Un lanzamiento más"],
+    premise: "A dog spots a red flying disc too late. For a second throw, the dog waits for the blue disc, leaps, catches it and carries it proudly across the sunny clearing." },
+  { id: "pinkie-promise", species: "dog", occasion: "memorial", adventure: "by-your-side", portrait: false,
+    titles: ["A Promise at the Creek","Ein Versprechen am Bach","Une promesse au ruisseau","Uma promessa no riacho","Una promesa en el río","Una promesa en el arroyo"],
+    premise: "A familiar game by a shallow creek. A dog follows a person's tennis ball, splashes after the throw, retrieves it and gives a paw to seal a promise to play again." },
+  { id: "last-treat", species: "dog", occasion: "celebration", adventure: "human-birthday", portrait: true,
+    titles: ["The Hardest Trick","Der schwerste Trick","Le tour le plus difficile","O truque mais difícil","El truco más difícil"],
+    premise: "At a birthday table, the dog in the spotlight has one difficult trick to perform. Ignore a cake, wait while a friend takes a turn, resist one last temptation, then take the earned treat gently from a hand." },
+  { id: "firefly", species: "cat", occasion: "memorial", adventure: "golden-butterfly", portrait: false,
+    titles: ["The Little Lantern","Das kleine Licht","La petite lanterne","A pequena lanterna","La lucecita"],
+    premise: "At dusk in a grassy garden, a ginger kitten finds a lonely, glowing firefly. The kitten shelters the light between its paws, lets it take flight, and watches as its family lights up the grass." },
+  { id: "bell", species: "cat", occasion: "celebration", adventure: "favorite-person", portrait: false,
+    titles: ["The Garden Bells","Glöckchen im Garten","Les clochettes du jardin","Os sinos do jardim","Las campanillas del jardín"],
+    premise: "A curious kitten wants to touch the highest red bell-shaped flower. It bounces out of reach. The kitten finds the stem, pulls it down and makes the whole branch of flowers dance." },
+  { id: "swing", species: "cat", occasion: "everyday", adventure: "first-adventure", portrait: true,
+    titles: ["The Hallway Champion","Der Flur-Champion","Le champion du couloir","O campeão do corredor","El campeón del pasillo"],
+    premise: "In a hallway, a kitten takes on a swinging cardboard tube on a ribbon. The first jump misses. The kitten studies the swing, creeps forward, catches it in both paws and lets it go. The tube swings back for a playful rematch." },
+] as const satisfies readonly (Concept & { species: "dog" | "cat"; portrait: boolean })[];
+
+export type Premiere = (typeof premieres)[number];
+export const films = [...additionalFilms, ...premieres] as const;
+
+export function featuredFilms(species: Premiere["species"], occasion: GiftDetails["occasion"]) {
+  const slate = premieres.filter(f => f.species === species);
+  const theme = occasion === "adoption" && species === "dog" ? "memorial"
+    : occasion === "halloween" ? (species === "dog" ? "celebration" : "memorial") : occasion;
+  const lead = slate.find(f => f.occasion === theme) ?? slate.find(f => f.occasion === "everyday")!;
+  return [lead, ...slate.filter(f => f !== lead)];
+}
+
+export function fitsPet(film: FilmConcept, species: Premiere["species"]) {
+  return !("species" in film) || film.species === species;
+}
+
 export type FilmConcept = (typeof films)[number];
 export type ConceptId = FilmConcept["id"];
 export function findFilm(id?: string) { return films.find(film => film.id === id); }
 export function filmTitle(locale: Locale, film: FilmConcept) { return translated(locale, film.titles); }
 export function occasionFilms(occasion: GiftDetails["occasion"]) {
-  return films.filter(film => film.occasion === occasion);
+  return additionalFilms.filter(film => film.occasion === occasion);
 }

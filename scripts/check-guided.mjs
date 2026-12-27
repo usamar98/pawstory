@@ -71,9 +71,9 @@ export async function checkGuided(browser, dispatch, origin) {
   const answer = i => page.locator(".story-answers button").nth(i).click();
   try {
     const { occasions } = await tsImport("../lib/movie.ts", import.meta.url);
-    const { occasionFilms, filmTitle } = await tsImport("../lib/occasion-films.ts", import.meta.url);
+    const { featuredFilms, filmTitle } = await tsImport("../lib/occasion-films.ts", import.meta.url);
     const { phrase } = await tsImport("../lib/messages.ts", import.meta.url);
-    const { storyCaptions } = await tsImport("../lib/story-captions.ts", import.meta.url);
+    const { captionAt, storyCaptions } = await tsImport("../lib/story-captions.ts", import.meta.url);
     const { cinema } = await tsImport("../lib/cinema-copy.ts", import.meta.url);
     for (const [i,locale] of [...locales,...locales].entries()) {
       admin = i >= locales.length;
@@ -103,17 +103,17 @@ export async function checkGuided(browser, dispatch, origin) {
       await progress("occasion",3); await page.locator("[data-answer="+selected+"]").click();
       await progress("story",4);
       assert.equal(await page.locator("[data-adventure=royal]").count(),0);
-      assert.equal(await page.locator(".cinema-category").count(),6);
+      assert.equal(await page.locator(".cinema-feature .cinema-category").count(),1);
       const cards = page.locator(".cinema-grid article");
-      assert.equal(await cards.count(),6);
-      assert.equal(await cards.locator("small").count(),3);
+      assert.equal(await cards.count(),3);
+      assert.equal(await cards.locator(".cinema-category").count(),1);
       const positions = await cards.evaluateAll(items=>items.map(n=>n.offsetTop));
-      assert.equal(new Set(positions).size,3);
+      assert.equal(new Set(positions).size,2);
       assert.equal(await page.locator(".cinema .story-drawer").evaluate(n=>n.open),true);
-      const choices = occasionFilms(selected);
+      const choices = featuredFilms(species, selected);
       assert.deepEqual(await cards.locator("img").evaluateAll(v=>v.map(item=>item.getAttribute("src"))),
         choices.map(f=>"/teasers/"+species+"/"+f.id+".webp"));
-      assert.deepEqual(await cards.locator(".cinema-runtime").allTextContents(),Array(6).fill("0:30"));
+      assert.deepEqual(await cards.locator(".cinema-runtime").allTextContents(),Array(3).fill("0:30"));
       assert.equal(await page.locator(".story-screen video[src]").count(),0);
       const viewer = page.locator(".story-screen[open]");
       const media = viewer.locator("video");
@@ -144,7 +144,7 @@ export async function checkGuided(browser, dispatch, origin) {
       await controls.last().click();
       assert.ok(await media.evaluate(v=>v.muted));
       await viewer.locator("[type=range]").fill("13");
-      assert.equal(await viewer.locator(".story-caption").innerText(), storyCaptions(locale,choices[0].id)[2]);
+      assert.equal(await viewer.locator(".story-caption").innerText(), captionAt(storyCaptions(locale,choices[0].id),13));
       assert.ok(await viewer.evaluate(n=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1));
       if (i<3) await viewer.screenshot({path:"test-results/story-watch-"+locale+".png"});
       await controls.last().click();
@@ -171,7 +171,7 @@ export async function checkGuided(browser, dispatch, origin) {
           const v=document.querySelector(".story-screen video");
           return v?.dataset.voice==="fallback" && v.currentTime>.2;
         });
-        assert.equal(await viewer.locator(".story-caption").innerText(),storyCaptions(locale,choices[2].id)[0]);
+        assert.equal(await viewer.locator(".story-caption").innerText(),captionAt(storyCaptions(locale,choices[2].id),0));
         await page.keyboard.press("Escape");
         await page.waitForSelector(".story-screen video[src]",{state:"detached"});
       }
@@ -181,7 +181,7 @@ export async function checkGuided(browser, dispatch, origin) {
         await page.goBack(); await progress("occasion",3);
         await page.goForward(); await progress("story",4);
       }
-      const film = occasionFilms(selected)[1];
+      const film = featuredFilms(species, selected)[1];
       if (i<2) await page.locator(".cinema").screenshot({path:"test-results/cinema-shelf-"+locale+".png"});
       if (admin) {
         await cards.nth(1).locator(".cinema-preview").click();
@@ -283,7 +283,10 @@ export async function checkGuided(browser, dispatch, origin) {
           await page.click("[data-species="+changeTo+"]");
           await progress("recipient",2); await answer(1);
           await progress("occasion",3); await page.click("[data-answer="+selected+"]");
-          await progress("story",4); await page.click("[data-film="+film.id+"]");
+          await progress("story",4);
+          const updated = featuredFilms(changeTo, selected);
+          assert.deepEqual(await cards.locator("[data-film]").evaluateAll(nodes => nodes.map(n => n.dataset.film)),updated.map(f => f.id));
+          await page.click("[data-film="+updated[1].id+"]");
           await progress("photo",5); await next();
           await progress("about",6); await next();
           await progress("breed",7);
@@ -321,7 +324,7 @@ export async function checkGuided(browser, dispatch, origin) {
           parseFloat(getComputedStyle(button).borderRadius)>=button.clientHeight/2;
       }),"poster title, price or download pill clipped in "+locale);
       if (admin && locale==="en") {
-        assert.equal(await card.locator("h3").innerText(),"The Lost Duckling");
+        assert.equal(await card.locator("h3").innerText(),filmTitle(locale,film));
         assert.ok(await card.locator("h3").evaluate(el=>el.clientHeight <= parseFloat(getComputedStyle(el).lineHeight)+1));
       }
       if (locale==="en" || locale==="de") {
@@ -342,7 +345,7 @@ export async function checkGuided(browser, dispatch, origin) {
         await page.check("input[name=photo-pack]");
         await page.click(".cinema-option button[aria-expanded]");
         const items = page.locator("input[name=extra-film]");
-        assert.equal(await items.count(),5);
+        assert.equal(await items.count(),6);
         for(let j=0;j<3;j++) { await items.nth(j).check(); films.push(await items.nth(j).inputValue()); }
         assert.equal(await items.last().isDisabled(),true);
         await page.click(".cinema-option button[aria-expanded]");
