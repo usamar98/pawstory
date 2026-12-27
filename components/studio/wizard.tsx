@@ -13,6 +13,7 @@ import { browserAttribution, rememberAttribution, track } from "@/lib/client/ana
 import { prepareComicPhoto, photoTypes } from "@/lib/client/photos";
 import { selectComicPhotos, type PhotoQuality } from "@/lib/client/photo-selection";
 import { MovieGuide } from "./movie-guide";
+import { openProgress, progressScope, type ProgressSession } from "@/lib/client/movie-progress";
 import { cinema } from "@/lib/cinema-copy";
 import { maxCandidates as comicCandidates } from "@/lib/photo-limits";
 import { BookIntro, BookSpread, Hardcover } from "@/components/book";
@@ -65,7 +66,7 @@ const stepTitles = ["uploadTitle", "detailsTitle", "themeTitle", "styleTitle"] a
 const stepDescriptions = ["uploadSubtitle", "detailsSubtitle", "themeSubtitle", "styleSubtitle"] as const;
 
 export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmPage }: {
-  videoAvailable: boolean; filmPage?: { plans?: { id: string; tier: MovieTier }[] }; locale: Locale; enabled: boolean; seller: string[]; methods: PaymentMethod[] }) {
+  videoAvailable: boolean; filmPage?: { plans?: { id: string; tier: MovieTier }[]; restart: () => void }; locale: Locale; enabled: boolean; seller: string[]; methods: PaymentMethod[] }) {
   const t = (key: PhraseKey) => phrase(locale, key);
   const router = useRouter();
   const [guided, setGuided] = useState(true);
@@ -109,6 +110,8 @@ export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmP
   const [coverState, setCoverState] = useState<"loading" | "ready" | "error">("loading");
   const photoCount = pets.reduce((sum, pet) => sum + pet.photos.length, 0);
   const movieMode = !!filmPage;
+  const movieAdmin = filmPage?.plans?.find(plan => plan.tier === "short")?.id;
+  const [progress, setProgress] = useState<ProgressSession>();
   const maxCandidates = movieMode ? 2 : comicCandidates;
   const picks = useMemo(() => {
     const ranked = selectComicPhotos(pets.map(pet => pet.photos));
@@ -148,15 +151,51 @@ export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmP
   }, []);
 
   useEffect(() => {
+    if (!movieMode) return;
+    let active = true;
+    let session: ProgressSession | undefined;
+    void openProgress(progressScope(locale, movieAdmin)).then(result => {
+      if (!active) { result.storage?.close(); return; }
+      session = result;
+      const draft = result.storage?.saved;
+      if (draft) {
+        const photos = draft.pet.photos.map(photo => {
+          const url = URL.createObjectURL(photo.file);
+          draftUrls.current.add(url);
+          return { ...photo, url };
+        });
+        setPets([{ ...draft.pet, photos }]);
+        setPermission(draft.permission);
+        setAdventure(draft.adventure);
+        setIdea(draft.idea);
+      } else {
+        const initial = new URLSearchParams(location.search);
+        const species = initial.get("species");
+        const story = initial.get("story");
+        if (species === "cat" || species === "dog") setPets([{ ...emptyPet(), species }]);
+        if (story && isGiftStory(story)) setAdventure(story);
+        const theme = themes.find(value => value === initial.get("theme"));
+        if (theme) setAdventure(theme);
+      }
+      setProgress(result);
+    });
+    return () => { active = false; session?.storage?.close(); };
+  }, [locale, movieAdmin, movieMode]);
+
+  useEffect(() => {
     const initial = new URLSearchParams(location.search);
+    if (filmPage) {
+      // Explicit presets apply to a new draft only, never over restored answers.
+      return;
+    }
     const testing = initial.get("test") === "bundle";
-    if (!testing && !filmPage) {
+    if (!testing) {
       rememberAttribution(`/${locale}/create`);
       track("creation_started", locale);
     }
     const controller = new AbortController();
     const frame = requestAnimationFrame(async () => {
-      if (!filmPage && (testing || (!initial.has("preview") && !location.hash.includes("video=")))) {
+      if (testing || (!initial.has("preview") && !location.hash.includes("video="))) {
         if (testing) setTestMode("checking");
         try {
           const response = await fetch("/api/admin/video", { cache: "no-store",
@@ -179,11 +218,11 @@ export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmP
       }
       setCheckingAccess(false);
       setGuidedReview(initial.get("guided") === "1");
-      if (!filmPage && initial.get("offer") === "video" && !initial.has("preview")) {
+      if (initial.get("offer") === "video" && !initial.has("preview")) {
         router.replace("/" + locale + "/pet-video-maker?offer=video");
         return;
       }
-      setGuided(!!filmPage || (initial.get("editor") !== "classic" && !location.hash.includes("video=")));
+      setGuided(initial.get("editor") !== "classic" && !location.hash.includes("video="));
       const story = initial.get("story");
       if (story && isGiftStory(story)) setAdventure(story);
       const initialTheme = themes.find((choice) => choice === initial.get("theme"));
@@ -493,7 +532,7 @@ export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmP
   }
 
   const feedback = error && <p role="alert" className="studio-error">{movieMode && error === "photoLimit" ? cinema(locale, "pick") : error === "badMusic" || error === "storage" ? choices[error] : errorText(locale, error)}</p>;
-  if (checkingAccess && !testMode) return <div className="studio-page" role="status"><div className="studio-shell">{t("busy")}</div></div>;
+  if ((movieMode && !progress) || (checkingAccess && !testMode)) return <div className="studio-page" role="status"><div className="studio-shell">{t("busy")}</div></div>;
   if (restoringVideo || testMode === "checking") return <main className="studio-page"><div className="studio-shell" role="status">{t("busy")}</div></main>;
   if (testRequested && (testMode === "signin" || testMode === "network" || error === "adminRequired" ||
     error === "notFound" || (preview?.status === "completed" && !adminTest))) {
@@ -693,8 +732,8 @@ export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmP
         </div>}
         <label className="studio-checkbox"><input required type="checkbox" checked={permission} onChange={(event) => setPermission(event.target.checked)} /><span>{guided ? guide(locale, "rights") : t("permissions")} <Link className="underline" href={`/${locale}/legal/privacy`}>{t("privacy")}</Link></span></label>
       </>;
-  if (filmPage) return <div className="studio-page guide-frame"><div className="studio-shell">
-    <MovieGuide locale={locale} admin={filmPage.plans?.find(plan => plan.tier === "short")?.id}
+  if (filmPage && progress) return <div className="studio-page guide-frame"><div className="studio-shell">
+    <MovieGuide locale={locale} admin={movieAdmin} session={progress} restart={filmPage.restart}
       store={{ seller, methods, available: videoAvailable }} pet={pets[0]} update={p => updatePet(0,p)}
       lead={picks[0]?.[0]} permission={permission} adventure={adventure} choose={chooseAdventure}
       idea={idea} prompt={value => { setIdea(value); setError(""); }}

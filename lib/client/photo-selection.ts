@@ -2,6 +2,7 @@ import { maxComicPhotos } from "@/lib/photo-limits";
 
 export const sampleSize = 128;
 const bins = 16;
+export const signatureSize = bins * bins * 3;
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 
 export type PhotoQuality = {
@@ -15,7 +16,7 @@ export type PhotoQuality = {
 // Center-weighted edges favor an in-focus subject over a busy background.
 export function analyzePhoto(rgba: Uint8ClampedArray, width: number, height: number): PhotoQuality {
   const n = sampleSize;
-  const signature = new Float32Array(bins * bins * 3);
+  const signature = new Float32Array(signatureSize);
   const gray = new Float32Array(n * n);
   let sum = 0, squares = 0, clipped = 0;
   for (let i = 0; i < gray.length; i++) {

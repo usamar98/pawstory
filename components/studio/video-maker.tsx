@@ -33,15 +33,17 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
   const [restoring, setRestoring] = useState(true);
   const [used, setUsed] = useState(started);
   const [deleted, setDeleted] = useState(false);
-  const [photo, setPhoto] = useState<Photo | undefined>(guided?.photo);
+  const [replacement] = useState(guided?.review?.replacement);
+  const [photo, setPhoto] = useState<Photo | undefined>(replacement === undefined ? guided?.photo : undefined);
   const [story, setStory] = useState<MovieChoice | undefined>(() => legacy || started ? undefined :
-    { ...sharedMovie(), profile: book ? undefined : guided?.profile ?? newProfile(locale) });
+    { ...sharedMovie(), ...(guided?.review && { voice:guided.review.voice, subtitles:guided.review.subtitles }),
+      profile: book ? undefined : guided?.profile ?? newProfile(locale) });
   const useBook = !!story && !!book;
   const [motion, setMotion] = useState<VideoMotion>("tilt");
-  const [ratio, setRatio] = useState<VideoRatio>("auto");
+  const [ratio, setRatio] = useState<VideoRatio>(guided?.review?.ratio ?? "auto");
   const [duration, setDuration] = useState<FilmChoice["duration"]>(includedDurations(tier, legacy)[0]);
   const [customMotion, setCustomMotion] = useState("");
-  const [sound, setSound] = useState<Soundtrack>({ music: guided?.profile.gift?.occasion === "memorial" ? "gentle" : "playful" });
+  const [sound, setSound] = useState<Soundtrack>(guided?.review?.sound ?? { music: guided?.profile.gift?.occasion === "memorial" ? "gentle" : "playful" });
   const [editing, setEditing] = useState(false);
   const custom = motion === "custom" ? motionText(customMotion) : undefined;
   const ready = (!useBook || bookReady) && (!story?.profile || validProfile(story.profile)) && (motion !== "custom" || !!custom) && musicReady(sound);
@@ -56,6 +58,20 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
   const task = useRef<AbortController | null>(null);
   const pause = useRef(false);
   const locked = restoring || used || !!stage || !!result || !!draft || problem === "busy";
+  const saveReview = guided?.saveReview;
+  const lock = guided?.lock;
+  const finish = guided?.finish;
+  useEffect(() => {
+    if (saveReview && story && !locked) saveReview({
+      email:"", sound, voice:story.voice, subtitles:story.subtitles,
+      ratio:ratio === "1:1" ? "auto" : ratio,
+      replacement:!photo ? null : photo.file === guided?.photo.file ? undefined : photo.file,
+    });
+  }, [saveReview, story, sound, locked, photo, guided?.photo.file, ratio]);
+  useEffect(() => {
+    lock?.(!!stage);
+    return () => lock?.(false);
+  }, [lock, stage]);
   const done = draft?.plan.index ?? 0;
   const spec = draft && !draft.batch ? { count: sceneCount(draft.plan.duration), seconds: 5, resolution: "720p" }
     : filmSpec(draft?.plan.duration ?? duration, draft ? !!(draft.plan.story || draft.screenplay) : !!story);
@@ -110,6 +126,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
         },
       });
       if (signal.aborted) return;
+      if (movie || action.kind === "discard") await finish?.();
       if (movie) {
         setEditing(false);
         setResult(URL.createObjectURL(movie));
@@ -132,17 +149,21 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
         setStage(undefined);
       }
     }
-  }, [orderId, adminTest]);
+  }, [orderId, adminTest, finish]);
 
   useEffect(() => {
     let mounted = true;
-    queueMicrotask(() => { if (mounted) void run({ kind: "restore", started }); });
+    queueMicrotask(() => {
+      if (!mounted) return;
+      if (replacement) setPhoto({ file:replacement, url:URL.createObjectURL(replacement) });
+      void run({ kind: "restore", started });
+    });
     return () => {
       mounted = false;
       task.current?.abort();
       task.current = null;
     };
-  }, [run, started]);
+  }, [run, started, replacement]);
 
   function clearPhoto() {
     setPhoto(undefined);

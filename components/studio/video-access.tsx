@@ -71,6 +71,8 @@ export function VideoAccess({ locale, sample, store, previewEnabled }: { preview
   const [adminError, setAdminError] = useState(false);
   const [resume, setResume] = useState(false);
   const [newOrder, setNewOrder] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const restart = () => setRevision(value => value + 1);
   const [problem, setProblem] = useState<string>();
   useEffect(() => {
     if (newOrder) return;
@@ -138,8 +140,8 @@ export function VideoAccess({ locale, sample, store, previewEnabled }: { preview
   }, [locale, newOrder]);
 
   if (tests && !resume && !selectedTest() && new URLSearchParams(location.search).get("offer") === "video") {
-    return <Wizard locale={locale} seller={store.seller} methods={store.methods} videoAvailable={store.available}
-      enabled={previewEnabled} filmPage={{ plans: tests }} />;
+    return <Wizard key={locale + ".admin." + revision} locale={locale} seller={store.seller} methods={store.methods} videoAvailable={store.available}
+      enabled={previewEnabled} filmPage={{ plans: tests, restart }} />;
   }
   if (tests) return <AdminVideo locale={locale} plans={tests} sample={sample} />;
   if (adminError) return <div className="movie-entitlement">
@@ -149,8 +151,8 @@ export function VideoAccess({ locale, sample, store, previewEnabled }: { preview
   if (!access) return <>
     {problem && <p role="alert" className="studio-error">{problem}</p>}
     {checked && !problem ? resume ? <VideoStarter locale={locale} sample={null} store={store} initial="short" /> : <>
-      <Wizard locale={locale} seller={store.seller} methods={store.methods} videoAvailable={store.available}
-        enabled={previewEnabled} filmPage={{}} />
+      <Wizard key={locale + revision} locale={locale} seller={store.seller} methods={store.methods} videoAvailable={store.available}
+        enabled={previewEnabled} filmPage={{ restart }} />
     </> : problem ?
       <a className="site-button" href={`/${locale}/recover`}>{phrase(locale, "videoRecover")}</a>
       : <p role="status">{phrase(locale, "busy")}</p>}

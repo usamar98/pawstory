@@ -1,13 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import { Component, useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, CakeSlice, Check, Clapperboard, Heart, House, Info, Leaf, Moon, Pause, PawPrint, Play, RefreshCw, Sparkles, Users } from "lucide-react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowLeft, ArrowRight, CakeSlice, Check, Clapperboard, HardDrive, Heart, House, Info, Leaf, Moon, Pause, PawPrint, Play, RefreshCw, RotateCcw, Sparkles, Users } from "lucide-react";
 import { formatUSD, traits, usdPrices, type Locale, type PetInput } from "@/lib/core";
 import { guide, type GuideLabel } from "@/lib/guide-copy";
 import { cinema, type CinemaLabel } from "@/lib/cinema-copy";
 import { phrase, traitName, type PhraseKey } from "@/lib/messages";
-import { storyChoices, newProfile, occasions, recipients, validStory, type Adventure, type GiftDetails, type MovieProfile } from "@/lib/movie";
+import { storyChoices, newProfile, occasions, recipients, validStory, isActiveAdventure, type Adventure, type GiftDetails, type MovieProfile } from "@/lib/movie";
 import { filmTitle, findFilm, occasionFilms, type ConceptId, type FilmConcept } from "@/lib/occasion-films";
 import { type MovieExtras } from "@/lib/movie-extras";
 import { adventureName, movieTitle } from "@/lib/movie-copy";
@@ -20,13 +20,14 @@ import type { PetLook, PetSpecies } from "@/lib/pet-look";
 import { BreedPicker } from "./breed-picker";
 import { LookPicker } from "./pet-look";
 import { ExtraPicker } from "./movie-basket";
+import { movieSteps as steps, type MovieProgress, type MovieReview, type ProgressSession } from "@/lib/client/movie-progress";
 
-const steps = ["species", "recipient", "occasion", "story", "photo", "about", "breed", "look", "personality", "onSet", "extras", "summary"] as const;
 const icons = { myself: PawPrint, partner: Heart, family: House, friend: Users, celebration: CakeSlice, memorial: Leaf, adoption: House, everyday: Sparkles, halloween: Moon, other: Clapperboard };
 const clean = (value: string) => value.replace(/[<>\r\n]/g, " ");
 type Pet = Omit<PetInput, "photoCount">;
 type Props = {
-  locale: Locale; admin?: string; store: VideoStore; busy: boolean; pet: Pet;
+  locale: Locale; admin?: string; store: VideoStore; busy: boolean;
+  session: ProgressSession; restart: () => void; pet: Pet & { photos: MovieProgress["pet"]["photos"] };
   update: (changes: Partial<Pet>) => void; lead?: { file: File; url: string };
   permission: boolean; upload: ReactNode; error: ReactNode;
   adventure?: Adventure; choose: (choice: Adventure) => void; idea: string; prompt: (idea: string) => void;
@@ -86,20 +87,48 @@ function Teaser({ locale, species, film, recommended, select }: { locale: Locale
   </article>;
 }
 
-export function MovieGuide({ locale, admin, store, busy, pet, update, lead, permission, upload, error, adventure, choose, idea, prompt }: Props) {
-  const [position, setPosition] = useState(0);
-  const [recipient, setRecipient] = useState<GiftDetails["recipient"]>();
-  const [occasion, setOccasion] = useState<GiftDetails["occasion"]>();
-  const [concept, setConcept] = useState<ConceptId>();
-  const [gender, setGender] = useState<MovieProfile["gender"]>();
-  const [birthDate, setBirthDate] = useState("");
-  const [breed, setBreed] = useState("");
-  const [look, setLook] = useState<PetLook>({});
-  const [message, setMessage] = useState("");
-  const [changing, changePhoto] = useState(false);
-  const [extras, setExtras] = useState<MovieExtras>({ photos: false, films: [] });
+export function MovieGuide({ locale, admin, store, session, restart, busy, pet, update, lead, permission, upload, error, adventure, choose, idea, prompt }: Props) {
+  const saved = session.storage?.saved;
+  const [position, setPosition] = useState(saved ? steps.indexOf(saved.step) : 0);
+  const [recipient, setRecipient] = useState<GiftDetails["recipient"] | undefined>(saved?.recipient);
+  const [occasion, setOccasion] = useState<GiftDetails["occasion"] | undefined>(saved?.occasion);
+  const [concept, setConcept] = useState<ConceptId | undefined>(saved?.concept);
+  const [gender, setGender] = useState<MovieProfile["gender"]>(saved?.gender);
+  const [birthDate, setBirthDate] = useState(saved?.birthDate ?? "");
+  const [breed, setBreed] = useState(saved?.breed ?? "");
+  const [look, setLook] = useState<PetLook>(saved?.look ?? {});
+  const [message, setMessage] = useState(saved?.message ?? "");
+  const [changing, changePhoto] = useState(saved?.changing ?? false);
+  const [extras, setExtras] = useState<MovieExtras>(saved?.extras ?? { photos: false, films: [] });
+  const [review, setReview] = useState<MovieReview | undefined>(saved?.review);
+  const [touched, setTouched] = useState(!!saved);
+  const [locked, setLocked] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const [written, setWritten] = useState<MovieProgress | null>();
+  const [clearing, setClearing] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   const key = steps[position];
+  const snapshot = useMemo<MovieProgress>(() => ({
+    step:key, changing, recipient, occasion, concept, idea, permission, gender, birthDate,
+    adventure:adventure && isActiveAdventure(adventure) ? adventure : undefined,
+    breed, look, message, extras, review,
+    pet: { species:pet.species, name:pet.name, traits:pet.traits, habits:pet.habits, memory:pet.memory,
+      photos:pet.photos.map(({ file, quality, pinned }) => ({ file, quality, pinned })) },
+  }), [key, changing, recipient, occasion, adventure, concept, idea, permission, gender, birthDate, breed,
+    look, message, extras, review, pet]);
+  useEffect(() => {
+    if (!session.storage || !touched || finished || clearing) return;
+    let active = true;
+    void session.storage.write(snapshot).then(
+      () => { if (active) setWritten(snapshot); },
+      () => { if (active) setWritten(null); }
+    );
+    return () => { active = false; };
+  }, [session, touched, snapshot, finished, clearing]);
+  const finish = useCallback(async () => {
+    setFinished(true);
+    await session.storage?.remove().catch(() => setWritten(null));
+  }, [session]);
   const name = pet.name.trim();
   const t = (id: PhraseKey) => phrase(locale, id);
   const g = (id: GuideLabel) => guide(locale, id).replace("{pet}", () => name);
@@ -109,6 +138,18 @@ export function MovieGuide({ locale, admin, store, busy, pet, update, lead, perm
   const progressLabel = admin
     ? key === "onSet" ? c("adminPreview") : t("adminTestNote")
     : key === "extras" || key === "summary" ? t("payOnce") : g("free");
+  const status = !session.storage || written === null ? "saveFailed" : written === snapshot ? "savedHere" : "saving";
+  async function startOver() {
+    if (busy || locked || clearing || !window.confirm(c("confirmReset"))) return;
+    setClearing(true);
+    try {
+      await session.storage?.remove();
+      restart();
+    } catch {
+      setClearing(false);
+      setWritten(null);
+    }
+  }
   const selected = findFilm(concept);
   const gift = recipient && occasion && { recipient, occasion, message: message.trim() };
   const profile: MovieProfile = { ...newProfile(locale), style: "realistic", look: Object.values(look).some(Boolean) ? look : undefined, adventure: adventure ?? "original", idea, name, gift, gender,
@@ -127,24 +168,41 @@ export function MovieGuide({ locale, admin, store, busy, pet, update, lead, perm
     : !name ? steps.indexOf("about") : count - 1;
   function go(step: number, editPhoto = false) {
     if (busy || step < 0 || step >= count) return;
-    history.pushState({ movieQuestion: step, editPhoto }, "", location.href);
+    if (editPhoto) setReview(prev => prev && { ...prev, replacement:undefined });
+    history.pushState({ movieQuestion: step, movieDraft:session.id, movieBack:true, editPhoto }, "");
+    setTouched(true);
     changePhoto(editPhoto);
     setPosition(step);
   }
+  // These are step markers only. Providing a URL here can cancel an in-flight language change.
   useEffect(() => {
-    history.replaceState({ movieQuestion: 0 }, "", location.href);
-  }, []);
+    const entry = history.state;
+    if (entry?.movieDraft !== session.id || entry.movieQuestion !== position) {
+      history.replaceState({ movieQuestion:position, movieDraft:session.id, editPhoto:changing }, "");
+    }
+  }, [session.id, position, changing]);
+  function previous() {
+    if (history.length > 1 && history.state?.movieDraft === session.id && history.state.movieBack) {
+      history.back();
+      return;
+    }
+    // A reopened tab has no prior wizard entries. Never send Back to an unrelated site.
+    const step = changing && lead && permission ? steps.indexOf("onSet") : Math.max(0,position - 1);
+    history.replaceState({ movieQuestion:step, movieDraft:session.id }, "");
+    changePhoto(false);
+    setPosition(step);
+  }
   useEffect(() => {
     const navigate = (event: PopStateEvent) => {
       const n = event.state?.movieQuestion;
-      if (!Number.isInteger(n) || n < 0) return;
+      if (event.state?.movieDraft !== session.id || !Number.isInteger(n) || n < 0) return;
       changePhoto(n === steps.indexOf("photo") && !!event.state.editPhoto && lastAllowed >= steps.indexOf("onSet"));
       setPosition(Math.min(n, lastAllowed));
     };
     window.addEventListener("popstate", navigate);
     return () => window.removeEventListener("popstate", navigate);
-  }, [lastAllowed]);
-  const initial = useRef(true);
+  }, [lastAllowed, session.id]);
+  const initial = useRef(!saved);
   useEffect(() => {
     if (initial.current) { initial.current = false; return; }
     top.current?.focus({ preventScroll: true });
@@ -157,11 +215,12 @@ export function MovieGuide({ locale, admin, store, busy, pet, update, lead, perm
   }
   const next = () => {
     if (!ready) return;
-    if (changing && key === "photo") history.back();
+    if (changing && key === "photo") previous();
     else go(position + 1);
   };
-  const draft = lead && { tier: "short" as const, photo: lead, profile, extras, back: () => history.back() };
-  const back = <button className="cinema-back" type="button" disabled={busy} onClick={() => history.back()}>
+  const draft = lead && { tier: "short" as const, photo: lead, profile, extras, review,
+    back: previous, saveReview:setReview, lock:setLocked, finish };
+  const back = <button className="cinema-back" type="button" disabled={busy || locked} onClick={previous}>
     <ArrowLeft size={16}/>{t("back")}</button>;
 
   return <div className="story-guide cinema" data-question={key} ref={top} tabIndex={-1}>
@@ -172,6 +231,12 @@ export function MovieGuide({ locale, admin, store, busy, pet, update, lead, perm
       </strong>
       <progress aria-label={title} value={current} max={count}/>
     </div>
+    {touched && !finished && <div className="cinema-save" data-save={status}>
+      <span key={status}><HardDrive size={15} aria-hidden="true"/>{c(status)}</span>
+      <button type="button" disabled={busy || locked || clearing} onClick={startOver}>
+        <RotateCcw size={14} aria-hidden="true"/>{c("startOver")}
+      </button>
+    </div>}
     <h2 key={"heading-"+key} className="story-question">{title}</h2>
     {key === "summary" && draft ? admin ? <>
       {back}<VideoMaker locale={locale} text={editorText(locale)} adminTest={admin} tier="short" started={false} sample={null} guided={draft} />
@@ -201,6 +266,7 @@ export function MovieGuide({ locale, admin, store, busy, pet, update, lead, perm
               if (id === "myself" || id === "partner" || id === "family" || id === "friend") setRecipient(id);
               else {
                 if (occasion && id !== occasion && concept) { select("original"); setExtras({ photos: false, films: [] }); }
+                if (occasion !== id) setReview(undefined);
                 setOccasion(id);
               }
               go(position + 1);

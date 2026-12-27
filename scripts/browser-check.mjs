@@ -14,6 +14,7 @@ import { checkStoryMovie } from "./check-story-movie.mjs";
 import { checkAdminVideo } from "./check-admin-video.mjs";
 import { checkAdminBundle } from "./check-admin-bundle.mjs";
 import { checkGuided } from "./check-guided.mjs";
+import { checkMovieProgress } from "./check-movie-progress.mjs";
 import { checkBundle } from "./check-bundle.mjs";
 import { checkReel } from "./check-reel.mjs";
 
@@ -234,6 +235,8 @@ try {
   const { formatUSD } = await tsImport("../lib/core.ts", import.meta.url);
   if (process.env.PAWSTORY_BROWSER_SUITE === "reel") {
     await checkReel(browser, dispatch, origin);
+  } else if (process.env.PAWSTORY_BROWSER_SUITE === "progress") {
+    await checkMovieProgress(browser, dispatch, origin);
   } else if (process.env.PAWSTORY_BROWSER_SUITE === "guided") {
     await checkGuided(browser, dispatch, origin);
   } else if (process.env.PAWSTORY_BROWSER_SUITE === "marketing") {
@@ -256,6 +259,7 @@ try {
       await checkPixel(browser, route => serveBuild(route, siteUrl), siteUrl);
       await checkFounderRecovery(browser, siteUrl);
       await checkGuided(browser, dispatch, origin);
+      await checkMovieProgress(browser, dispatch, origin);
       await checkPhotoSelection(browser, dispatch, origin);
       await checkPayments(browser, dispatch, origin);
       await checkBookDownloads(browser, dispatch, origin);
@@ -353,6 +357,7 @@ try {
       await page.locator('[data-question="' + step + '"] .story-answers button').first().click();
     }
     assert.equal(await page.locator('.cinema .studio-chip[aria-pressed="true"]').getAttribute("data-adventure"), "golden-butterfly");
+    await page.locator('[data-save="savedHere"]').waitFor();
     await page.goto(`${origin}/${locale}/pet-video-maker`);
     assert.equal(await page.locator("html").getAttribute("lang"), lang);
     assert.equal(await page.locator("h1").count(), 1);
@@ -374,6 +379,11 @@ try {
     assert.equal(webApp.isAccessibleForFree, false);
     assert.equal(webApp.offers.length, filmLinks.length);
     assert.ok(webApp.offers.every(offer => Number(offer.price) > 0));
+    // The generic creator link must reopen the same draft as the homepage story link.
+    await page.locator('[data-question="story"]').waitFor();
+    assert.equal(await page.locator('.cinema .studio-chip[aria-pressed="true"]').getAttribute("data-adventure"), "golden-butterfly");
+    page.once("dialog", dialog => dialog.accept());
+    await page.click(".cinema-save button");
     await page.locator(".cinema .cinema-stars").waitFor();
     assert.equal(await page.locator(".story-classic, .movie-starter").count(), 0);
     await checkFit(page);

@@ -7,6 +7,25 @@ const labels = {
   watch: ["Tap a preview to play it with sound. Choose a story for your pet.", "Tippe auf eine Vorschau für ein Video mit Ton. Wähle eine Geschichte für dein Tier.", "Touchez un extrait pour le voir avec le son. Choisissez une histoire pour votre animal.", "Toque na prévia para assistir com som. Escolha uma história para seu pet.", "Toca una vista previa para verla con sonido. Elige una historia para tu mascota.", "Pulsa en un vídeo para verlo con sonido. Elige una historia para tu mascota."],
   previewInfo: ["These clips show the mood of each story. Your AI movie will star your pet.", "Die Clips zeigen die Stimmung der Geschichten. In deinem KI-Film spielt dein Tier die Hauptrolle.", "Ces extraits donnent le ton. Votre animal sera la star de votre film créé par IA.", "Os vídeos mostram o clima das histórias. Seu pet será a estrela do filme criado com IA.", "Estos vídeos muestran el tono de cada historia. Tu mascota protagonizará la película creada con IA."],
   step: ["Step","Schritt","Étape","Etapa","Paso"],
+  savedHere: [
+    "Saved in this browser for 7 days", "7 Tage in diesem Browser gespeichert",
+    "Enregistré 7 jours dans ce navigateur", "Salvo neste navegador por 7 dias",
+    "Guardado en este navegador por 7 días", "Se guarda en este navegador durante 7 días"
+  ],
+  saving: ["Saving…","Wird gespeichert…","Enregistrement…","Salvando…","Guardando…"],
+  saveFailed: [
+    "Couldn’t save changes. Keep this tab open.", "Speichern fehlgeschlagen. Lass diesen Tab geöffnet.",
+    "Échec de l’enregistrement. Gardez cet onglet ouvert.", "Não foi possível salvar. Mantenha esta aba aberta.",
+    "No se pudieron guardar los cambios. Deja esta pestaña abierta."
+  ],
+  startOver: ["Start over","Neu starten","Recommencer","Recomeçar","Empezar de nuevo"],
+  confirmReset: [
+    "Start over? This removes the draft, including its photos and answers, from this browser.",
+    "Neu starten? Der Entwurf mit allen Fotos und Antworten wird aus diesem Browser gelöscht.",
+    "Recommencer ? Le brouillon, ses photos et vos réponses seront supprimés de ce navigateur.",
+    "Recomeçar? O rascunho, as fotos e as respostas serão excluídos deste navegador.",
+    "¿Empezar de nuevo? Se borrarán de este navegador el borrador, las fotos y las respuestas."
+  ],
   stepError: [
     "This step couldn’t load. Your answers are still here.",
     "Dieser Schritt konnte nicht geladen werden. Deine Antworten sind noch da.",

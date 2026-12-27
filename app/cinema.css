@@ -14,6 +14,17 @@
   border-radius:20px; white-space:nowrap; font-variant-numeric:tabular-nums;
 }
 .cinema .story-progress progress { height:6px; }
+.cinema-save {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:2px 10px;
+  margin:-20px 0 14px; font-size:.81rem; color:var(--muted); line-height:1.35;
+}
+.cinema-save span,.cinema-save button { display:inline-flex; gap:6px; align-items:center; }
+.cinema-save span { flex:1 1 9rem; }
+.cinema-save svg { flex:none; }
+.cinema-save button { color:var(--accent-dark); font-weight:600; min-height:40px; padding:4px; }
+.cinema-save button:disabled { opacity:.6; }
+.cinema-save button:hover:enabled { text-decoration:underline; }
+.cinema-save[data-save=saveFailed] { color:var(--accent-dark); }
 .cinema .story-progress progress::-moz-progress-bar { background:var(--accent); }
 .cinema :is(button,input,textarea,[role=option],select) { scroll-margin-top:96px; }
 .cinema .story-question { font:500 clamp(1.9rem,3.8vw,2.65rem)/1.13 Georgia,serif; letter-spacing:-.035em; }

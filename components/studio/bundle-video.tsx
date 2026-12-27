@@ -3,6 +3,7 @@
 import { MovieSummary } from "./movie-basket";
 import type { MovieExtras } from "@/lib/movie-extras";
 import { cinema } from "@/lib/cinema-copy";
+import type { MovieReview } from "@/lib/client/movie-progress";
 import { narrators } from "@/lib/movie";
 import { deliverPixel } from "@/lib/client/meta-pixel";
 
@@ -58,7 +59,9 @@ function Controls({ locale, value, change, tier, species, bundleOnly }: SetupPro
 }
 
 export type VideoStore = { seller: string[]; methods: PaymentMethod[]; available: boolean };
-export type GuidedVideo = { extras?: MovieExtras; tier?: MovieTier; others?: File[]; profile: MovieProfile; photo: { file: File; url: string }; back: () => void };
+export type GuidedVideo = {
+  review?: MovieReview; saveReview: (review: MovieReview) => void; lock: (busy: boolean) => void; finish: () => Promise<void>;
+  extras?: MovieExtras; tier?: MovieTier; others?: File[]; profile: MovieProfile; photo: { file: File; url: string }; back: () => void };
 export function VideoStarter({ locale, sample, admin = false, store, guided, initial = "basic" }: { initial?: MovieTier; guided?: GuidedVideo; locale: Locale; sample: ReactNode; admin?: boolean; store?: VideoStore }) {
   const router = useRouter();
   const t = editorText(locale);
@@ -67,10 +70,12 @@ export function VideoStarter({ locale, sample, admin = false, store, guided, ini
   const [photo, setPhoto] = useState<GuidedVideo["photo"] | undefined>(guided?.photo);
   const [others, setOthers] = useState<File[]>(guided?.others ?? []);
   const [setup, change] = useState<VideoSetup>(() => ({ ...initialSetup(), extras: guided?.extras, duration: moviePlans[guided?.tier ?? initial].duration, ...(guided?.profile.gift?.occasion === "memorial" && { sound: { music: "gentle" } }),
-    story: { ...sharedMovie(), profile: guided?.profile ?? newProfile(locale) } }));
+    ...(guided?.review && { sound: guided.review.sound }),
+    story: { ...sharedMovie(), ...(guided?.review && { voice:guided.review.voice, subtitles:guided.review.subtitles }),
+      profile: guided?.profile ?? newProfile(locale) } }));
   const [book, setBook] = useState(false);
   const [species, setSpecies] = useState<"cat" | "dog">(guided?.profile.species ?? "dog");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(guided?.review?.email ?? "");
   const [confirmed, setConfirmed] = useState(false);
   const [consent, setConsent] = useState(false);
   const requestId = useRef<string | null>(null);
@@ -80,6 +85,10 @@ export function VideoStarter({ locale, sample, admin = false, store, guided, ini
   const [problem, setProblem] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
   const labels = [word("bundlePhotoStep"), setup.story ? word("theme") : word("bundleMotionStep"), word("bundleMusicStep")];
+  const saveReview = guided?.saveReview;
+  useEffect(() => {
+    if (saveReview && setup.story) saveReview({ email, sound:setup.sound, voice:setup.story.voice, subtitles:setup.story.subtitles });
+  }, [email, setup.sound, setup.story, saveReview]);
   const profile = setup.story?.profile;
   const description = profile ? movieTitle(profile) + " · " + movieWord(locale, setup.story!.voice) : t[setup.motion];
   const tier = movieTierForDuration(setup.duration);
@@ -155,6 +164,8 @@ export function VideoStarter({ locale, sample, admin = false, store, guided, ini
         track("checkout_started", locale, { offer: "video", tier });
         await deliverPixel(result.events);
       }
+      // The existing checkout draft now owns cancellation and payment recovery.
+      await guided?.finish();
       window.location.assign(result.url);
     } catch { setProblem(word("network")); }
   }
@@ -171,7 +182,8 @@ export function VideoStarter({ locale, sample, admin = false, store, guided, ini
       if (!consent || !confirmed || !store?.available) return;
       setBusy(true);
       setProblem("");
-      try { await checkout(photo.file); } finally { setBusy(false); }
+      guided?.lock(true);
+      try { await checkout(photo.file); } finally { setBusy(false); guided?.lock(false); }
       return;
     }
     setBusy(true);
