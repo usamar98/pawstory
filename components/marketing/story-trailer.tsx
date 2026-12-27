@@ -4,7 +4,7 @@ import Image from "next/image";
 import { Heart, Pause, Play, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import type { Locale } from "@/lib/core";
+import { languageNames, languageTags, type Locale } from "@/lib/core";
 import { sampleMovie, samplePoster } from "@/lib/marketing/video-copy";
 
 export function StoryReel({ children, pause, resume }: { children: ReactNode; pause: string; resume: string }) {
@@ -32,8 +32,8 @@ export function StoryReel({ children, pause, resume }: { children: ReactNode; pa
   </div>;
 }
 
-export function StoryTrailer({ locale, watch, title, close }: {
-  locale: Locale; watch: string; title: string; close: string;
+export function StoryTrailer({ locale, watch, title, close, compact }: {
+  locale: Locale; watch: string; title: string; close: string; compact?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const player = useRef<HTMLVideoElement>(null);
@@ -50,7 +50,10 @@ export function StoryTrailer({ locale, watch, title, close }: {
   }
 
   return <>
-    <button type="button" aria-haspopup="dialog" aria-label={watch + " · 1:00"} className="reel-film" onClick={play}>
+    {compact ? <button className="cinema-example" type="button" aria-haspopup="dialog" onClick={play}>
+      <Image src={samplePoster} alt="" width={86} height={92} unoptimized/>
+      <span><strong>{watch}</strong><small>{title}</small></span><Play aria-hidden="true" fill="currentColor"/>
+    </button> : <button type="button" aria-haspopup="dialog" aria-label={watch + " · 0:20"} className="reel-film" onClick={play}>
       <span className="reel-frame">
         <Image src={samplePoster} alt="" fill sizes="(max-width: 650px) 48vw, (max-width: 1000px) 26vw, (max-width: 1750px) 18vw, 312px" preload />
         <span className="reel-watch"><Play fill="currentColor" size={16} aria-hidden="true"/>{watch}</span>
@@ -59,14 +62,16 @@ export function StoryTrailer({ locale, watch, title, close }: {
         <Image src="/art/real-pet.webp" alt="" width={760} height={950} loading="eager" sizes="124px" />
         <span>Milo <Heart size={13} strokeWidth={2.4}/></span>
       </span>
-    </button>
+    </button>}
     <dialog ref={dialog} className="reel-dialog" aria-label={title}
       onClose={() => { player.current?.pause(); setOpened(false); }}
       onClick={event => { if (event.target === dialog.current) dialog.current?.close(); }}>
       <div>
         <button type="button" aria-label={close} onClick={() => dialog.current?.close()}><X size={22} /></button>
-        {opened && <video src={sampleMovie(locale)} ref={player} controls playsInline preload="none" aria-label={title} aria-describedby="sample-description"
-          poster={samplePoster} width={720} height={1280} />}
+        {opened && <video src={sampleMovie} ref={player} controls playsInline preload="none" aria-label={title}
+          poster={samplePoster} width={480} height={854}>
+          <track kind="captions" srcLang={languageTags[locale]} label={languageNames[locale]} src={"/cinema/pond-" + locale + ".vtt"} default/>
+        </video>}
       </div>
     </dialog>
   </>;

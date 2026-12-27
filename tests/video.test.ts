@@ -144,7 +144,7 @@ async function setup(t: TestContext) {
         action: "Milo explores patch " + i,
       }));
       return Response.json({ id: "resp_mock", object: "response", model: "test", status: "completed",
-        output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify({ shots }), annotations: [] }] }] });
+        output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify({ shots, ...(body.text.format.schema.properties.continuity && { continuity: "A meadow with a pond on the right and a willow on the left." }) }), annotations: [] }] }] });
     }
     if (endpoint.pathname === "/rest/v1/generated_pages") {
       assert.equal(equals("order_item_id"), itemId);
@@ -261,9 +261,10 @@ async function setup(t: TestContext) {
       return Response.json({ status: calls.status, error: calls.failed ? "private provider error" : undefined });
     }
     if (providers.get(request.url)?.includes("elevenlabs")) return Response.json({ audio: { url: "https://v3b.fal.media/files/test/speech.mp3" } });
-    if (providers.get(request.url) === "/mock/fixture") return Response.json({ images: [{ url: "https://v3b.fal.media/files/test/still.jpg" }] });
+    if (providers.get(request.url) === "/mock/fixture") return Response.json({ images: [{ url: "https://v3b.fal.media/files/test/still.jpg?frame=" + endpoint.pathname.split("/").at(-1) }] });
     if (endpoint.pathname === "/files/test/speech.mp3") return new Response("fake-mp3", { headers: { "Content-Type": "audio/mpeg" } });
-    if (endpoint.pathname === "/files/test/still.jpg") return new Response(new Uint8Array(image), { headers: { "Content-Type": "image/jpeg" } });
+    // Give each mock frame distinct bytes so reusing the wrong photo fails the cut test.
+    if (endpoint.pathname === "/files/test/still.jpg") return new Response(new Uint8Array(Buffer.concat([image, Buffer.from(endpoint.search)])), { headers: { "Content-Type": "image/jpeg" } });
     if (jobs.has(request.url)) return Response.json({ video: { url: calls.result } });
     if (request.url === "https://rest.fal.ai/storage/auth/token?storage_type=fal-cdn-v3") return Response.json({ token: "download-only" });
     calls.downloads.push(request);
@@ -452,7 +453,8 @@ test("one confirmed payment starts the preconfigured video once without a browse
   await bindBundleVideo(orderId, owner, "network", true, video);
   await assert.rejects(bindBundleVideo(orderId, owner, "network", true), /checkoutActive/);
   await assert.rejects(bindBundleVideo(orderId, owner, "network", true, { ...video, music: "lofi" }), /checkoutActive/);
-  assert.doesNotMatch(JSON.stringify([...receipts.values()]), /My dog tilts|network|9:16/);
+  // A receipt timestamp can contain e.g. 14:29:16. Match the standalone aspect ratio.
+  assert.doesNotMatch(JSON.stringify([...receipts.values()]), /My dog tilts|network|\b9:16\b/);
   await startBundleFilms();
   assert.equal(calls.submissions.length, 0);
   assert.equal((await check()).status, 403);
@@ -1167,6 +1169,8 @@ test("premium bundle waits for the delivered comic, uses its original pages and 
   const last = await shots[11].json();
   assert.equal(last.duration, 10);
   assert.match(last.prompt, /Milo explores patch 11/);
+  assert.match(last.prompt, /illustration/);
+  assert.ok(!("end_image_url" in last));
   calls.status = "COMPLETED";
   tick();
   await sweepFilms();
@@ -1242,7 +1246,7 @@ for (const mode of ["customer", "admin"] as const) {
   });
 }
 
-test("admin standalone movie renders its own illustrated shots once, without payments, mail or a customer allowance", async t => {
+test("admin standalone movie renders its own cinematic shots once, without payments, mail or a customer allowance", async t => {
   const { calls, sessions, post, id, poll, tick } = await setup(t);
   calls.tier = "basic";
   sessions.set("pawstory_admin_session", createAdminCookie(founder));
@@ -1257,6 +1261,9 @@ test("admin standalone movie renders its own illustrated shots once, without pay
   assert.equal(calls.submissions.length, 0);
   assert.equal((await send(settings)).status, 202);
   assert.match(calls.scripts[0], /A ball rolls to the moon/);
+  assert.match(calls.scripts[0], /single achievable task/);
+  assert.match(calls.scripts[0], /customer's safe idea as the primary plot/);
+  assert.doesNotMatch(calls.scripts[0], /costume accessory/);
   assert.match(calls.scripts[0], /pt-BR/);
   assert.equal(calls.submissions.length, 6);
   assert.ok(calls.submissions.every(r => r.url.endsWith("/fixture")));
@@ -1268,6 +1275,7 @@ test("admin standalone movie renders its own illustrated shots once, without pay
   tick();
   const film = await (await poll(id, admin)).json();
   assert.equal(film.screenplay.voice, "off");
+  assert.equal(film.screenplay.continuous, true);
   assert.deepEqual(film.ready, [0,1,2,3,4,5]);
   assert.equal(calls.emails.length + calls.orderReads + calls.testOrders.length, 0);
   assert.ok(![...calls.counters.keys()].some(k => /^video:(?:session|ip|daily)/.test(k)));
@@ -1397,6 +1405,29 @@ test("full movie order renders four distinct stories and six protected backstage
   tick();
   await sweepFilms();
   assert.equal(calls.submissions.length,42);
+  for (const still of artwork.slice(0, 12)) {
+    assert.match(still.prompt, /Photoreal live-action/);
+    assert.match(still.prompt, /willow on the left/);
+  }
+  const takes = await Promise.all(calls.submissions.slice(30).map(req=>req.clone().json()));
+  assert.equal(new Set(takes.map(shot=>shot.image_url)).size,12);
+  for (const [index, shot] of takes.entries()) {
+    assert.equal(shot.duration, 10);
+    assert.equal(shot.fps, 25);
+    assert.equal(shot.resolution, "1080p");
+    assert.equal(shot.enable_safety_checker,true);
+    assert.match(shot.prompt,/live-action/);
+    assert.match(shot.prompt,/willow on the left/);
+    assert.doesNotMatch(shot.prompt,/illustration|costumes/);
+    if (index%3 === 2) {
+      assert.ok(!("end_image_url" in shot), "do not bridge independent films");
+      assert.doesNotMatch(shot.prompt,/Arrive at this pose/);
+      assert.match(shot.prompt,/Finish the task/);
+    } else {
+      assert.equal(shot.end_image_url,takes[index+1].image_url);
+      assert.ok(shot.prompt.includes("Arrive at this pose: A new garden, scene " + ((index%3)+1)));
+    }
+  }
   assert.equal(calls.emails.length,0);
   tick();
   await sweepFilms();
@@ -1404,6 +1435,9 @@ test("full movie order renders four distinct stories and six protected backstage
   assert.equal(calls.emails.length,1);
   const status = await (await poll()).json();
   assert.equal(status.photoCount,6);
+  assert.equal(status.screenplay.continuous,true);
+  assert.equal(status.extraScripts.every((s:{ continuous?:boolean })=>s.continuous),true);
+  assert.doesNotMatch(JSON.stringify(status),/willow|data:image/);
   assert.equal(new Set([status.screenplay.title,...status.extraScripts.map((s: { title: string })=>s.title)]).size,4);
   assert.deepEqual(status.ready,[0,1,2]);
   assert.doesNotMatch(JSON.stringify(status),/fal.media|request_id/);

@@ -2,7 +2,7 @@ import "server-only";
 import { plans, marketPricing, type Locale } from "../core";
 import { baseTheme, type MovieProfile } from "../movie";
 import { movieTitle } from "../movie-copy";
-import { findFilm } from "../occasion-films";
+import { stagePremise } from "../generation/cinematic";
 import { appearanceDirection } from "../pet-look";
 import { imageEstimateCents } from "../generation/config";
 import type { FilmChoice } from "../video";
@@ -35,7 +35,7 @@ export async function prepareMovieComic(profile: MovieProfile, controls: Control
       gender:profile.gender, breed:profile.breed?.slice(0,55), memory:profile.memory, owner:profile.owner, toy:profile.toy }],
   });
   const movieComic = {
-    title:movieTitle(profile).slice(0,100), premise:findFilm(profile.concept)?.premise,
+    title:movieTitle(profile).slice(0,100), premise:stagePremise(profile),
     appearance:appearanceDirection(profile.species,profile.look),
   };
   return {

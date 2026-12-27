@@ -140,12 +140,12 @@ for (const [,loc] of sitemap.matchAll(/<(?:loc|image:loc|video:content_loc|video
   const url = new URL(loc);
   assert.equal(url.origin, host);
   assert.equal(url.search + url.hash, "");
-  if (/^\/(art|video)\//.test(url.pathname)) media.add(url.pathname);
+  if (/^\/(art|video|cinema)\//.test(url.pathname)) media.add(url.pathname);
 }
 const xmlPages = new Map([...sitemap.matchAll(/<url>\s*<loc>([^<]+)<\/loc>([\s\S]*?)<\/url>/g)].map(([,loc,xml]) => [loc,xml]));
 assert.equal(xmlPages.size, rows.length * locales.length);
 assert.equal((sitemap.match(/<loc>/g) ?? []).length, rows.length * locales.length);
-assert.equal((sitemap.match(/<video:duration>60<\/video:duration>/g) ?? []).length, locales.length);
+assert.equal((sitemap.match(/<video:duration>20<\/video:duration>/g) ?? []).length, locales.length);
 for (const [,link] of guide.matchAll(/\]\(([^)]+)\)/g)) assert.ok(xmlPages.has(link.split("#")[0]), link);
 const linkedPages = new Set();
 const social = new Set();
@@ -236,8 +236,8 @@ for (const row of paths) {
       assert.equal(org.name, brandName);
       assert.equal(org.logo, host + "/art/publisher.png");
       const sample = one(tags(html, /<video [^>]*>/g), path + " movie");
-      assert.equal(sample.src, `/video/milo-story-${mediaLocale(locales[i])}.mp4`);
-      assert.equal(sample.poster, "/art/milo-story.webp");
+      assert.equal(sample.src, `/cinema/pond.mp4`);
+      assert.equal(sample.poster, "/cinema/pond.webp");
     } else {
       assert.equal(data.find(item => item["@type"] === "BreadcrumbList").itemListElement.at(-1).item, url);
     }
@@ -249,17 +249,19 @@ for (const row of paths) {
       assert.ok(editor.offers.every(offer => offer.priceCurrency === "USD" &&
         Number(offer.price) === 49 && offer.description.startsWith("1080p")));
       const movie = editor.video;
-      assert.equal(movie.duration, "PT60S");
+      assert.equal(movie.duration, "PT20S");
       assert.equal(movie.inLanguage, languages[i]);
-      assert.ok(movie.transcript.length > 200);
-      assert.equal(movie.contentUrl, `${host}/video/milo-story-${mediaLocale(locales[i])}.mp4`);
+      const cues = (await readFile("public/cinema/pond-" + locales[i] + ".vtt", "utf8")).split(/\r?\n/).filter(line => line && line !== "WEBVTT" && !line.includes("-->"));
+      assert.equal(cues.length, 6);
+      assert.equal(movie.transcript, cues.join(" "));
+      assert.equal(movie.contentUrl, `${host}/cinema/pond.mp4`);
       assert.ok(xml.includes(movie.contentUrl));
     }
   }));
 }
 assert.deepEqual(linkedPages, new Set(xmlPages.keys()), "Every public page has an internal link");
 for (const path of media) {
-  assert.match(path, /^\/(art|video)\/[\w-]+\.(webp|mp4)$/);
+  assert.match(path, /^\/(art|video|cinema)\/[\w-]+\.(webp|mp4)$/);
   if (live) {
     const response = await request(path, 200, { method: "HEAD" });
     assert.match(response.headers.get("content-type"), /^(image|video)\//);
@@ -326,7 +328,7 @@ if (live) {
     const html = await response.text();
     if (path.startsWith("/de")) assert.ok(html.includes('rel="canonical" href="' + host + path.split("?")[0] + '"'));
   }
-  for (const file of ["/art/publisher.png", "/art/milo-story.webp", ...new Set(locales.map(locale => `/video/milo-story-${mediaLocale(locale)}.mp4`))]) {
+  for (const file of ["/art/publisher.png", "/cinema/pond.webp", "/cinema/pond.mp4", ...new Set(locales.map(locale => `/video/milo-story-${mediaLocale(locale)}.mp4`))]) {
     const response = await request(file, 200, { method: "HEAD" });
     assert.match(response.headers.get("content-type"), /^(image|video)\//);
   }

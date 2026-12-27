@@ -99,11 +99,11 @@ test("new movies follow the butterfly and scheduled legacy movies keep their ori
     assert.match(instructions.text, adventure === "heaven" ? /remembered pet/ : /golden butterfly.*hidden garden/i);
     const shots = Array.from({ length: 6 }, () => ({ line: "Milo", scene: "Garden", action: "Run" }));
     return Response.json({ id: "fixture", model: body.model, status: "completed",
-      output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify({ shots }) }] }] });
+      output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify({ shots, ...(body.text.format.schema.properties.continuity && { continuity: "A golden garden." }) }) }] }] });
   });
   const profile = { ...newProfile("en"), name: "Milo" };
   assert.equal((await writeMovie(6, { ...profile, adventure: "golden-butterfly" })).title, "Milo · The Golden Butterfly");
-  assert.equal((await writeMovie(6, { ...profile, adventure: "heaven" })).title, "Milo · A Letter From Heaven");
+  assert.equal((await writeMovie(6, { ...profile, style: "cinematic", adventure: "heaven" })).title, "Milo · A Letter From Heaven");
 });
 
 test("renders the PDF and correctly sized export JPEGs offline", async () => {

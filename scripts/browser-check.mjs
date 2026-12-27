@@ -28,7 +28,7 @@ const adventures = ["superhero", "secret-life", "birthday", "space-explorer", "p
 const types = {
   ".html": "text/html; charset=utf-8", ".js": "application/javascript", ".css": "text/css",
   ".webp": "image/webp", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".woff": "font/woff",
-  ".rsc": "text/x-component", ".ico": "image/x-icon", ".xml": "application/xml", ".mp4": "video/mp4", ".m4a": "audio/mp4",
+  ".rsc": "text/x-component", ".ico": "image/x-icon", ".xml": "application/xml", ".mp4": "video/mp4", ".m4a": "audio/mp4", ".vtt": "text/vtt",
 };
 
 const dispatch = route => serveBuild(route, origin);
@@ -43,12 +43,12 @@ async function serveBuild(route, allowedOrigin) {
   let candidates;
   if (pathname.startsWith("/_next/static/")) {
     candidates = [path.join(root, ".next", pathname.slice("/_next/".length))];
-  } else if (pathname.startsWith("/art/") || pathname.startsWith("/teasers/") || pathname.startsWith("/video/") || pathname.startsWith("/music/") ||
+  } else if (pathname.startsWith("/cinema/") || pathname.startsWith("/art/") || pathname.startsWith("/teasers/") || pathname.startsWith("/video/") || pathname.startsWith("/music/") ||
     ["/icon.png", "/favicon.ico", "/favicon.svg", "/apple-touch-icon.png"].includes(pathname)) {
     candidates = [path.join(root, "public", pathname.substring(1))];
   } else if (pathname === "/_next/image") {
     const asset = url.searchParams.get("url") ?? "";
-    candidates = asset.startsWith("/art/") ? [path.join(root, "public", asset.substring(1))] : [];
+    candidates = (asset.startsWith("/art/") || asset.startsWith("/cinema/")) ? [path.join(root, "public", asset.substring(1))] : [];
   } else if (route.request().headers().rsc) {
     candidates = [path.join(artifacts, pathname.substring(1) + ".rsc")];
   } else {
@@ -79,7 +79,7 @@ async function serveBuild(route, allowedOrigin) {
 
 async function checkShowcase(page, locale, width) {
   const section = page.locator("#video.film-feature");
-  assert.equal(await section.locator(".movie-stage video").getAttribute("src"), `/video/milo-story-${mediaLocale(locale)}.mp4`);
+  assert.equal(await section.locator(".movie-stage video").getAttribute("src"), "/cinema/pond.mp4");
   assert.equal(await section.locator("a.front-start").getAttribute("href"), `/${locale}/pet-video-maker?offer=video`);
   assert.ok(await section.locator("a, button").evaluateAll(els => els.every(el => {
     const b = el.getBoundingClientRect();
@@ -334,7 +334,7 @@ try {
     assert.equal(await modal.locator("video").count(), 0);
     await trailer.click();
     await modal.locator("video").waitFor();
-    assert.equal(await modal.locator("video").getAttribute("src"), "/video/milo-story-" + mediaLocale(locale) + ".mp4");
+    assert.equal(await modal.locator("video").getAttribute("src"), "/cinema/pond.mp4");
     await page.waitForFunction(() => document.querySelector(".reel-dialog video")?.currentTime > 0);
     await page.keyboard.press("Escape");
     await modal.locator("video").waitFor({ state: "detached" });
@@ -351,11 +351,13 @@ try {
     const picked = await tile.locator("h3").innerText();
     await tile.click();
     await page.click("[data-species=dog]");
-    await page.locator('[data-question="recipient"] .story-picked').waitFor();
+    await page.locator('[data-question="photo"] .story-picked').waitFor();
     assert.equal(await page.locator(".story-picked").innerText(), picked);
-    for (const step of ["recipient", "occasion"]) {
-      await page.locator('[data-question="' + step + '"] .story-answers button').first().click();
-    }
+    await page.locator(".studio-drop input").setInputFiles("public/art/real-pet.webp");
+    await page.locator(".studio-photo").waitFor();
+    await page.check(".studio-checkbox input");
+    await page.locator(".cinema-next").click();
+    await page.locator('[data-question="occasion"] .story-answers button').first().click();
     assert.equal(await page.locator('.cinema .studio-chip[aria-pressed="true"]').getAttribute("data-adventure"), "golden-butterfly");
     await page.locator('[data-save="savedHere"]').waitFor();
     await page.goto(`${origin}/${locale}/pet-video-maker`);
@@ -370,12 +372,14 @@ try {
     const schemas = await page.locator('script[type="application/ld+json"]').evaluateAll((nodes) => nodes.map((node) => JSON.parse(node.textContent)));
     const webApp = schemas.find((schema) => schema["@type"] === "WebApplication");
     assert.equal(webApp.inLanguage, lang);
-    assert.equal(webApp.video.duration, "PT60S");
+    assert.equal(webApp.video.duration, "PT20S");
+    assert.deepEqual([webApp.video.width, webApp.video.height], [480, 854]);
+    assert.equal(await page.locator('.movie-ideas img[src*="cinema"]').count(), 3);
     assert.equal(webApp.video.inLanguage, lang);
-    const localizedMovie = `/video/milo-story-${mediaLocale(locale)}.mp4`;
+    const localizedMovie = "/cinema/pond.mp4";
     assert.ok(webApp.video.contentUrl.endsWith(localizedMovie));
     assert.equal(await page.locator(".movie-example video, .story-example").count(), 0);
-    assert.ok(webApp.video.thumbnailUrl.endsWith("/art/milo-story.webp"));
+    assert.ok(webApp.video.thumbnailUrl.endsWith("/cinema/pond.webp"));
     assert.equal(webApp.isAccessibleForFree, false);
     assert.equal(webApp.offers.length, filmLinks.length);
     assert.ok(webApp.offers.every(offer => Number(offer.price) > 0));
@@ -442,7 +446,7 @@ try {
   await showcase.scrollIntoViewIfNeeded();
   await showcase.locator("img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
   await showcase.screenshot({ path: path.join(output, "pawstory-video-home.png") });
-  await showcase.getByRole("button", { name: "Hear the story" }).click();
+  await showcase.getByRole("button", { name: "Play music" }).click();
   await showcase.getByRole("button", { name: "Mute sound" }).click();
   await page.locator("#pricing").scrollIntoViewIfNeeded();
   await page.locator("#pricing .movie-strip img").evaluateAll(images => Promise.all(images.map(image => image.decode())));
@@ -626,9 +630,7 @@ try {
   assert.deepEqual(browserErrors, []);
   const sampleClip = path.join(root, "public/video/milo.mp4");
   await checkMovie(sampleClip, 720, 1280, 5, false);
-  for (const locale of Object.keys(languages)) {
-    await checkMovie(path.join(root, `public/video/milo-story-${mediaLocale(locale)}.mp4`), 720, 1280, 60, true);
-  }
+  await checkMovie(path.join(root, "public/cinema/pond.mp4"), 480, 854, 20, true);
   await page.goto(`${origin}/en/pet-video-maker`);
   await page.evaluate(() => document.fonts.ready);
   assert.equal(await page.locator(".movie-example video").count(), 0);
@@ -649,13 +651,13 @@ try {
     return v.currentTime;
   }, time);
   assert.ok(await seekSample(12) >= 12);
-  await page.getByRole("button", { name: "Hear the story" }).click();
+  await page.getByRole("button", { name: "Play music" }).click();
   await page.getByRole("button", { name: "Mute sound" }).waitFor();
   assert.equal(await example.evaluate(v => v.muted), false);
   assert.ok(await example.evaluate(v => v.currentTime < 3));
   await page.getByRole("button", { name: "Mute sound" }).click();
   assert.ok(await seekSample(18) >= 18);
-  await page.getByRole("button", { name: "Hear the story" }).click();
+  await page.getByRole("button", { name: "Play music" }).click();
   assert.ok(await example.evaluate(v => !v.muted && v.currentTime >= 18));
   await example.evaluate(v => v.pause());
   await page.locator(".story-modes button").last().click();

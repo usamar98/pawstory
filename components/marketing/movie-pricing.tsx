@@ -13,7 +13,7 @@ import { phrase } from "@/lib/messages";
 import { storefrontMethods } from "@/lib/server/checkout-payments";
 import { StructuredData } from "./structured-data";
 
-const previews = ["real-pet", "milo-run", "milo-story"];
+const previews = ["pup-post", "kit-harbor", "pup-pond"];
 
 export async function MoviePricing({ locale }: { locale: Locale }) {
   const copy = homeCopy[locale];
@@ -35,7 +35,7 @@ export async function MoviePricing({ locale }: { locale: Locale }) {
         {(["short"] as const).map(tier => (
           <article key={tier} data-tier={tier}>
             <div className="movie-strip" aria-hidden="true">
-              {previews.map(image => <Image key={image} src={"/art/" + image + ".webp"} alt="" width={224} height={192} sizes="150px"/>)}
+              {previews.map(image => <Image key={image} src={"/cinema/" + image + ".webp"} alt="" width={224} height={192} sizes="150px"/>)}
             </div>
             <div className="movie-rate"><h3>{labels.movie}</h3><strong>{moviePrice(locale, tier)}</strong></div>
             <p><Check size={18} aria-hidden="true" />1080p · MP4</p>

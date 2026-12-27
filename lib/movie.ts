@@ -40,9 +40,9 @@ export type MovieProfile = {
   personality: string; toy: string; memory: string; owner: string; idea: string;
 };
 export type MovieChoice = { voice: (typeof narrators)[number]; subtitles: boolean; profile?: MovieProfile };
-export type Screenplay = Omit<MovieChoice, "profile"> & { title: string; lines: string[]; locale: Locale };
+export type Screenplay = Omit<MovieChoice, "profile"> & { title: string; lines: string[]; locale: Locale; continuous?: boolean };
 export function newProfile(locale: Locale): MovieProfile {
-  return { locale, name: "", species: "dog", adventure: "original", style: "cinematic",
+  return { locale, name: "", species: "dog", adventure: "original", style: "realistic",
     personality: "", toy: "", memory: "", owner: "", idea: "" };
 }
 export const sharedMovie = (): MovieChoice => ({ voice: "warm", subtitles: true });

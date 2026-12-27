@@ -1,9 +1,11 @@
 "use client";
 
 import { Volume2, VolumeX } from "lucide-react";
+import { languageNames, languageTags, type Locale } from "@/lib/core";
 import { useEffect, useRef, useState } from "react";
 
-export function ClipPlayer({ src, poster, label, soundOn, soundOff }: {
+export function ClipPlayer({ src, poster, label, soundOn, soundOff, locale }: {
+  locale: Locale;
   src: string; poster: string; label: string; soundOn: string; soundOff: string;
 }) {
   const [muted, setMuted] = useState(true);
@@ -28,12 +30,14 @@ export function ClipPlayer({ src, poster, label, soundOn, soundOff }: {
   }, []);
 
   return <>
-    <video ref={player} width={720} height={1280} controls muted={muted} loop playsInline preload="none"
+    <video ref={player} width={480} height={854} controls muted={muted} loop playsInline preload="none"
       onVolumeChange={({ currentTarget }) => {
         setMuted(currentTarget.muted);
         if (!currentTarget.muted) heardStory.current = true;
       }}
-      poster={poster} src={src} aria-label={label} aria-describedby="sample-description" />
+      poster={poster} src={src} aria-label={label} aria-describedby="sample-description">
+      <track kind="captions" srcLang={languageTags[locale]} label={languageNames[locale]} src={"/cinema/pond-" + locale + ".vtt"} default/>
+    </video>
     <button type="button" className="movie-sound" onClick={() => {
       const video = player.current;
       if (!video) return;

@@ -118,8 +118,17 @@ async function advance(row: Row) {
     if (marked.error) throw marked.error;
     if (!marked.data) return film;
     try {
-      shots = await submitBatch(frames.map(({ bytes, action }, index) =>
-        submitShot(bytes, { id: film.id, motion: film.motion, duration: film.duration, ratio: film.ratio, index, groupSize: film.groupSize }, action)));
+      // Adjacent shots share the exact same private JPEG. Each extra film
+      // starts a separate take, and the last shot remains free to resolve.
+      const count = filmSpec(film.duration, true).count;
+      const scripts = [film.screenplay, ...(film.extraScripts ?? [])];
+      shots = await submitBatch(frames.map(({ bytes, action }, index) => {
+        const continuous = scripts[Math.floor(index / count)]?.continuous;
+        const endFrame = continuous && index % count < count - 1 ? frames[index + 1].bytes : undefined;
+        return submitShot(bytes, {
+          id: film.id, motion: film.motion, duration: film.duration, ratio: film.ratio, index, groupSize: film.groupSize,
+        }, action, continuous ? { endFrame } : undefined);
+      }));
     } catch (error) {
       if (error instanceof GenerationError && error.submissionUncertain) throw error;
       shots = ["failed"];

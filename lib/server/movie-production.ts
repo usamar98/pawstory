@@ -6,6 +6,7 @@ import { orderTerms } from "./order-offer";
 import { edition } from "./regional-locale";
 import { GenerationError } from "@/lib/generation/config";
 import { privateFalAsset, readFalResult, submitFal } from "@/lib/generation/fal";
+import { liveLook } from "@/lib/generation/cinematic";
 import { imageProvider } from "@/lib/generation/images";
 import type { QueueReceipt } from "@/lib/generation/schemas";
 import { artStyle, chapters, writeMovie, type BookScript } from "@/lib/generation/story";
@@ -82,8 +83,8 @@ export async function produce(plan: VideoPlan, count: number, photo: Buffer, oth
       gift: profile.gift && { ...profile.gift, occasion: film.occasion } };
   });
   const stories = await Promise.all([source, ...extras].map(entry => writeMovie(count, entry)));
-  const scripts = stories.map(({ title, locale, shots }) => ({
-    voice, subtitles, title, locale, lines: shots.map(shot => shot.line),
+  const scripts = stories.map(({ title, locale, shots, continuity }) => ({
+    voice, subtitles, title, locale, ...(continuity && { continuous: true }), lines: shots.map(shot => shot.line),
   }));
   const shots = stories.flatMap(story => story.shots);
   const frames = comic ? chapters(comic.book, count) : [];
@@ -97,13 +98,22 @@ export async function produce(plan: VideoPlan, count: number, photo: Buffer, oth
   const portrait = dimensions ? dimensions.height > dimensions.width : plan.ratio === "9:16";
   const visuals = shots.map(async ({ scene, action }, index) => {
     if (art) return submitShot(art[index], { ...plan, index }, action);
-    const style = profile!.style === "realistic" ? "Photorealistic film still, natural cinematic lighting." : artStyle(profile!.style);
+    const filmIndex = Math.floor(index / count);
+    const { continuity, shots: sequence } = stories[filmIndex];
+    const destination = sequence[(index % count) + 1]?.scene;
+    const style = profile!.style === "realistic" ? liveLook : artStyle(profile!.style);
     const still = await imageProvider.submit({
-      prompt: [style, identity, "One continuous scene. No humans' faces, typography, logos, borders or panels.", scene].join(" "),
+      prompt: [style, identity, "One continuous scene. No humans' faces, typography, logos, borders or panels.",
+        continuity, scene].filter(Boolean).join(" "),
       quality: "standard", referenceUrls, aspectRatio: portrait ? "9:16" : "16:9",
-      sceneKey: plan.id + "/movie/" + index,
+      // Share a seed within a take when supported, never across purchased films.
+      sceneKey: plan.id + "/movie/" + (continuity ? "take/" + filmIndex : index),
     });
-    return { still, action };
+    // The motion model sees the same target description as the image editor.
+    // Look up the next pose inside this screenplay, never in the flattened batch.
+    const movement = continuity ? [continuity, action, destination && "Arrive at this pose: " + destination]
+      .filter(Boolean).join(" ") : action;
+    return { still, action: movement };
   });
   const speech = voice === "off" ? [] : scripts.flatMap(script => indices.map(i =>
     submitFal("fal-ai/elevenlabs/tts/multilingual-v2", voiceInput(script, i), true, true)));

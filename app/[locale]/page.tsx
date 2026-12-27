@@ -14,7 +14,8 @@ import { marketingMetadata, organizationSchema, pageSchema, websiteSchema } from
 import { StructuredData } from "../../components/marketing/structured-data";
 
 import { StoryReel, StoryTrailer } from "@/components/marketing/story-trailer";
-import { giftArt, giftStories, isGiftStory, newProfile } from "@/lib/movie";
+import { cinemaPoster } from "@/lib/cinema-art";
+import { giftStories, isGiftStory, newProfile } from "@/lib/movie";
 import { adventureName, synopsis } from "@/lib/movie-copy";
 
 const reelArt = ["birthday", "space-explorer", "the-day-i-found-you", "movie", "pirate-treasure", "superhero", "secret-life", "golden-butterfly", "my-eyes"] as const;
@@ -82,10 +83,9 @@ export default async function HomePage({ params }: PageProps) {
             );
             const gift = isGiftStory(art);
             const title = gift ? adventureName(locale, art) : copy.themes[art].title;
-            const image = gift ? giftArt[art] : art;
             return (
               <Link key={art} className="reel-tile" href={createUrl + (gift ? "&story=" : "&theme=") + art} aria-label={title}>
-                <Image src={"/art/" + image + ".webp"} alt="" fill loading="eager" fetchPriority="low"
+                <Image src={cinemaPoster(art)} alt="" fill loading="eager" fetchPriority="low"
                   sizes="(max-width: 650px) 34vw, (max-width: 1000px) 21vw, (max-width: 1920px) 15vw, 272px" />
                 <span aria-hidden="true">{title}<ArrowUpRight size={18} /></span>
               </Link>
@@ -105,7 +105,7 @@ export default async function HomePage({ params }: PageProps) {
             {giftStories.map(id => (
               <Link key={id} href={createUrl + "&story=" + id}>
                 <span className="story-art">
-                  <Image src={"/art/" + giftArt[id] + ".webp"} data-cover={id} alt="" fill sizes="(max-width: 800px) 45vw, (max-width: 1320px) 23vw, 292px" />
+                  <Image src={cinemaPoster(id)} data-cover={id} alt="" fill sizes="(max-width: 800px) 45vw, (max-width: 1320px) 23vw, 292px" />
                 </span>
                 <h3>{adventureName(locale, id)}<ArrowUpRight aria-hidden="true" size={20}/></h3>
                 <p>{synopsis({ ...newProfile(locale), adventure: id })}</p>

@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import test from "node:test";
 import { ALL_FORMATS, FilePathSource, Input } from "mediabunny";
+import { stagePremise } from "../lib/generation/cinematic";
 import { matchingBreeds } from "../lib/breeds";
 import { validLook } from "../lib/pet-look";
 import { storyChoices } from "../lib/movie";
@@ -35,6 +36,24 @@ test("each occasion offers four illustrated films per species and preserves the 
         assert.ok((await stat("public/teasers/" + species + "/" + f.id + ".webp")).size > 1000);
     }
   }
+});
+
+test("every cinematic choice has a distinct cover and a practical action for the same pet", async () => {
+  const images = new Set(), plots = new Set();
+  for (const f of premieres) {
+    const data = await readFile("public/cinema/" + f.id + ".webp");
+    assert.equal(data.toString("ascii",8,12), "WEBP");
+    images.add(createHash("sha256").update(data).digest("hex"));
+    const profile = { ...newProfile("en"), species:f.species, concept:f.id, adventure:f.adventure };
+    const plot = stagePremise(profile);
+    assert.equal(profile.style,"realistic");
+    assert.ok(plot && plot.length <= 500);
+    assert.match(plot, new RegExp(f.species,"i"));
+    assert.equal(stagePremise({ ...profile, style:"cinematic" }), f.premise);
+    plots.add(plot);
+  }
+  assert.equal(images.size,48);
+  assert.equal(plots.size,48);
 });
 
 test("every illustrated film has a matching production title and synchronized captions in all locales", () => {

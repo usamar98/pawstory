@@ -143,8 +143,12 @@ export async function assembleStory(script: Screenplay, count: number, read: Rea
             ctx.fillRect(0, 0, canvas.width, canvas.height);
             sample.draw(ctx, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
           } finally { sample.close(); }
-          ctx.fillStyle = "rgba(20,12,22," + Math.max(0, 1 - Math.min(time, seconds - time) / .25) + ")";
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          const fade = Math.min(script.continuous && i > 0 ? seconds : time,
+            script.continuous && !final ? seconds : seconds - time);
+          if (fade < .25) {
+            ctx.fillStyle = "rgba(20,12,22," + (1 - fade / .25) + ")";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+          }
           if (i === 0 && time > .15 && time < 3.5) label(ctx, script.title, .16, true);
           if (script.subtitles && time >= (mixdown?.start ?? .65) - .1 && time <= Math.max(4.5, (mixdown?.end ?? 9.4) + .25))
             label(ctx, script.lines[i], .83);

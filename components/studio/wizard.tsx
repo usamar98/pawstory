@@ -417,11 +417,11 @@ export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmP
     move(0);
   }
 
-  function chooseAdventure(choice: Adventure) {
+  function chooseAdventure(choice?: Adventure) {
     setAdventure(choice);
     setError("");
     requestId.current = undefined;
-    if (!testRequested && choice !== "original") track("theme_selected", locale, { theme: baseTheme(choice) });
+    if (!testRequested && choice && choice !== "original") track("theme_selected", locale, { theme: baseTheme(choice) });
   }
 
   async function continueWizard(event: FormEvent) {

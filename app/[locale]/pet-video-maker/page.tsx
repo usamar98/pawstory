@@ -6,6 +6,7 @@ import { ArrowRight, ChevronRight, Plus } from "lucide-react";
 import { SampleVideo } from "@/components/marketing/sample-video";
 import { StructuredData } from "@/components/marketing/structured-data";
 import { VideoAccess } from "@/components/studio/video-access";
+import { cinemaPoster } from "@/lib/cinema-art";
 import { brandName, isLocale, languageTags } from "@/lib/core";
 import { phrase } from "@/lib/messages";
 import { movieOffers } from "@/lib/marketing/movie-offers";
@@ -49,8 +50,8 @@ export default async function MoviePage({ params }: Props) {
         "@type": "VideoObject", "@id": url + "#milo", publisher: { "@id": publisherId },
         name: copy.sample, description: copy.sampleSummary, thumbnailUrl: publicUrl(samplePoster),
         inLanguage: languageTags[locale], transcript: copy.transcript,
-        contentUrl: publicUrl(sampleMovie(locale)), uploadDate: sampleDate, duration: `PT${sampleSeconds}S`,
-        width: 720, height: 1280,
+        contentUrl: publicUrl(sampleMovie), uploadDate: sampleDate, duration: `PT${sampleSeconds}S`,
+        width: 480, height: 854,
       },
     }} />
     <section className="ps-shell movie-intro" aria-labelledby="movie-heading">
@@ -63,7 +64,7 @@ export default async function MoviePage({ params }: Props) {
       <div className="ps-three-col">
         {copy.ideas.map(([title, detail], index) => {
           return <article key={title}>
-            <Image src={`/art/${ideaThemes[index]}.webp`} alt="" width={520} height={310} sizes="(max-width: 760px) 92vw, 370px" />
+            <Image src={cinemaPoster(ideaThemes[index])} alt="" width={520} height={310} sizes="(max-width: 760px) 92vw, 370px" />
             <h3>{title}</h3><p>{detail}</p>
           </article>;
         })}

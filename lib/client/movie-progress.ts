@@ -8,7 +8,7 @@ import { comicJpegBytes } from "../photo-limits";
 import { videoMusic } from "../video";
 import { signatureSize } from "./photo-selection";
 
-export const movieSteps = ["species", "recipient", "occasion", "story", "photo", "about", "breed", "look", "personality", "onSet", "extras", "summary"] as const;
+export const movieSteps = ["species", "photo", "occasion", "story", "recipient", "about", "breed", "look", "personality", "onSet", "extras", "summary"] as const;
 export const draftLifetime = 7 * 86400_000;
 const text = (n: number) => z.string().check(z.maxLength(n));
 const film = z.custom<ConceptId>(id => typeof id === "string" && !!findFilm(id));
@@ -36,7 +36,7 @@ const photo = z.object({
   pinned: z.optional(z.boolean()),
 });
 const progress = z.object({
-  step: z.enum(movieSteps), changing: z.boolean(),
+  step: z.enum(movieSteps), customScene: z.optional(z.boolean()), changing: z.boolean(),
   recipient: z.optional(z.enum(recipients)), occasion: z.optional(z.enum(occasions)),
   adventure: z.optional(z.enum(adventures)), concept: z.optional(film), idea: text(promptLimit),
   pet: z.object({
@@ -65,8 +65,8 @@ export function readProgress(raw: unknown): MovieProgress | undefined {
     extras.films.some(id => id === concept || !additionalFilms.some(f => f.id === id)) ||
     new Set(extras.films).size !== extras.films.length) return;
   // Never restore past a missing prerequisite, even after a catalog change.
-  const limit = !recipient ? "recipient" : !occasion ? "occasion" : !validStory(adventure,idea) ? "story"
-    : !pet.photos.length || !data.permission ? "photo" : !pet.name.trim() ? "about" : "summary";
+  const limit = !pet.photos.length || !data.permission ? "photo" : !occasion ? "occasion"
+    : !validStory(adventure,idea) ? "story" : !recipient ? "recipient" : !pet.name.trim() ? "about" : "summary";
   if (movieSteps.indexOf(data.step) > movieSteps.indexOf(limit)) data.step = limit;
   if (data.step !== "photo" || !pet.name.trim()) data.changing = false;
   return data;

@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { liveMotion } from "./cinematic";
 import { filmSpec, motionText, needsAnchor, type VideoMotion, type VideoPlan } from "@/lib/video";
 import { openFalMedia, privateFalAsset, readFalResult, submitFal } from "./fal";
 
@@ -144,14 +145,14 @@ export function scenePrompt(plan: VideoPlan) {
 
 // Each shot starts from the same clean reference. Enqueue independently so
 // rendering never waits for a browser to download and decode a previous MP4.
-export async function submitShot(photo: Buffer, plan: VideoPlan, storyAction?: string) {
+export async function submitShot(photo: Buffer, plan: VideoPlan, storyAction?: string, take?: { endFrame?: Buffer }) {
   const spec = filmSpec(plan.duration, !!storyAction);
   const first = plan.index * (6 / spec.count);
   const end = first + (6 / spec.count);
   const custom = plan.motion === "custom" ? motionText(plan.customMotion ?? "") : "";
   if (plan.motion === "custom" && !custom) throw new Error("Missing pet movement");
   const group = plan.groupSize && plan.groupSize > 1;
-  const prompt = storyAction ? [
+  const prompt = take && storyAction ? liveMotion(storyAction, !take.endFrame, plan.groupSize) : storyAction ? [
     "Animate this exact story illustration as a continuous cinematic shot. Preserve the location, composition, art style, fur markings, anatomy and costumes. Every pet in the frame must remain distinct and visible.",
     ...(group ? [`Keep exactly ${plan.groupSize} pets together throughout the shot, one of each pet from the illustration.`] : []),
     storyAction, "Give the animals expressive natural movement with gentle camera motion. No extra subjects, cuts, writing, captions or logos.",
@@ -169,6 +170,7 @@ export async function submitShot(photo: Buffer, plan: VideoPlan, storyAction?: s
   return spec.resolution === "1080p"
     ? submitFal("fal-ai/ltx-2.3/image-to-video/fast", {
       ...common, duration: spec.seconds, fps: 25, generate_audio: false,
+      ...(take?.endFrame && { end_image_url: "data:image/jpeg;base64," + take.endFrame.toString("base64") }),
     }, true, true)
     : submitFal(model, {
       ...common, video_quality: "high", video_write_mode: "fast", enable_output_safety_checker: true,

@@ -56,10 +56,9 @@ export async function checkMovieProgress(browser, dispatch, origin) {
   const fingerprint=el=>fetch(el.src).then(r=>r.arrayBuffer()).then(async bytes=>
     [bytes.byteLength,Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))).join(".")]);
   const story=async()=>{
-    await step("recipient",2); await click("[data-answer=partner]");
     await step("occasion",3); await click("[data-answer=everyday]");
     await step("story",4); await click(".cinema-feature [data-film]");
-    await step("photo",5);
+    await step("recipient",5); await click("[data-answer=partner]");
   };
   try {
     for(const [i,locale] of locales.entries()){
@@ -67,20 +66,19 @@ export async function checkMovieProgress(browser, dispatch, origin) {
       const species=i%2?"cat":"dog";
       const width=[390,320,1280,375,360,1440][i];
       await open(width); await step("species",1);
-      await click("[data-species="+species+"]"); await step("recipient",2);
-      if(!i) await reload("recipient",2);
-      await story();
+      await click("[data-species="+species+"]"); await step("photo",2);
+      if(!i) await reload("photo",2);
       await page.locator(".studio-drop input").setInputFiles(["public/art/milo-run.webp","public/art/real-pet.webp"]);
       await page.locator(".studio-photo").nth(1).waitFor();
       await page.locator(".studio-photo-choice").last().click();
       await page.check(".studio-checkbox input");
       const photos=page.locator(".studio-photo img");
       const signature=[await photos.first().evaluate(fingerprint),await photos.last().evaluate(fingerprint)];
-      await reload("photo",5);
+      await reload("photo",2);
       assert.deepEqual([await photos.first().evaluate(fingerprint),await photos.last().evaluate(fingerprint)],signature);
       assert.equal(await page.locator(".studio-photo-choice").last().getAttribute("aria-pressed"),"true");
       assert.ok(await page.isChecked(".studio-checkbox input"));
-      await next(); await step("about",6);
+      await next(); await story(); await step("about",6);
       await page.fill("[name=pet-name]","Milo"); await click("[data-gender=boy]"); await page.fill("[name=birthday]","2020-10-17");
       await next(); await step("breed",7);
       const breed=species==="cat"?"Maine Coon":"Corgi";
@@ -110,8 +108,8 @@ export async function checkMovieProgress(browser, dispatch, origin) {
       assert.deepEqual(await page.locator(".cinema-print img").evaluate(fingerprint),signature[1]);
       await page.locator(".story-print a[download]").waitFor();
       if(i===0) {
-        await click(".cinema-print button"); await step("photo",5); await saved(); await open(width);
-        await step("photo",5); await next(); await step("onSet",10);
+        await click(".cinema-print button"); await step("photo",2); await saved(); await open(width);
+        await step("photo",2); await next(); await step("onSet",10);
         await page.screenshot({path:"test-results/draft-resumed.png"});
       }
       await next(); await step("extras",11);
@@ -186,7 +184,7 @@ export async function checkMovieProgress(browser, dispatch, origin) {
         await startOver(false); await step("summary",12);
         if(i===5) {
           admin=true;await open();await step("species",1);
-          await click("[data-species=cat]");await story();await saved();await open();await step("photo",5);
+          await click("[data-species=cat]");await step("photo",2);await saved();await open();await step("photo",2);
           assert.equal(await page.locator(".studio-photo").count(),0);
           await startOver();admin=false;await open();await step("summary",12);
         }
@@ -197,10 +195,10 @@ export async function checkMovieProgress(browser, dispatch, origin) {
     }
     // A signed-in creator may override the movie reference on the final test screen.
     url=origin+"/es-es/pet-video-maker?offer=video";
-    admin=true; await open(); await step("species",1); await click("[data-species=dog]"); await story();
+    admin=true; await open(); await step("species",1); await click("[data-species=dog]"); await step("photo",2);
     await page.locator(".studio-drop input").setInputFiles("public/art/milo-run.webp");
     await page.locator(".studio-photo").waitFor(); await page.check(".studio-checkbox input");
-    await next(); await step("about",6); await page.fill("[name=pet-name]","Milo");
+    await next(); await story(); await step("about",6); await page.fill("[name=pet-name]","Milo");
     for (const [i,name] of ["breed","look","personality","onSet","extras","summary"].entries()) {
       await next(); await step(name,i+7);
     }
@@ -231,17 +229,17 @@ export async function checkMovieProgress(browser, dispatch, origin) {
     console.log("Admin photo replacement and aspect ratio survived a tab close without starting a render.");
 
     url=origin+"/en/pet-video-maker?offer=video";
-    await open(); await step("species",1); await click("[data-species=cat]"); await story();
+    await open(); await step("species",1); await click("[data-species=cat]"); await step("photo",2);
     await page.locator(".studio-drop input").setInputFiles("public/art/milo-run.webp");
     await page.locator(".studio-photo").waitFor(); await saved();
     const oldTab=page;
-    page=undefined; await open(); await step("photo",5); await startOver();
+    page=undefined; await open(); await step("photo",2); await startOver();
     await oldTab.check(".studio-checkbox input");
     await oldTab.locator('[data-save="saveFailed"]').waitFor();
     await oldTab.close(); await open(); await step("species",1);
     console.log("A second tab cannot bring back a deleted photo.");
 
-    await click("[data-species=dog]"); await story();
+    await click("[data-species=dog]"); await step("photo",2);
     await page.locator(".studio-drop input").setInputFiles("public/art/real-pet.webp");
     await page.locator(".studio-photo").waitFor(); await saved();
     const expire=age=>page.evaluate(age=>new Promise((resolve,reject)=>{
@@ -268,7 +266,7 @@ export async function checkMovieProgress(browser, dispatch, origin) {
     await page.reload({waitUntil:"domcontentloaded"});await step("species",1);
     await click("[data-species=dog]");
     await page.locator('[data-save="saveFailed"]').waitFor();
-    await story();
+    await step("photo",2);
     console.log("Blocked storage shows a warning and leaves the form usable.");
     assert.deepEqual(errors,[]);
   } finally {await ctx.close();}

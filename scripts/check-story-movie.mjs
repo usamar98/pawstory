@@ -41,6 +41,7 @@ async function checkLength(browser, dispatch, origin, seconds) {
     assert.equal(story.profile.adventure, narrated ? "space-explorer" : "original");
     assert.equal(story.profile.idea, narrated ? "" : "Milo rettet einen kleinen Stern.");
     assert.equal(story.profile.locale, "de");
+    assert.equal(story.profile.style, "realistic");
     assert.equal(story.subtitles, narrated);
     assert.equal(story.voice, narrated ? "deep" : "off");
     id = form.get("id");
@@ -63,7 +64,7 @@ async function checkLength(browser, dispatch, origin, seconds) {
     }
     return route.fulfill({ json: { id, startedAt: Date.now(), duration: String(seconds), ready: lines.map((_, i) => i),
       ...(seconds === 30 && { photoCount: 6, extraScripts: [{ title:"Bonus", lines, locale:"de", voice:"deep", subtitles:true }] }),
-      screenplay: { title, lines, locale: "de", voice: narrated ? "deep" : "off", subtitles: narrated } } });
+      screenplay: { title, lines, continuous: true, locale: "de", voice: narrated ? "deep" : "off", subtitles: narrated } } });
   });
   try {
     await page.goto(origin + "/de/pet-video-maker#admin=" + tier);
@@ -129,6 +130,12 @@ async function checkLength(browser, dispatch, origin, seconds) {
       const opening = [countText(75), countText(780)];
       await seek(8);
       const afterSpeech = countText(780);
+      // Check decoded pixels at the two joins. A per-shot fade turns the
+      // burgundy background almost black for a quarter of a second.
+      for (const boundary of [9.96, 10, 19.96, 20]) {
+        await seek(boundary);
+        if (ctx.getImageData(40, 40, 1, 1).data[0] < 50) throw new Error("Dark cut at " + boundary);
+      }
       await seek(seconds - 1);
       return [...opening, afterSpeech, countText(75)];
     }, seconds);

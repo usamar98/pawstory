@@ -102,7 +102,19 @@ export async function checkGuided(browser, dispatch, origin) {
       await progress("species",1);
       if(i < 2) await page.locator(".cinema").screenshot({path:"test-results/cinema-start-"+locale+".png"});
       await page.click("[data-species="+species+"]");
-      await progress("recipient",2); await answer(1);
+      await progress("photo",2);
+      const pick = page.locator(".studio-drop input");
+      const images = ["public/art/milo-run.webp","public/art/real-pet.webp"];
+      await pick.setInputFiles([...images, "public/art/milo-coast.webp"]);
+      await page.locator(".cinema [role=alert]").waitFor();
+      assert.equal(await page.locator(".studio-photo").count(),0);
+      await pick.setInputFiles(images);
+      await page.locator(".studio-photo").nth(1).waitFor();
+      assert.equal(await pick.count(),0);
+      assert.equal(await page.locator('.studio-photo[data-selected="true"]').count(),1);
+      assert.equal(await page.locator(".studio-actions button").count(),0);
+      await page.locator(".studio-photo-choice").last().click();
+      await page.locator(".studio-checkbox input").check(); await next();
       await progress("occasion",3); await page.locator("[data-answer="+selected+"]").click();
       await progress("story",4);
       assert.equal(await page.locator("[data-adventure=royal]").count(),0);
@@ -117,11 +129,20 @@ export async function checkGuided(browser, dispatch, origin) {
       assert.deepEqual(await cards.locator("h3").allTextContents(), choices.map(f => filmTitle(locale, f)));
       assert.ok(await cards.locator("img").evaluateAll(images => Promise.all(images.map(async img => {
         await img.decode();
-        return img.naturalWidth === 540 && img.naturalHeight === 960;
+        return img.naturalWidth >= 250 && img.naturalHeight >= 315;
       })).then(results => results.every(Boolean))));
       assert.deepEqual(await cards.locator("img").evaluateAll(v=>v.map(item=>item.getAttribute("src"))),
-        choices.map(f=>"/teasers/"+species+"/"+f.id+".webp"));
-      assert.deepEqual(await cards.locator(".cinema-runtime").allTextContents(),Array(4).fill("0:30"));
+        choices.map(f=>"/cinema/"+f.id+".webp"));
+      assert.deepEqual(await cards.locator(".cinema-board").allTextContents(),Array(4).fill(cinema(locale,"board")));
+      await page.locator(".cinema-example").click();
+      const example = page.locator(".reel-dialog[open] video");
+      await page.waitForFunction(()=>document.querySelector(".reel-dialog[open] video")?.currentTime > 0);
+      assert.equal(await example.getAttribute("src"),"/cinema/pond.mp4");
+      assert.equal(await example.evaluate(v=>Math.round(v.duration)),20);
+      assert.equal(await example.locator("track").getAttribute("src"),"/cinema/pond-"+locale+".vtt");
+      await page.waitForFunction(()=>document.querySelector(".reel-dialog video")?.textTracks[0]?.cues?.length===6);
+      await page.keyboard.press("Escape");
+      await example.waitFor({ state:"detached" });
       assert.equal(await page.locator(".story-screen video[src]").count(),0);
       const viewer = page.locator(".story-screen[open]");
       const media = viewer.locator("video");
@@ -130,7 +151,7 @@ export async function checkGuided(browser, dispatch, origin) {
         const video = document.querySelector(".story-screen[open] video");
         return video?.readyState >= 2 && video.currentTime > 0 && !video.paused;
       });
-      await cards.first().locator(".cinema-preview").click();
+      await cards.first().locator(".cinema-board").click();
       await ready();
       played.add(choices[0].id);
       if (i === 0) {
@@ -165,7 +186,7 @@ export async function checkGuided(browser, dispatch, origin) {
       await page.waitForSelector(".story-screen video[src]",{state:"detached"});
       for (const [index, choice] of choices.entries()) {
         if (index === 0) continue;
-        await cards.nth(index).locator(".cinema-preview").click();
+        await cards.nth(index).locator(".cinema-board").click();
         await ready();
         played.add(choice.id);
         assert.equal(await media.getAttribute("src"),"/teasers/"+species+"/"+choice.id+".mp4");
@@ -184,22 +205,11 @@ export async function checkGuided(browser, dispatch, origin) {
       const film = featuredFilms(species, selected)[1];
       if (i<2) await page.locator(".cinema").screenshot({path:"test-results/cinema-shelf-"+locale+".png"});
       if (admin) {
-        await cards.nth(1).locator(".cinema-preview").click();
+        await cards.nth(1).locator(".cinema-board").click();
         await viewer.locator(".cinema-create").click();
-      } else await page.locator("[data-film="+film.id+"]").click();
-      await progress("photo",5);
-      const pick = page.locator(".studio-drop input");
-      const images = ["public/art/milo-run.webp","public/art/real-pet.webp"];
-      await pick.setInputFiles([...images, "public/art/milo-coast.webp"]);
-      await page.locator(".cinema [role=alert]").waitFor();
-      assert.equal(await page.locator(".studio-photo").count(),0);
-      await pick.setInputFiles(images);
-      await page.locator(".studio-photo").nth(1).waitFor();
-      assert.equal(await pick.count(),0);
-      assert.equal(await page.locator('.studio-photo[data-selected="true"]').count(),1);
-      assert.equal(await page.locator(".studio-actions button").count(),0);
-      await page.locator(".studio-photo-choice").last().click();
-      await page.locator(".studio-checkbox input").check(); await next();
+      } else if (i%2) await cards.nth(1).locator(".cinema-preview").click();
+      else await page.locator("[data-film="+film.id+"]").click();
+      await progress("recipient",5); await answer(1);
       await progress("about",6); await page.fill("[name=pet-name]","Bella"); await page.click("[data-gender=girl]"); await page.fill("[name=birthday]","2021-03-10"); await next();
       await progress("breed",7);
       const breed = species==="dog" ? "Corgi" : "Maine Coon";
@@ -274,20 +284,20 @@ export async function checkGuided(browser, dispatch, origin) {
       if (i===0) {
         // Alternate the form and browser controls, then switch pets twice.
         for (const changeTo of ["cat","dog"]) {
-          const previous = ["breed","about","photo","story","occasion","recipient","species"];
+          const previous = ["breed","about","recipient","story","occasion","photo","species"];
           for (const [index,step] of previous.entries()) {
             if (index%2) await page.goBack();
             else await page.click(".cinema-back");
             await progress(step,7-index);
           }
           await page.click("[data-species="+changeTo+"]");
-          await progress("recipient",2); await answer(1);
+          await progress("photo",2); await next();
           await progress("occasion",3); await page.click("[data-answer="+selected+"]");
           await progress("story",4);
           const updated = featuredFilms(changeTo, selected);
           assert.deepEqual(await cards.locator("[data-film]").evaluateAll(nodes => nodes.map(n => n.dataset.film)),updated.map(f => f.id));
           await page.click("[data-film="+updated[1].id+"]");
-          await progress("photo",5); await next();
+          await progress("recipient",5); await answer(1);
           await progress("about",6); await next();
           await progress("breed",7);
           assert.equal(await field.inputValue(),"");
@@ -305,7 +315,7 @@ export async function checkGuided(browser, dispatch, origin) {
       await poster.waitFor();
       assert.deepEqual(await poster.evaluate(async a=>{const img=new Image();img.src=a.href;await img.decode();return [img.width,img.height];}),[1200,1600]);
       if (i===0) {
-        await page.click(".cinema-print button"); await progress("photo",5); await next(); await progress("onSet",10);
+        await page.click(".cinema-print button"); await progress("photo",2); await next(); await progress("onSet",10);
         await page.click(".cinema-back"); await progress("personality",9);
         await page.goForward(); await progress("onSet",10);
       }

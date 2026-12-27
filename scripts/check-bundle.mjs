@@ -101,27 +101,40 @@ export async function checkBundle(browser, dispatch, origin, marketing = false) 
       await page.goto(url + "/pet-video-maker?offer=video");
       const proceed = page.locator(".cinema-next");
       await page.click("[data-species=cat]");
-      await page.click("[data-answer=myself]");
-      await page.click("[data-answer=everyday]");
+      await page.locator(".studio-drop input").setInputFiles("public/art/milo-run.webp");
+      await page.locator(".studio-photo").waitFor();
+      await page.locator(".studio-checkbox input").check();
+      await proceed.click();
+      if (index % 2) await page.click("[data-own-idea]");
+      else await page.click("[data-answer=everyday]");
       const prompt = page.locator("textarea[name=story-idea]");
       assert.ok(await prompt.evaluate(e=>e.required));
       assert.equal(checkouts.length,beforeCheckout);
       await prompt.fill("Milo finds a lost kite");
       const hint = page.locator(".story-prompt-note span").first();
       assert.equal(await hint.innerText(), movieWord(locale,"promptReady"));
-      await page.click("[data-adventure=birthday]");
-      assert.ok(await prompt.evaluate(e=>!e.required));
-      assert.equal(await hint.innerText(),movieWord(locale,"promptExtra"));
-      await page.locator(".story-prompt button").click();
-      assert.ok(await prompt.evaluate(e=>e.required && e===document.activeElement));
-      assert.equal(await prompt.inputValue(),"Milo finds a lost kite");
+      if (index%2 === 0) {
+        await page.click("[data-adventure=birthday]");
+        assert.ok(await prompt.evaluate(e=>!e.required));
+        assert.equal(await hint.innerText(),movieWord(locale,"promptExtra"));
+        await page.locator(".story-prompt button").click();
+        assert.ok(await prompt.evaluate(e=>e.required && e===document.activeElement));
+        assert.equal(await prompt.inputValue(),"Milo finds a lost kite");
+      } else {
+        assert.equal(await page.locator("[data-film]").count(),0);
+        await page.locator('[data-save="savedHere"]').waitFor();
+        await page.reload();
+        await page.locator('[data-question="story"]').waitFor();
+        assert.equal(await prompt.inputValue(),"Milo finds a lost kite");
+        assert.equal(await page.locator("[data-film]").count(),0);
+      }
       await proceed.click();
-      await page.locator(".studio-drop input").setInputFiles("public/art/milo-run.webp");
-      await page.locator(".studio-photo").waitFor();
-      await page.locator(".studio-checkbox input").check();
-      await proceed.click();
+      await page.click("[data-answer=myself]");
       await page.fill("[name=pet-name]","Milo");
-      for(let n=0;n<6;n++) await proceed.click();
+      for(let n=0;n<6;n++) {
+        if (n===4) assert.equal(await page.locator(".cinema-idea").innerText(), "Milo finds a lost kite");
+        await proceed.click();
+      }
       await page.locator(".movie-starter summary").first().click();
       await page.locator(".movie-starter details select").first().selectOption("deep");
       await page.locator(".movie-starter details input[type=checkbox]").first().uncheck();
@@ -139,7 +152,7 @@ export async function checkBundle(browser, dispatch, origin, marketing = false) 
       assert.deepEqual(standalone, { offer: "video", tier: "short", type: "image/jpeg", species: "cat", email: "test@example.invalid", consent: true, locale,
         video: { id: standalone.video.id, extras: { photos: false, films: [] }, story: { voice: "deep", subtitles: false, profile: {
           locale, name: "Milo", species: "cat", adventure: "original", style: "realistic", idea: "Milo finds a lost kite",
-          personality: "", toy: "", memory: "", owner: "", gift: { occasion: "everyday", recipient: "myself", message: "" },
+          personality: "", toy: "", memory: "", owner: "", gift: { occasion: index%2 ? "other" : "everyday", recipient: "myself", message: "" },
         } }, duration: "30", motion: "tilt", permission: true, music: "playful", ratio: "auto", pet: 0 } });
       assert.equal(uploads.length, before);
       await page.goto(url + "/pet-video-maker#resume=" + standalone.video.id);

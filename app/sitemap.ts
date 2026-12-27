@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
-import { locales, themes } from "../lib/core";
+import { cinemaArt } from "../lib/cinema-art";
+import { locales } from "../lib/core";
 import { moviePath, sampleDate, sampleMovie, samplePoster, sampleSeconds, videoCopy } from "../lib/marketing/video-copy";
 import { landingArt, landingIntents, landingPath } from "../lib/marketing/landings";
 import { legalPages } from "../lib/marketing/legal";
@@ -11,8 +12,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     images: [publicUrl(landingArt[intent].image), ...(intent === "dog" ? [publicUrl("/art/real-pet.webp")] : [])],
   }));
   const legalEntries = legalPages.map((page) => ({ path: (locale: (typeof locales)[number]) => `/${locale}/legal/${page}` }));
-  const homeImages = [...themes, "cinematic", "watercolor", "real-pet", "milo-run", "milo-coast"]
-    .map((id) => publicUrl(`/art/${id}.webp`));
+  const homeImages = Object.values(cinemaArt).map(id => publicUrl("/cinema/" + id + ".webp"));
   const sections = [
     { path: (locale: (typeof locales)[number]) => `/${locale}`, images: [...homeImages, publicUrl(samplePoster)] },
     { path: moviePath, images: [publicUrl(samplePoster)] },
@@ -24,7 +24,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     alternates: { languages: languageAlternates(path) },
     ...(path === moviePath && { videos: [{
       title: videoCopy[locale].sample, description: videoCopy[locale].sampleSummary,
-      thumbnail_loc: publicUrl(samplePoster), content_loc: publicUrl(sampleMovie(locale)),
+      thumbnail_loc: publicUrl(samplePoster), content_loc: publicUrl(sampleMovie),
       duration: sampleSeconds, publication_date: sampleDate,
     }] }),
     ...details,

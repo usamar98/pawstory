@@ -3,12 +3,17 @@
 import Image from "next/image";
 import { useId, useRef } from "react";
 import { Film, PawPrint } from "lucide-react";
+import { cinemaArt, cinemaPoster } from "@/lib/cinema-art";
 import { styles, type Locale } from "@/lib/core";
 import { phrase, styleName } from "@/lib/messages";
 import { storyChoices, giftArt, isGiftStory, hasPreset, narrators, newProfile, promptLimit, promptMin, sharedMovie, validStory, type Adventure, type MovieChoice, type MovieProfile } from "@/lib/movie";
 import { adventureName, movieTitle, movieWord, synopsis } from "@/lib/movie-copy";
 
-export function conceptArt(key: Adventure) {
+export function conceptArt(key: Adventure, realistic = false) {
+  if (realistic) {
+    if (key in cinemaArt) return cinemaPoster(key as keyof typeof cinemaArt);
+    return key === "world" ? "/cinema/kit-harbor.webp" : "/cinema/pup-post.webp";
+  }
   const image = isGiftStory(key) ? giftArt[key] : key === "letter" ? "watercolor" : key === "world" ? "milo-coast" :
     key === "royal" ? "cinematic" : key === "original" ? "classic" : key;
   return "/art/" + image + ".webp";
@@ -72,15 +77,15 @@ function Profile({ profile, change, species }: { profile: MovieProfile; change: 
       {storyChoices.map(item => <label key={item}>
         <input type="radio" name="movie-adventure" value={item} checked={adventure === item}
           onChange={() => change({ ...profile, adventure: item })} />
-        <Image alt="" width={124} height={80} src={conceptArt(item)} />
+        <Image alt="" width={124} height={80} src={conceptArt(item, profile.style === "realistic")} />
         <span>{adventureName(locale, item)}</span>
       </label>)}
     </fieldset>
     {hasPreset(adventure) && !profile.idea.trim() && <p className="story-teaser" aria-live="polite">{synopsis(profile)}</p>}
     <label className="movie-format">{phrase(locale, "style")}
       <select name="movie-style" value={profile.style} onChange={e => change({ ...profile, style: e.target.value as MovieProfile["style"] })}>
-        {styles.map(style => <option key={style} value={style}>{styleName(locale, style)}</option>)}
         <option value="realistic">{movieWord(locale, "real")}</option>
+        {styles.map(style => <option key={style} value={style}>{styleName(locale, style)}</option>)}
       </select>
     </label>
   </>;

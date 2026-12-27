@@ -14,7 +14,7 @@ const words = {
   story: ["Story movie","Abenteuerfilm","Film narratif","Filme com história","Película con historia"],
   choose: ["Choose your adventure","Wähle dein Abenteuer","Choisis ton aventure","Escolha sua aventura","Elige tu aventura"],
   classic: ["Simple movement","Einfache Bewegung","Mouvement simple","Movimento simples","Movimiento sencillo"],
-  real: ["Live-action look","Realfilm-Look","Rendu réaliste","Visual realista","Estilo realista"],
+  real: ["Cinematic realism","Realistischer Kinolook","Réalisme cinématographique","Realismo cinematográfico","Realismo cinematográfico"],
   toy: ["Favorite toy","Lieblingsspielzeug","Jouet préféré","Brinquedo favorito","Juguete favorito"],
   owner: ["Your first name","Dein Vorname","Ton prénom","Seu primeiro nome","Tu nombre"],
   voice: ["AI narration","KI-Erzählstimme","Narration par IA","Narração por IA","Narración por IA"],
@@ -39,11 +39,12 @@ const words = {
     "Ton idée sera intégrée à l’aventure choisie.",
     "Sua ideia vai fazer parte da aventura escolhida.",
     "Tu idea formará parte de la aventura elegida."],
-  promptExample: ["Milo follows a tiny squeak across the rooftops and finds his rubber duck stuck under the sofa.",
-    "Milo folgt einem leisen Quietschen über die Dächer und findet seine Gummiente unter dem Sofa.",
-    "Milo suit un petit couinement de toit en toit et retrouve son canard en plastique coincé sous le canapé.",
-    "Milo segue um barulhinho pelos telhados e encontra seu patinho de borracha preso embaixo do sofá.",
-    "Milo sigue un chillido por los tejados y encuentra a su patito de hule atrapado debajo del sofá.", "Milo oye un chillido, salta de tejado en tejado y encuentra su patito de goma bajo el sofá."],
+  promptExample: ["Milo finds a lost duckling by a pond, slows down and leads it back to its mother.",
+    "Milo entdeckt ein verirrtes Entenküken am Teich, wird langsamer und führt es zurück zu seiner Mutter.",
+    "Milo trouve un caneton égaré au bord de l’étang, ralentit et le ramène à sa maman.",
+    "Milo encontra um patinho perdido à beira do lago, diminui o passo e o leva de volta à mãe.",
+    "Milo encuentra un patito perdido junto al estanque, baja el paso y lo guía hasta su mamá.",
+    "Milo encuentra un patito perdido junto al estanque, reduce el paso y lo acompaña hasta su madre."],
   shared: ["Your movie follows the same adventure, with the title and artwork from your comic. The book is created first.",
     "Dein Film erzählt dieselbe Geschichte mit Titel und Bildern aus deinem Comic. Das Buch entsteht zuerst.",
     "Le film reprend l’histoire, le titre et les illustrations de ta BD. Le livre est créé en premier.",
@@ -110,6 +111,15 @@ const synopses: Record<Exclude<Adventure, "original" | "heaven">, Translations> 
   world: ["Three stops, three clues and a surprise back home.","Drei Orte, drei Hinweise und eine Überraschung zu Hause.","Trois escales, trois indices et une surprise à la maison.","Três paradas, três pistas e uma surpresa em casa.","Tres destinos, tres pistas y una sorpresa en casa."],
   letter: ["The little everyday things your pet would thank you for.","Wofür dir dein Tier jeden Tag danken würde.","Ces petits gestes pour lesquels ton animal te remercierait.","As pequenas coisas que seu pet agradeceria.","Las pequeñas cosas que tu mascota te agradecería."],
 };
+const liveSynopses: Partial<Record<Adventure, Translations>> = {
+  "golden-butterfly": ["A butterfly caught between two stems needs a gentle paw.", "Ein Schmetterling steckt zwischen zwei Halmen fest. Eine sanfte Pfote hilft.", "Un papillon pris entre deux tiges attend un petit coup de patte.", "Uma borboleta presa entre dois galhos precisa de uma patinha amiga.", "Una mariposa atrapada entre dos tallos necesita una patita amiga."],
+  "by-your-side": ["A favorite toy brings two old friends closer.", "Ein Lieblingsspielzeug bringt zwei alte Freunde zusammen.", "Un jouet préféré rapproche deux vieux amis.", "Um brinquedo querido aproxima dois velhos amigos.", "Un juguete favorito acerca a dos viejos amigos."],
+  "space-explorer": ["A little toy rocket is missing a passenger.", "Einer kleinen Spielzeugrakete fehlt ein Passagier.", "Il manque un passager à la fusée miniature.", "Falta um passageiro no foguete de brinquedo.", "Al cohete de juguete le falta un pasajero."],
+  world: ["A tiny globe rolls past a hidden treasure.", "Ein kleiner Globus rollt an einem versteckten Schatz vorbei.", "Un petit globe roule près d’un trésor caché.", "Um pequeno globo rola perto de um tesouro escondido.", "Un pequeño globo terráqueo rueda junto a un tesoro escondido."],
+};
 export function synopsis(profile: MovieProfile) {
-  return profile.idea.trim() || (profile.adventure === "original" || profile.adventure === "heaven" ? "" : translated(profile.locale, synopses[profile.adventure]));
+  const { adventure, idea, locale, style } = profile;
+  if (idea.trim() || adventure === "original" || adventure === "heaven") return idea.trim();
+  const live = style === "realistic" && liveSynopses[adventure];
+  return translated(locale, live || synopses[adventure]);
 }

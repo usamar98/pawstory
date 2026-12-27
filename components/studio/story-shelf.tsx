@@ -83,14 +83,16 @@ export function StoryShelf({ locale, species, films, select }: ShelfProps) {
       {films.map((item, i) => {
         const name = filmTitle(locale, item);
         return <article key={item.id} className={i === 0 ? "cinema-feature" : undefined}>
-          <button type="button" className="cinema-preview" aria-haspopup="dialog"
-            aria-label={cinema(locale, "play") + " · " + name + " · 0:30"} onClick={() => preview(item)}>
-            <Image src={path + item.id + ".webp"} unoptimized alt="" width={540} height={960}/>
+          <button type="button" className="cinema-preview" aria-label={cinema(locale, "create") + " · " + name}
+            onClick={() => select(item)}>
+            <Image src={"/cinema/" + item.id + ".webp"} unoptimized alt="" width={300} height={375}/>
             {i === 0 && <span className="cinema-category"><Sparkles size={13} aria-hidden="true"/>{phrase(locale, "recommended")}</span>}
-            <span className="cinema-play"><Play/></span>
-            <span className="cinema-runtime">0:30</span>
           </button>
           <h3>{name}</h3>
+          <button type="button" className="cinema-board" aria-haspopup="dialog"
+            aria-label={cinema(locale, "board") + " · " + name} onClick={() => preview(item)}>
+            <Play size={13} fill="currentColor" aria-hidden="true"/>{cinema(locale, "board")}
+          </button>
           <button className="cinema-create" type="button" data-film={item.id} onClick={() => select(item)}>
             {cinema(locale, "create")}<ArrowRight size={15}/>
           </button>
@@ -101,7 +103,7 @@ export function StoryShelf({ locale, species, films, select }: ShelfProps) {
       onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
       <div className="story-player">
         <div className="story-player-header">
-          <strong>{title}</strong>
+          <strong>{cinema(locale,"board")} · {title}</strong>
           <button type="button" onClick={() => dialog.current?.close()} aria-label={cinema(locale, "closePreview")}><X size={21}/></button>
         </div>
         <div className="story-picture">

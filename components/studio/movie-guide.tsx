@@ -8,14 +8,16 @@ import { guide, type GuideLabel } from "@/lib/guide-copy";
 import { cinema, type CinemaLabel } from "@/lib/cinema-copy";
 import { phrase, traitName, type PhraseKey } from "@/lib/messages";
 import { storyChoices, newProfile, occasions, recipients, validStory, isActiveAdventure, type Adventure, type GiftDetails, type MovieProfile } from "@/lib/movie";
-import { featuredFilms, filmTitle, findFilm, fitsPet, type ConceptId } from "@/lib/occasion-films";
+import { featuredFilms, filmTitle, findFilm, fitsPet, premieres, type ConceptId } from "@/lib/occasion-films";
 import { type MovieExtras } from "@/lib/movie-extras";
-import { adventureName, movieTitle } from "@/lib/movie-copy";
+import { adventureName, movieTitle, movieWord } from "@/lib/movie-copy";
 import { editorText } from "@/lib/marketing/video-editor";
 import { IdeaField } from "./story-controls";
 import { PhotoPoster } from "./photo-poster";
 import { VideoStarter, type VideoStore } from "./bundle-video";
 import { VideoMaker } from "./video-maker";
+import { StoryTrailer } from "@/components/marketing/story-trailer";
+import { videoCopy } from "@/lib/marketing/video-copy";
 import { StoryShelf } from "./story-shelf";
 import type { PetLook } from "@/lib/pet-look";
 import { BreedPicker } from "./breed-picker";
@@ -31,7 +33,7 @@ type Props = {
   session: ProgressSession; restart: () => void; pet: Pet & { photos: MovieProgress["pet"]["photos"] };
   update: (changes: Partial<Pet>) => void; lead?: { file: File; url: string };
   permission: boolean; upload: ReactNode; error: ReactNode;
-  adventure?: Adventure; choose: (choice: Adventure) => void; idea: string; prompt: (idea: string) => void;
+  adventure?: Adventure; choose: (choice: Adventure | undefined) => void; idea: string; prompt: (idea: string) => void;
 };
 
 // Keep the photo and answers in MovieGuide and Wizard if a single question
@@ -69,6 +71,7 @@ export function MovieGuide({ locale, admin, store, session, restart, busy, pet, 
   const [breed, setBreed] = useState(saved?.breed ?? "");
   const [look, setLook] = useState<PetLook>(saved?.look ?? {});
   const [message, setMessage] = useState(saved?.message ?? "");
+  const [customScene, setCustomScene] = useState(saved?.customScene ?? false);
   const [changing, changePhoto] = useState(saved?.changing ?? false);
   const [extras, setExtras] = useState<MovieExtras>(saved?.extras ?? { photos: false, films: [] });
   const [review, setReview] = useState<MovieReview | undefined>(saved?.review);
@@ -80,12 +83,12 @@ export function MovieGuide({ locale, admin, store, session, restart, busy, pet, 
   const top = useRef<HTMLDivElement>(null);
   const key = steps[position];
   const snapshot = useMemo<MovieProgress>(() => ({
-    step:key, changing, recipient, occasion, concept, idea, permission, gender, birthDate,
+    step:key, customScene, changing, recipient, occasion, concept, idea, permission, gender, birthDate,
     adventure:adventure && isActiveAdventure(adventure) ? adventure : undefined,
     breed, look, message, extras, review,
     pet: { species:pet.species, name:pet.name, traits:pet.traits, habits:pet.habits, memory:pet.memory,
       photos:pet.photos.map(({ file, quality, pinned }) => ({ file, quality, pinned })) },
-  }), [key, changing, recipient, occasion, adventure, concept, idea, permission, gender, birthDate, breed,
+  }), [key, customScene, changing, recipient, occasion, adventure, concept, idea, permission, gender, birthDate, breed,
     look, message, extras, review, pet]);
   useEffect(() => {
     if (!session.storage || !touched || finished || clearing) return;
@@ -104,7 +107,8 @@ export function MovieGuide({ locale, admin, store, session, restart, busy, pet, 
   const t = (id: PhraseKey) => phrase(locale, id);
   const g = (id: GuideLabel) => guide(locale, id).replace("{pet}", () => name);
   const c = (id: CinemaLabel) => cinema(locale, id, name);
-  const title = key === "about" ? c(pet.species === "dog" ? "dogAbout" : "catAbout")
+  const writing = key === "story" && customScene;
+  const title = writing ? c("action") : key === "about" ? c(pet.species === "dog" ? "dogAbout" : "catAbout")
     : key === "breed" || key === "look" || key === "onSet" || key === "extras" || key === "summary" ? c(key) : g(key);
   const progressLabel = admin
     ? key === "onSet" ? c("adminPreview") : t("adminTestNote")
@@ -122,6 +126,8 @@ export function MovieGuide({ locale, admin, store, session, restart, busy, pet, 
     }
   }
   const selected = findFilm(concept);
+  const storyCover = premieres.find(f => f.id === concept);
+  const coverPath = storyCover ? "/cinema/" + storyCover.id : "/teasers/" + pet.species + "/" + (concept ?? "star");
   const gift = recipient && occasion && { recipient, occasion, message: message.trim() };
   const profile: MovieProfile = { ...newProfile(locale), style: "realistic", look: Object.values(look).some(Boolean) ? look : undefined, adventure: adventure ?? "original", idea, name, gift, gender,
     concept, birthDate: birthDate || undefined, breed: breed.trim() || undefined, species: pet.species,
@@ -134,8 +140,8 @@ export function MovieGuide({ locale, admin, store, session, restart, busy, pet, 
   const count = steps.length;
   // Keep browser navigation and the on-screen Back button on the same history.
   // A stale forward entry must never skip an answer removed by the customer.
-  const lastAllowed = !recipient ? steps.indexOf("recipient") : !occasion ? steps.indexOf("occasion")
-    : !validStory(adventure, idea) ? steps.indexOf("story") : !lead || !permission ? steps.indexOf("photo")
+  const lastAllowed = !lead || !permission ? steps.indexOf("photo") : !occasion ? steps.indexOf("occasion")
+    : !validStory(adventure, idea) ? steps.indexOf("story") : !recipient ? steps.indexOf("recipient")
     : !name ? steps.indexOf("about") : count - 1;
   function go(step: number, editPhoto = false) {
     if (busy || step < 0 || step >= count) return;
@@ -184,6 +190,18 @@ export function MovieGuide({ locale, admin, store, session, restart, busy, pet, 
     setConcept(id);
     setExtras(prev => ({ ...prev, films: prev.films.filter(f => f !== id) }));
   }
+  function writeScene() {
+    select("original");
+    setCustomScene(true);
+    if (key === "occasion") {
+      if (occasion !== "other") setReview(undefined);
+      setOccasion("other");
+      go(position + 1);
+    } else {
+      top.current?.focus({ preventScroll: true });
+      top.current?.scrollIntoView({ block: "start" });
+    }
+  }
   const next = () => {
     if (!ready) return;
     if (changing && key === "photo") previous();
@@ -213,6 +231,7 @@ export function MovieGuide({ locale, admin, store, session, restart, busy, pet, 
       {back}<VideoMaker locale={locale} text={editorText(locale)} adminTest={admin} tier="short" started={false} sample={null} guided={draft} />
     </> : <VideoStarter locale={locale} admin={!!admin} store={store} sample={null} guided={draft}/> :
     <MovieQuestion key={key} locale={locale} back={position > 0 && back} onContinue={autoNext ? undefined : next}>
+      {key === "species" && <p className="cinema-look"><Clapperboard size={16}/>{movieWord(locale, "real")}</p>}
       {key === "species" && <div className="cinema-stars">
         {(["dog","cat"] as const).map(id => <button key={id} type="button" data-species={id} onClick={() => {
           if (pet.species !== id) {
@@ -223,12 +242,12 @@ export function MovieGuide({ locale, admin, store, session, restart, busy, pet, 
           }
           go(position + 1);
         }}>
-          <Image src={"/teasers/"+id+"/star.webp"} width={480} height={600} alt="" unoptimized priority/>
+          <Image src={id === "dog" ? "/cinema/pup-pond.webp" : "/cinema/kit-rose.webp"} width={480} height={600} alt="" unoptimized priority/>
           <span>{t(id)}<ArrowRight size={19} aria-hidden="true"/></span>
         </button>)}
       </div>}
-      {key === "recipient" && adventure && adventure !== "original" && <p className="story-picked">
-        <Image unoptimized src={"/teasers/"+pet.species+"/"+(selected?.id ?? "star")+".webp"} alt="" width={44} height={44}/>{selected ? filmTitle(locale, selected) : adventureName(locale, adventure)}
+      {(key === "photo" || key === "recipient") && adventure && adventure !== "original" && <p className="story-picked">
+        <Image unoptimized src={coverPath + ".webp"} alt="" width={44} height={44}/>{selected ? filmTitle(locale, selected) : adventureName(locale, adventure)}
       </p>}
       {(key === "recipient" || key === "occasion") && <div className="story-answers">
         {(key === "recipient" ? recipients : occasions).map(id => {
@@ -237,7 +256,12 @@ export function MovieGuide({ locale, admin, store, session, restart, busy, pet, 
             onClick={() => {
               if (id === "myself" || id === "partner" || id === "family" || id === "friend") setRecipient(id);
               else {
-                if (occasion && id !== occasion && concept) { select("original"); setExtras({ photos: false, films: [] }); }
+                setCustomScene(false);
+                if (adventure === "original" || (occasion && id !== occasion && concept)) {
+                  // A previous prompt or a different occasion must not silently choose a story.
+                  choose(undefined);
+                  setConcept(undefined);
+                }
                 if (occasion !== id) setReview(undefined);
                 setOccasion(id);
               }
@@ -245,8 +269,20 @@ export function MovieGuide({ locale, admin, store, session, restart, busy, pet, 
             }}><Icon/>{g(id)}<ArrowRight size={17}/></button>;
         })}
       </div>}
-      {key === "story" && occasion && <>
+      {key === "occasion" && <button className="cinema-own" type="button" data-own-idea onClick={writeScene}>
+        <Sparkles size={18}/>{c("own")}<ArrowRight size={17}/>
+      </button>}
+      {key === "story" && occasion && <StoryTrailer compact locale={locale} title={videoCopy[locale].sample}
+        watch={movieWord(locale,"real")} close={c("closePreview")}/>}
+      {key === "story" && occasion && writing && <>
+        <p className="story-help">{c("tip")}</p>
+        <IdeaField locale={locale} adventure="original" value={idea} change={prompt} onPromptOnly={() => select("original")}/>
+      </>}
+      {key === "story" && occasion && !writing && <>
         <p className="story-help">{c("watch")}</p>
+        <button className="cinema-own" type="button" data-own-idea onClick={writeScene}>
+          <Sparkles size={18}/>{c("own")}<ArrowRight size={17}/>
+        </button>
         <StoryShelf locale={locale} species={pet.species} films={featuredFilms(pet.species, occasion)}
           select={film => { select(film.adventure, film.id); go(position + 1); }}/>
         <p className="cinema-info">{c("previewInfo")}</p>
@@ -291,13 +327,14 @@ export function MovieGuide({ locale, admin, store, session, restart, busy, pet, 
         </div>
         <div className="cinema-copy">
           <h3>{movieTitle(profile)}</h3>
+          {idea.trim() && <p className="cinema-idea">{idea.trim()}</p>}
           <div className="cinema-poster-price">
             <span>{t("payOnce")}</span>
             <strong>{formatUSD(locale, usdPrices.video)}</strong>
           </div>
           {admin && <p className="cinema-admin-note"><Info size={17} aria-hidden="true"/>{c("adminPriceNote")}</p>}
           <ul>
-            {[c("starring"), t("videoExtras"), c("gift"), c("downloadFormat")].map(benefit =>
+            {[c("starring"), movieWord(locale, "real"), t("videoExtras"), c("gift"), c("downloadFormat")].map(benefit =>
               <li key={benefit}><Check size={17} aria-hidden="true"/>{benefit}</li>)}
           </ul>
         </div>
