@@ -123,7 +123,7 @@ async function launch(task: Task) {
       : [adaptation ? Buffer.alloc(0) : Buffer.from(await readPrivate(groupSize ? groupArtwork(order.project_id) : await videoReference(order.project_id, video.pet)))];
     const { id: filmId, motion, duration, ratio, customMotion, music } = video;
     await beginFilm(owner, ip, { id: filmId, orderId, motion, duration, ratio, customMotion, story: video.story, extras: terms.extras, groupSize, index: 0 },
-      tier, photo, music, adminOrder, others);
+      tier, photo, music, adminOrder, others, true);
   } catch (error) {
     // Only retry admission. Once a job may have reached fal the fulfillment
     // claim remains authoritative. A confirmed rejection permits manual retry.

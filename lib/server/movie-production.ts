@@ -6,6 +6,7 @@ import { orderTerms } from "./order-offer";
 import { edition } from "./regional-locale";
 import { GenerationError } from "@/lib/generation/config";
 import { privateFalAsset, readFalResult, submitFal } from "@/lib/generation/fal";
+import { lockedScript, motionFilm, submitEdit } from "@/lib/generation/motion";
 import { liveLook } from "@/lib/generation/cinematic";
 import { imageProvider } from "@/lib/generation/images";
 import type { QueueReceipt } from "@/lib/generation/schemas";
@@ -82,8 +83,11 @@ export async function produce(plan: VideoPlan, count: number, photo: Buffer, oth
     return { ...profile, concept: id, adventure: film.adventure, idea: "",
       gift: profile.gift && { ...profile.gift, occasion: film.occasion } };
   });
-  const stories = await Promise.all([source, ...extras].map(entry => writeMovie(count, entry)));
-  const scripts = stories.map(({ title, locale, shots, continuity }) => ({
+  const selected = motionFilm(profile,plan.duration);
+  const stories = await Promise.all([source, ...extras].map((entry,index) =>
+    selected && profile && !index ? lockedScript(selected,profile) : writeMovie(count, entry)));
+  const scripts = stories.map(({ title, locale, shots, continuity },index) => ({
+    ...(selected && !index && { star:profile!.name, framing:plan.ratio }),
     voice, subtitles, title, locale, ...(continuity && { continuous: true }), lines: shots.map(shot => shot.line),
   }));
   const shots = stories.flatMap(story => story.shots);
@@ -97,6 +101,7 @@ export async function produce(plan: VideoPlan, count: number, photo: Buffer, oth
   const dimensions = profile && plan.ratio === "auto" ? await sharp(photo).metadata() : undefined;
   const portrait = dimensions ? dimensions.height > dimensions.width : plan.ratio === "9:16";
   const visuals = shots.map(async ({ scene, action }, index) => {
+    if (selected && index < count) return submitEdit(selected.id, index, photo, undefined, profile?.look);
     if (art) return submitShot(art[index], { ...plan, index }, action);
     const filmIndex = Math.floor(index / count);
     const { continuity, shots: sequence } = stories[filmIndex];

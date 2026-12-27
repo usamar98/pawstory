@@ -6,6 +6,7 @@ import { productionTier, type VideoTier } from "@/lib/marketing/movie-plans";
 import { filmSpec, includedDurations, sceneCount, type MovieSource, type VideoCapacity, type VideoPlan } from "@/lib/video";
 import { adminVideoPrefix, budgetSnapshot, paidVideoPrefix, utcDay, windowHits, withSpendLock } from "./ai-budget";
 import { integerSetting, oneDay, videoCents, videoDailyKey } from "./config";
+import { motionFilm } from "@/lib/generation/motion";
 import { db, runtimeSettings } from "./db";
 import { checkFalCredits, falBalanceCents } from "./fal-balance";
 import { isId, keyedHash, rateLimit, RequestError } from "./security";
@@ -45,8 +46,17 @@ async function availableScenes(limits: Limits, day: string) {
   return Math.floor((await budgetSnapshot(limits, day)).remaining / videoCents);
 }
 
+// Kling O3 Pro editing costs $0.168 per second. Round up to the
+// existing ten-cent accounting unit and include a visual review allowance.
+const editCents = 168;
+const reviewCents = () => Math.max(8, 2 * llmEstimateCents("comic"));
 export function movieBudget(duration: VideoPlan["duration"], mode?: string) {
   const { count, cents } = filmSpec(duration, !!mode);
+  if (duration === "30" && mode?.startsWith("reference")) {
+    const total = count * editCents + reviewCents() + (mode.endsWith("voice") ? count * 2 : 0);
+    const units = Math.ceil(total / videoCents);
+    return { count, units, scene: units * videoCents / count };
+  }
   const extra = mode ? storyCost(count, mode.endsWith("voice"), mode.startsWith("solo"), imageEstimateCents("standard"), llmEstimateCents("comic")) : 0;
   const units = Math.ceil((count * cents + extra) / videoCents);
   return { count, units, scene: units * videoCents / count };
@@ -87,7 +97,10 @@ async function paidFilmUnits(limits: Limits, day: string) {
 
 export function filmUnits(plan: Pick<VideoPlan, "duration" | "story" | "extras">) {
   const mode = plan.story && ((plan.story.profile ? "solo" : "book") + (plan.story.voice === "off" ? "" : "-voice"));
-  return movieBudget(plan.duration, mode).units * (1 + (plan.extras?.films.length ?? 0)) +
+  const primary = motionFilm(plan.story?.profile,plan.duration)
+    ? plan.story?.voice === "off" ? "reference" : "reference-voice" : mode;
+  return movieBudget(plan.duration, primary).units +
+    movieBudget(plan.duration, mode).units * (plan.extras?.films.length ?? 0) +
     (plan.extras?.photos ? Math.ceil(photoPackSize * imageEstimateCents("standard") / videoCents) : 0);
 }
 
@@ -112,6 +125,28 @@ export async function reserveFilm(owner: string, ip: string, plan: VideoPlan, ti
       rate_key: key, window_seconds: oneDay, window_started_at: day + "T00:00:00Z", hits: needed,
     });
     if (error?.code === "23505") throw new RequestError("sceneReplay", 429);
+    if (error) throw error;
+  });
+}
+
+// A repair is part of an already claimed film. It never creates another
+// customer allowance, Stripe charge, or full-film submission. The unique
+// reservation also blocks a stale worker from submitting the same repair.
+export async function reserveRevision(receipt: number, attempt: number, count: number, admin: boolean) {
+  const limits = await runtimeSettings();
+  if (limits.paused) throw new RequestError("paused", 503);
+  const units = Math.ceil((count * editCents + reviewCents()) / videoCents);
+  if (admin && count) await checkFalCredits(count * editCents);
+  const day = utcDay();
+  const key = (admin ? adminVideoPrefix : paidVideoPrefix) + keyedHash("film-review", receipt + "/" + attempt);
+  await withSpendLock(async () => {
+    const free = admin ? await availableScenes(limits,day) : await paidFilmUnits(limits,day);
+    if (free < units) throw new RequestError(admin ? "adminBudget" : "capacity", 429);
+    if (day !== utcDay()) throw new RequestError("budgetBusy",503);
+    const {error} = await db().from("rate_limit_windows").insert({
+      rate_key:key, window_seconds:oneDay, window_started_at:day+"T00:00:00Z", hits:units,
+    });
+    if (error?.code === "23505") throw new RequestError("sceneReplay",429);
     if (error) throw error;
   });
 }

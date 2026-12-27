@@ -45,7 +45,7 @@ export type FilmChoice = {
   id: string; duration: (typeof supportedFilms)[number]; ratio: VideoRatio; motion: VideoMotion;
   story?: MovieChoice; customMotion?: string; pet: number; music: VideoMusic; permission: true;
 };
-export type BundleProgress = "included" | "scheduled" | "rendering" | "ready" | "expired" | "retry";
+export type BundleProgress = "included" | "scheduled" | "rendering" | "ready" | "expired" | "qualityHold" | "retry";
 export const sceneSeconds = 5;
 export const sceneCount = (duration: VideoDuration) => Number(duration) / sceneSeconds;
 export type MovieSource = { orderId: string; adminTest?: never } | { adminTest: string; orderId?: never };

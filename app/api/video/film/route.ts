@@ -7,7 +7,7 @@ import { errorResponse, isId, noStore, RequestError, session } from "@/lib/serve
 import { movieSource } from "@/lib/server/video-budget";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 130;
 
 export async function GET(request: Request) {
   try {

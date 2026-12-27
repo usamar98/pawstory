@@ -1,7 +1,7 @@
 import { brandName } from "@/lib/brand";
 import { runGeneration } from "@/lib/generation/runner";
 import { hasDatabase, setting } from "@/lib/server/config";
-import { removePrivate, rpc } from "@/lib/server/db";
+import { cleanFilmReferences, removePrivate, rpc } from "@/lib/server/db";
 import { deliverMarketingPurchases } from "@/lib/server/meta";
 import { startBundleFilms } from "@/lib/server/bundle-video";
 import { sweepFilms } from "@/lib/server/film";
@@ -25,7 +25,7 @@ async function cleanPhotos() {
 async function runMaintenance(started: number) {
   const work: Promise<unknown>[] = [cleanPhotos(), startBundleFilms(), sweepFilms(), deliverMarketingPurchases().catch(() => console.warn("Marketing delivery unavailable"))];
   // Run across two nearby ticks so ordinary scheduler jitter does not skip all cleanup.
-  if (Math.floor(started / 60_000) % 10 < 2) work.push(rpc("cleanup_database_ephemera", {}));
+  if (Math.floor(started / 60_000) % 10 < 2) work.push(rpc("cleanup_database_ephemera", {}), cleanFilmReferences());
   const settled = await Promise.allSettled(work);
   return settled.every((result) => result.status === "fulfilled");
 }

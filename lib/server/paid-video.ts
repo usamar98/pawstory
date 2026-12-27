@@ -62,6 +62,7 @@ export async function videoProgress(orderId: string): Promise<BundleProgress> {
     .eq("dedupe_key", key(orderId, 0)).maybeSingle();
   if (error) throw error;
   if (data?.event_name === "video_expired") return "expired";
+  if (data?.event_name === "video_review_failed") return "qualityHold";
   if (["video_ready", "video_complete", "video_delivered"].includes(data?.event_name)) return "ready";
   if (data?.event_name === "video_rendering") return "rendering";
   if (data?.event_name === "video_pending" && Date.parse(data.created_at) >= Date.parse(staleBefore())) return "scheduled";

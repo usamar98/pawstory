@@ -2,7 +2,7 @@
 
 ## Step 4 live action films
 
-Each preview is an editorial example made from a single camera shot. It has an original short story, a timed edit, colour grading, a music mix, and narration and captions in six locales. The footage is only used for the preview. Orders use the customer's own pet photo and the selected premise.
+Each preview is an editorial example made from a single camera shot. It has an original short story, a timed edit, colour grading, a music mix, and narration and captions in six locales. For a personalized order, three silent segments of the edited footage guide the movement, framing and story. The video model uses the customer's pet photo for the lead animal. Sampled frames from the preview are also used to check the result.
 
 The links below identify the original footage under the [Pexels License](https://www.pexels.com/license/) or [Mixkit Stock Video Free License](https://mixkit.co/license/#videoFree). No source audio is used. The two initial films use original music and effects created with Sound. Other scores are excerpts from the existing MyPawStory music library. Narration was produced offline using Kokoro and the German Thorsten voice. The characters and dialogue are fictional.
 

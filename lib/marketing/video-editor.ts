@@ -1,3 +1,4 @@
+import { qualityHold } from "../cinema-copy";
 import { translated, type Translations, type Locale } from "../core";
 
 const labels = {
@@ -259,6 +260,7 @@ const labels = {
     "Escolha uma foto nítida em JPG, PNG ou WebP de até 25 MB.",
     "Elige una foto clara en JPG, PNG o WebP de hasta 25 MB.",
   ],
+  qualityHold,
   failed: [
     "The AI couldn’t finish this video. Try a clear photo of one pet without people in the frame.",
     "Die KI konnte das Video nicht erstellen. Versuche es mit einem klaren Foto eines einzelnen Tiers ohne Menschen.",

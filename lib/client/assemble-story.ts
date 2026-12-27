@@ -98,7 +98,8 @@ export async function assembleStory(script: Screenplay, count: number, read: Rea
   try {
     const track = await first.getPrimaryVideoTrack();
     if (!track) throw new Error("Missing video");
-    const landscape = await track.getDisplayWidth() >= await track.getDisplayHeight();
+    const landscape = script.framing === "16:9" || (script.framing !== "9:16" &&
+      await track.getDisplayWidth() >= await track.getDisplayHeight());
     canvas.width = landscape ? 1920 : 1080;
     canvas.height = landscape ? 1080 : 1920;
   } finally { first.dispose(); }
@@ -149,7 +150,7 @@ export async function assembleStory(script: Screenplay, count: number, read: Rea
             ctx.fillStyle = "rgba(20,12,22," + (1 - fade / .25) + ")";
             ctx.fillRect(0, 0, canvas.width, canvas.height);
           }
-          if (i === 0 && time > .15 && time < 3.5) label(ctx, script.title, .16, true);
+          if (i === 0 && time > .15 && time < 3.5) label(ctx, script.star ? script.title + " · " + script.star : script.title, .16, true);
           if (script.subtitles && time >= (mixdown?.start ?? .65) - .1 && time <= Math.max(4.5, (mixdown?.end ?? 9.4) + .25))
             label(ctx, script.lines[i], .83);
           if (final && time >= 7.8) label(ctx, movieWord(script.locale, "end") + " · " + brandName +

@@ -513,6 +513,10 @@ test("cron authenticates before claiming work and settles generation and photo c
   let generationSettled = false;
   let removed = false;
   let photosSettled = false;
+  let abandoned = false;
+  // Exercise the ten-minute cleanup branch even when run between ticks.
+  const now = Math.floor(Date.now() / 600_000) * 600_000;
+  t.mock.method(Date, "now", () => now);
   t.mock.method(globalThis, "fetch", async (input: URL | RequestInfo, init?: RequestInit) => {
     const request = new Request(input, init);
     const url = new URL(request.url);
@@ -538,9 +542,21 @@ test("cron authenticates before claiming work and settles generation and photo c
         return Response.json(true);
       }
       case "/rest/v1/rpc/claim_photo_cleanup": return Response.json([{ project_id: projectId, paths: [inputPhoto] }]);
+      case "/storage/v1/object/list/pawstory-private": {
+        assert.equal((await request.json()).prefix,"film-references");
+        const old = new Date(now - 90_000_000).toISOString();
+        return Response.json([{name:"700.jpg",created_at:old},{name:"701.jpg",created_at:new Date(now).toISOString()},
+          {name:"some-other-file.jpg",created_at:old},{name:"702.jpg",created_at:null}]);
+      }
       case "/storage/v1/object/pawstory-private": {
         assert.equal(request.method, "DELETE");
-        assert.deepEqual(await request.json(), { prefixes: [inputPhoto] });
+        const deletion = await request.json();
+        if (deletion.prefixes[0] === "film-references/700.jpg") {
+          assert.deepEqual(deletion.prefixes,["film-references/700.jpg"]);
+          abandoned = true;
+          return Response.json([]);
+        }
+        assert.deepEqual(deletion, { prefixes: [inputPhoto] });
         removed = true;
         return Response.json([]);
       }
@@ -560,5 +576,5 @@ test("cron authenticates before claiming work and settles generation and photo c
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "private, no-store");
   assert.deepEqual(await response.json(), { ok: true, processed: 1 });
-  assert.ok(generationSettled && photosSettled);
+  assert.ok(generationSettled && photosSettled && abandoned);
 });

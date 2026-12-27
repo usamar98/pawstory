@@ -2,7 +2,7 @@ import type { FilmStatus, VideoMusic, MovieSource, VideoCapacity, VideoPlan } fr
 
 export type VideoProgress = "queued" | "generating" | "receiving";
 export type VideoProblem = "orderRequired" | "adminRequired" | "videoUsed" | "badPhoto" | "badMotion" | "badMusic"
-  | "failed" | "limited" | "capacity" | "unavailable" | "unconfirmed" | "expired" | "interrupted" | "provider"
+  | "failed" | "qualityHold" | "limited" | "capacity" | "unavailable" | "unconfirmed" | "expired" | "interrupted" | "provider"
   | "storage" | "busy" | "exportFailed" | "adminBudget" | "falCredits" | "sessionLimit" | "networkLimit"
   | "burstLimit" | "sceneReplay" | "generationPaused" | "planDisabled" | "budgetBusy";
 export class VideoError extends Error {
@@ -96,11 +96,11 @@ async function filmResponse(source: MovieSource, signal: AbortSignal, id?: strin
   for (let attempt = 0; ; attempt++) {
     try {
       const response = await fetch("/api/video/film", {
-        headers, cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(65_000)]),
+        headers, cache: "no-store", signal: AbortSignal.any([signal, AbortSignal.timeout(scene === undefined ? 135_000 : 65_000)]),
       });
       if (response.status === 403) throw new VideoError(source.adminTest ? "adminRequired" : "orderRequired");
       if (response.status === 404 || response.status === 410) throw new VideoError("expired");
-      if (response.status === 422) throw new VideoError("failed");
+      if (response.status === 422) throw new VideoError((await response.json().catch(() => null))?.error === "qualityHold" ? "qualityHold" : "failed");
       if (response.ok) return response;
       throw new Error("retry");
     } catch (error) {

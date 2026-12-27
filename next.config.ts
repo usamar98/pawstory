@@ -6,12 +6,18 @@ const privateHeaders = [
   { key: "Referrer-Policy", value: "no-referrer" },
 ];
 
+const motionFiles = [
+  "./lib/generation/film-decoder.mjs", "./lib/generation/motion-frames/*.jpg",
+  "./node_modules/@ffmpeg/core/package.json", "./node_modules/@ffmpeg/core/dist/umd/ffmpeg-core.*",
+];
+
 const config: NextConfig = {
   poweredByHeader: false,
   outputFileTracingIncludes: {
     "/api/webhooks/fal-preview": ["./lib/generation/fonts/**/*"],
     "/api/preview": ["./lib/generation/fonts/**/*"],
-    "/api/cron": ["./lib/generation/fonts/**/*"],
+    "/api/cron": ["./lib/generation/fonts/**/*", ...motionFiles],
+    "/api/video/film": motionFiles,
     "/api/gift": ["./lib/generation/book-frames/*"],
     "/api/orders/*/asset": ["./lib/generation/book-frames/*"],
   },

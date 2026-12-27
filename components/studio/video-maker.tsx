@@ -4,6 +4,7 @@ import { phrase } from "@/lib/messages";
 import { brandName } from "@/lib/brand";
 import type { Locale } from "@/lib/core";
 import { movieLabels, type VideoTier } from "@/lib/marketing/movie-plans";
+import { premieres } from "@/lib/live-films";
 import { useVideoCapacity } from "./video-capacity";
 import Image from "next/image";
 import { Check, Download, Film, ImagePlus, LoaderCircle, LockKeyhole, Music2, X } from "lucide-react";
@@ -93,7 +94,7 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
   const { blocked, panel } = useVideoCapacity({
     locale, text: t, ...(adminTest === undefined ? { orderId } : { adminTest }),
     active: !generating && !restoring && !editing && partial && !draft?.batch && !draft?.ticket && (!used || !!draft),
-    mode: story && ((story.profile ? "solo" : "book") + (story.voice === "off" ? "" : "-voice")),
+    mode: story && ((story.profile && duration === "30" && premieres.some(f => f.id === story.profile?.concept) ? "reference" : story.profile ? "solo" : "book") + (story.voice === "off" ? "" : "-voice")),
     draft: draft?.plan.id, needed: total - done,
   });
 
@@ -204,6 +205,10 @@ export function VideoMaker({ locale, text: t, sample, orderId, adminTest, tier, 
     onClick={() => void run({ kind: "resume", id: draft.plan.id })}>
     {draft.ticket ? t.resume : partial ? t.continue : t.retryExport}
   </button></>;
+  if (problem === "qualityHold") return <div className="movie-controls" role="alert">
+    <p>{t.qualityHold}</p>
+    <a className="underline" href={`/${locale}/legal/contact`}>{phrase(locale,"contact")}</a>
+  </div>;
   if (!draft && (used || restoring)) return <div className="movie-maker">
     <div className="movie-controls" role="status">
       {problem ? t[problem] : restoring ? t.receiving : deleted ? t.deleted : t.videoUsed}

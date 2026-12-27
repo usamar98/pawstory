@@ -1,6 +1,16 @@
 import { translated, type Locale, type Translations } from "./core";
 
+export const qualityHold = [
+  "We couldn’t verify your film’s quality. Delivery is on hold. Please contact support with your order number.",
+  "Wir konnten die Qualität deines Films nicht bestätigen. Die Lieferung ist pausiert. Bitte kontaktiere den Support mit deiner Bestellnummer.",
+  "Nous n’avons pas pu valider la qualité du film. La livraison est suspendue. Contactez-nous avec votre numéro de commande.",
+  "Não conseguimos confirmar a qualidade do filme. A entrega está pausada. Fale com o suporte e informe o número do pedido.",
+  "No pudimos verificar la calidad de tu película. Pausamos la entrega. Contacta a soporte con tu número de pedido.",
+  "No hemos podido verificar la calidad de tu película. Hemos pausado la entrega. Contacta con nosotros con tu número de pedido.",
+] as const satisfies Translations;
+
 const labels = {
+  qualityHold,
   create: ["Create","Erstellen","Créer","Criar","Crear"],
   play: ["Play preview","Vorschau abspielen","Lire l’extrait","Ver prévia","Ver avance"],
   pause: ["Pause","Pause","Pause","Pausar","Pausar"],
@@ -14,12 +24,12 @@ const labels = {
     "Describe un objetivo, un lugar y un final. Planearemos la acción en una sola escena.",
     "Describe un objetivo, un lugar y un final. Planificaremos la acción en una sola escena."],
   previewInfo: [
-    "These previews use real footage. Your AI movie will star your pet. Details and movement can vary.",
-    "Die Vorschauen zeigen echte Aufnahmen. In deinem KI-Film spielt dein Tier die Hauptrolle. Details und Bewegungen können abweichen.",
-    "Ces extraits sont filmés avec de vrais animaux. Votre animal sera la vedette du film créé par IA. Les détails et les mouvements peuvent varier.",
-    "As prévias usam filmagens reais. Seu pet será a estrela do filme criado com IA. Os detalhes e movimentos podem variar.",
-    "Estos avances usan grabaciones reales. Tu mascota protagonizará la película creada con IA. Los detalles y movimientos pueden variar.",
-    "Estos avances son grabaciones reales. Tu mascota protagonizará la película creada con IA. Los detalles y los movimientos pueden variar."
+    "We use the action from this footage and your pet’s photo, then check the AI film before delivery. Appearance and movement can vary.",
+    "Wir nutzen die Bewegungen aus diesen Aufnahmen und das Foto deines Tiers. Wir prüfen den KI-Film vor der Lieferung. Aussehen und Bewegungen können abweichen.",
+    "Nous utilisons l’action de ces images et la photo de votre animal, puis vérifions le film IA avant livraison. L’apparence et les mouvements peuvent varier.",
+    "Usamos a ação destas cenas e a foto do seu pet e verificamos o filme de IA antes da entrega. A aparência e os movimentos podem variar.",
+    "Usamos las acciones de estas escenas y la foto de tu mascota. Revisamos la película con IA antes de entregarla. La apariencia y los movimientos pueden variar.",
+    "Usamos la acción de estas escenas y la foto de tu mascota. Revisamos la película de IA antes de entregártela. El aspecto y los movimientos pueden variar."
   ],
   closePreview: ["Close preview", "Vorschau schließen", "Fermer l’aperçu", "Fechar prévia", "Cerrar vista previa"],
   mute: ["Mute", "Ton aus", "Couper le son", "Silenciar", "Silenciar"],

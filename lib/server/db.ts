@@ -31,6 +31,17 @@ export async function signPrivate(path: string, seconds = 90, download?: string)
   return data.signedUrl;
 }
 
+// A direct test upload is normally removed immediately on review. Also
+// collect abandoned uploads (including interrupted job submissions).
+export async function cleanFilmReferences() {
+  const { data, error } = await db().storage.from(bucket).list("film-references", {
+    limit: 100, sortBy:{column:"created_at",order:"asc"},
+  });
+  if (error) throw error;
+  await removePrivate(data.filter(file => /^\d+\.jpg$/.test(file.name) &&
+    Date.parse(file.created_at ?? '') < Date.now() - 86_400_000).map(file => "film-references/" + file.name));
+}
+
 export async function removePrivate(paths: string[]) {
   for (let index = 0; index < paths.length; index += 100) {
     const { error } = await db().storage.from(bucket).remove(paths.slice(index, index + 100));

@@ -10,6 +10,7 @@ import { checkPhotoSelection } from "./check-photo-selection.mjs";
 import { checkPayments } from "./check-payments.mjs";
 import { checkBookDownloads } from "./check-book-downloads.mjs";
 import { hdFixture } from "./hd-fixture.mjs";
+import { checkReference } from "./check-reference.mjs";
 import { checkStoryMovie } from "./check-story-movie.mjs";
 import { checkAdminVideo } from "./check-admin-video.mjs";
 import { checkAdminBundle } from "./check-admin-bundle.mjs";
@@ -233,7 +234,9 @@ const browser = await chromium.launch({
 try {
   const { siteUrl } = await tsImport("../lib/brand.ts", import.meta.url);
   const { formatUSD } = await tsImport("../lib/core.ts", import.meta.url);
-  if (process.env.PAWSTORY_BROWSER_SUITE === "reel") {
+  if (process.env.PAWSTORY_BROWSER_SUITE === "reference") {
+    await checkReference(browser, dispatch, origin);
+  } else if (process.env.PAWSTORY_BROWSER_SUITE === "reel") {
     await checkReel(browser, dispatch, origin);
   } else if (process.env.PAWSTORY_BROWSER_SUITE === "progress") {
     await checkMovieProgress(browser, dispatch, origin);

@@ -90,14 +90,14 @@ export function Order({ locale, id, initialStatus, adminTest, initialOffer }: { 
           <strong>{video}</strong>
           {snapshot?.photoPack && <p>{cinema(locale,"pack")}</p>}
           {!!snapshot?.extraFilms && <p>{cinema(locale,"moreFilms")} × {snapshot.extraFilms}</p>}
-          <p role="status">{t(film === "ready" ? "videoReady" : film === "scheduled" ? "bundleScheduled" :
+          <p role="status">{film === "qualityHold" ? cinema(locale,"qualityHold") : t(film === "ready" ? "videoReady" : film === "scheduled" ? "bundleScheduled" :
             film === "rendering" ? adminTest ? "adminRendering" : "bundleRendering" : film === "expired" ? "bundleExpired" :
               film === "retry" ? adminTest ? "adminRetry" : "bundleRetry" : adminTest ? "adminDeferred" : "bundleDeferred")}</p>
-          {film !== "scheduled" && <Link className="site-button" href={`/${locale}/pet-video-maker#order=${id}`}>
+          {film !== "scheduled" && film !== "qualityHold" && <Link className="site-button" href={`/${locale}/pet-video-maker#order=${id}`}>
             <Film size={17} aria-hidden="true" />{t(film === "ready" || film === "expired" ? "bundleDownload" :
               film === "rendering" ? "bundleProgress" : "videoFromOrder")}
           </Link>}
-          {film === "expired" && <Link className="underline" href={`/${locale}/legal/contact`}>{t("contact")}</Link>}
+          {(film === "expired" || film === "qualityHold") && <Link className="underline" href={`/${locale}/legal/contact`}>{t("contact")}</Link>}
         </section>
       </div>}
       {(waiting || (!standalone && producing && !video)) && <section className="studio-card">
