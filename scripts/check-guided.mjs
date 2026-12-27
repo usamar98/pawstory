@@ -71,10 +71,11 @@ export async function checkGuided(browser, dispatch, origin) {
   const answer = i => page.locator(".story-answers button").nth(i).click();
   try {
     const { occasions } = await tsImport("../lib/movie.ts", import.meta.url);
-    const { occasionFilms } = await tsImport("../lib/occasion-films.ts", import.meta.url);
-    for (const [i,locale] of [...locales,"en"].entries()) {
-      admin = i === locales.length;
-      const selected = occasions[i % occasions.length];
+    const { occasionFilms, filmTitle } = await tsImport("../lib/occasion-films.ts", import.meta.url);
+    const { phrase } = await tsImport("../lib/messages.ts", import.meta.url);
+    for (const [i,locale] of [...locales,...locales].entries()) {
+      admin = i >= locales.length;
+      const selected = admin ? "everyday" : occasions[i % occasions.length];
       const before = orders.length, covers = previews.length;
       const progress = async (name, number) => {
         await at(name);
@@ -83,7 +84,8 @@ export async function checkGuided(browser, dispatch, origin) {
         assert.equal(await page.locator(".story-progress [role=status] b").textContent(),number+" / 12");
         assert.equal(await page.locator(".story-classic,.story-trailers,.story-example,[name=movie-tier]").count(),0);
       };
-      await page.setViewportSize({width:[1440,320,390,768,360,390,1200][i],height:900});
+      const width = (admin ? [474,320,375,390,360,1200] : [1440,320,390,768,360,390])[i % locales.length];
+      await page.setViewportSize({width,height:900});
       await page.goto(origin + "/" + locale + "/pet-video-maker?offer=video&tier=premium");
       const species = i%2 ? "cat" : "dog";
       await progress("species",1);
@@ -196,8 +198,35 @@ export async function checkGuided(browser, dispatch, origin) {
         await page.click(".cinema-back"); await progress("personality",9);
         await page.goForward(); await progress("onSet",10);
       }
-      assert.equal((await page.locator(".cinema-poster").textContent()).includes(formatUSD(locale,4900)),!admin);
-      if (i<2) await page.locator(".cinema").screenshot({path:"test-results/cinema-poster-"+locale+".png"});
+      const card = page.locator(".cinema-poster");
+      await poster.waitFor();
+      assert.equal(await card.locator("h3").textContent(),filmTitle(locale,film));
+      assert.equal(await card.locator(".cinema-poster-price span").textContent(),phrase(locale,"payOnce"));
+      assert.equal(await card.locator(".cinema-poster-price strong").textContent(),formatUSD(locale,4900));
+      assert.equal(await card.locator(".cinema-admin-note").count(),admin ? 1 : 0);
+      assert.equal(await card.locator("s,del").count(),0);
+      assert.ok(await card.evaluate(el=>{
+        const title=el.querySelector("h3"), price=el.querySelector(".cinema-poster-price");
+        const button=el.querySelector("a[download]");
+        return title.clientWidth >= price.clientWidth-1 && title.getBoundingClientRect().bottom <= price.getBoundingClientRect().top &&
+          el.scrollWidth <= el.clientWidth+1 && button.clientHeight>=44 &&
+          parseFloat(getComputedStyle(button).borderRadius)>=button.clientHeight/2;
+      }),"poster title, price or download pill clipped in "+locale);
+      if (admin && locale==="en") {
+        assert.equal(await card.locator("h3").innerText(),"The Lost Duckling");
+        assert.ok(await card.locator("h3").evaluate(el=>el.clientHeight <= parseFloat(getComputedStyle(el).lineHeight)+1));
+      }
+      if (locale==="en" || locale==="de") {
+        await page.setViewportSize({width,height:1300});
+        await card.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+        await card.screenshot({path:"test-results/cinema-poster-"+(admin?"admin-":"")+locale+".png"});
+        await page.setViewportSize({width,height:900});
+      }
+      if (locale==="en") {
+        const [download]=await Promise.all([page.waitForEvent("download"), poster.click()]);
+        assert.equal(download.suggestedFilename(),"MyPawStory.jpg");
+        assert.equal(await download.failure(),null);
+      }
       await next(); await progress("extras",11);
       assert.equal(await page.locator("input[name=photo-pack]").isChecked(),false);
       const films = [];

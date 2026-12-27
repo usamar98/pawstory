@@ -43,6 +43,15 @@ const labels = {
   mixed: ["Mixed","Mischling","Croisé","Mestiço","Mestizo"],
   none: ["None","Keine","Aucune","Sem raça definida","Ninguna"],
   onSet: ["{pet} is already on set!","{pet} ist schon am Set!","{pet} est déjà sur le plateau !","{pet} já está no set!","¡{pet} ya está en el set!","¡{pet} ya está en el rodaje!"],
+  adminPreview: ["Admin preview","Admin-Vorschau","Aperçu admin","Prévia do administrador","Vista previa de administrador"],
+  adminPriceNote: [
+    "This is the customer price. Admin tests skip checkout and use your AI budget.",
+    "Das ist der Kundenpreis. Als Admin testest du ohne Zahlung und nutzt dafür dein KI-Budget.",
+    "Ce tarif s’applique aux clients. Les tests admin utilisent votre budget IA sans passer par le paiement.",
+    "Este é o preço para clientes. Os testes de administrador usam seu orçamento de IA sem passar pelo pagamento.",
+    "Este es el precio para clientes. Las pruebas de administrador usan tu presupuesto de IA sin pasar por caja."
+  ],
+  downloadFormat: ["Downloadable 1080p MP4","MP4 in 1080p zum Herunterladen","Vidéo MP4 en 1080p à télécharger","Vídeo em MP4 para baixar em 1080p","Descarga en MP4 a 1080p"],
   preview: ["Preview photo","Vorschaufoto","Photo d’aperçu","Foto de prévia","Foto de vista previa"],
   change: ["Change photo","Foto ändern","Changer de photo","Trocar foto","Cambiar foto"],
   starring: ["A personalized movie starring {pet}","Ein persönlicher Film mit {pet} in der Hauptrolle","Un film personnalisé avec {pet} en vedette","Um filme personalizado estrelado por {pet}","Una película personalizada protagonizada por {pet}"],

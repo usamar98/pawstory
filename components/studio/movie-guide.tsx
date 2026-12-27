@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, CakeSlice, Check, Clapperboard, Heart, House, Leaf, Moon, Pause, PawPrint, Play, RefreshCw, Sparkles, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, CakeSlice, Check, Clapperboard, Heart, House, Info, Leaf, Moon, Pause, PawPrint, Play, RefreshCw, Sparkles, Users } from "lucide-react";
 import { formatUSD, traits, usdPrices, type Locale, type PetInput } from "@/lib/core";
 import { guide, type GuideLabel } from "@/lib/guide-copy";
 import { cinema, type CinemaLabel } from "@/lib/cinema-copy";
@@ -82,6 +82,9 @@ export function MovieGuide({ locale, admin, store, busy, pet, update, lead, perm
   const c = (id: CinemaLabel) => cinema(locale, id, name);
   const title = key === "about" ? c(pet.species === "dog" ? "dogAbout" : "catAbout")
     : key === "breed" || key === "look" || key === "onSet" || key === "extras" || key === "summary" ? c(key) : g(key);
+  const progressLabel = admin
+    ? key === "onSet" ? c("adminPreview") : t("adminTestNote")
+    : key === "extras" || key === "summary" ? t("payOnce") : g("free");
   const selected = findFilm(concept);
   const gift = recipient && occasion && { recipient, occasion, message: message.trim() };
   const profile: MovieProfile = { ...newProfile(locale), style: "realistic", look: Object.values(look).some(Boolean) ? look : undefined, adventure: adventure ?? "original", idea, name, gift, gender,
@@ -139,7 +142,7 @@ export function MovieGuide({ locale, admin, store, busy, pet, update, lead, perm
 
   return <div className="story-guide cinema" data-question={key} ref={top} tabIndex={-1}>
     <div className="story-progress">
-      <span><Clapperboard size={16} aria-hidden="true"/>{admin ? t("adminTestNote") : key === "extras" || key === "summary" ? t("payOnce") : g("free")}</span>
+      <span><Clapperboard size={16} aria-hidden="true"/>{progressLabel}</span>
       <strong role="status" aria-live="polite" aria-atomic="true">
         {c("step")} <b key={key} translate="no">{current + " / " + count}</b>
       </strong>
@@ -227,9 +230,16 @@ export function MovieGuide({ locale, admin, store, busy, pet, update, lead, perm
           <button type="button" onClick={() => go(steps.indexOf("photo"), true)}><RefreshCw size={13}/>{c("change")}</button>
         </div>
         <div className="cinema-copy">
-          <div><h3>{movieTitle(profile)}</h3><strong>{admin ? t("adminTestNote") : formatUSD(locale,usdPrices.video)}</strong></div>
-          {!admin && <small>{t("payOnce")}</small>}
-          {[c("starring"),t("videoExtras"),c("gift"),"1080p · MP4"].map(benefit => <p key={benefit}><Check size={17}/>{benefit}</p>)}
+          <h3>{movieTitle(profile)}</h3>
+          <div className="cinema-poster-price">
+            <span>{t("payOnce")}</span>
+            <strong>{formatUSD(locale, usdPrices.video)}</strong>
+          </div>
+          {admin && <p className="cinema-admin-note"><Info size={17} aria-hidden="true"/>{c("adminPriceNote")}</p>}
+          <ul>
+            {[c("starring"), t("videoExtras"), c("gift"), c("downloadFormat")].map(benefit =>
+              <li key={benefit}><Check size={17} aria-hidden="true"/>{benefit}</li>)}
+          </ul>
         </div>
         <PhotoPoster cast={[{ name, src: lead.url }]} locale={locale} story={profile.adventure} customTitle={movieTitle(profile)} downloadOnly/>
       </article>}
