@@ -8,7 +8,7 @@ import { guide, type GuideLabel } from "@/lib/guide-copy";
 import { cinema, type CinemaLabel } from "@/lib/cinema-copy";
 import { phrase, traitName, type PhraseKey } from "@/lib/messages";
 import { storyChoices, newProfile, occasions, recipients, validStory, isActiveAdventure, type Adventure, type GiftDetails, type MovieProfile } from "@/lib/movie";
-import { featuredFilms, filmTitle, findFilm, fitsPet, premieres, type ConceptId } from "@/lib/occasion-films";
+import { featuredFilms, filmTitle, findFilm, fitsPet, archivedFilms, type ConceptId } from "@/lib/occasion-films";
 import { type MovieExtras } from "@/lib/movie-extras";
 import { adventureName, movieTitle, movieWord } from "@/lib/movie-copy";
 import { editorText } from "@/lib/marketing/video-editor";
@@ -126,7 +126,7 @@ export function MovieGuide({ locale, admin, store, session, restart, busy, pet, 
     }
   }
   const selected = findFilm(concept);
-  const storyCover = premieres.find(f => f.id === concept);
+  const storyCover = archivedFilms.find(f => f.id === concept);
   const coverPath = storyCover ? "/cinema/" + storyCover.id : "/teasers/" + pet.species + "/" + (concept ?? "star");
   const gift = recipient && occasion && { recipient, occasion, message: message.trim() };
   const profile: MovieProfile = { ...newProfile(locale), style: "realistic", look: Object.values(look).some(Boolean) ? look : undefined, adventure: adventure ?? "original", idea, name, gift, gender,

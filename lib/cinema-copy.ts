@@ -13,13 +13,13 @@ const labels = {
     "Diga qual é o objetivo, o lugar e o final. Vamos planejar a ação em uma cena contínua.",
     "Describe un objetivo, un lugar y un final. Planearemos la acción en una sola escena.",
     "Describe un objetivo, un lugar y un final. Planificaremos la acción en una sola escena."],
-  board: ["Illustrated storyboard", "Gezeichnetes Storyboard", "Scénario illustré", "Roteiro ilustrado", "Guion ilustrado"],
   previewInfo: [
-    "The drawings show story ideas. Your movie uses a realistic film style. AI can vary details and motion.",
-    "Die Zeichnungen zeigen die Ideen. Dein Film hat einen realistischen Kinolook. Details und Bewegungen können durch KI abweichen.",
-    "Les dessins présentent les idées. Votre film aura un rendu réaliste. Avec l’IA, les détails et les mouvements peuvent varier.",
-    "Os desenhos mostram ideias para o roteiro. Seu filme terá estilo realista. Detalhes e movimentos podem variar com a IA.",
-    "Los dibujos muestran ideas para el guion. Tu película tendrá un estilo realista. Los detalles y los movimientos pueden variar con la IA."
+    "These previews use real footage. Your AI movie will star your pet. Details and movement can vary.",
+    "Die Vorschauen zeigen echte Aufnahmen. In deinem KI-Film spielt dein Tier die Hauptrolle. Details und Bewegungen können abweichen.",
+    "Ces extraits sont filmés avec de vrais animaux. Votre animal sera la vedette du film créé par IA. Les détails et les mouvements peuvent varier.",
+    "As prévias usam filmagens reais. Seu pet será a estrela do filme criado com IA. Os detalhes e movimentos podem variar.",
+    "Estos avances usan grabaciones reales. Tu mascota protagonizará la película creada con IA. Los detalles y movimientos pueden variar.",
+    "Estos avances son grabaciones reales. Tu mascota protagonizará la película creada con IA. Los detalles y los movimientos pueden variar."
   ],
   closePreview: ["Close preview", "Vorschau schließen", "Fermer l’aperçu", "Fechar prévia", "Cerrar vista previa"],
   mute: ["Mute", "Ton aus", "Couper le son", "Silenciar", "Silenciar"],

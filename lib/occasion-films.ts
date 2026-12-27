@@ -1,5 +1,6 @@
 import { translated, type Locale, type Translations } from "./core";
-import { premieres } from "./illustrated-films";
+import { archivedFilms } from "./illustrated-films";
+import { premieres } from "./live-films";
 import type { Adventure, GiftDetails } from "./movie";
 
 type Concept = {
@@ -139,9 +140,9 @@ export const legacyPremieres = [
     premise: "In a hallway, a kitten takes on a swinging cardboard tube on a ribbon. The first jump misses. The kitten studies the swing, creeps forward, catches it in both paws and lets it go. The tube swings back for a playful rematch." },
 ] as const satisfies readonly (Concept & { species: "dog" | "cat"; portrait: boolean })[];
 
-export { premieres };
+export { archivedFilms, premieres };
 export type Premiere = (typeof premieres)[number];
-export const films = [...additionalFilms, ...legacyPremieres, ...premieres] as const;
+export const films = [...additionalFilms, ...legacyPremieres, ...archivedFilms, ...premieres] as const;
 
 export function featuredFilms(species: Premiere["species"], occasion: GiftDetails["occasion"]) {
   return premieres.filter(film => film.species === species && film.occasion === occasion);

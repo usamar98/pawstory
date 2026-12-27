@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { ArrowRight, Pause, Play, RotateCcw, Sparkles, Volume2, VolumeX, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { addVoice } from "@/lib/client/preview-voice";
 import { cinema } from "@/lib/cinema-copy";
 import type { Locale } from "@/lib/core";
 import { phrase } from "@/lib/messages";
@@ -57,7 +58,9 @@ export function StoryShelf({ locale, species, films, select }: ShelfProps) {
     video.poster = path + item.id + ".webp";
     video.src = path + item.id + ".mp4";
 
+    const stopVoice = addVoice(video, "/teasers/voice/" + locale + "/" + item.id + ".m4a", () => play(video));
     dispose.current = () => {
+      stopVoice();
       video.pause();
       video.removeAttribute("src");
       video.removeAttribute("poster");
@@ -83,34 +86,31 @@ export function StoryShelf({ locale, species, films, select }: ShelfProps) {
       {films.map((item, i) => {
         const name = filmTitle(locale, item);
         return <article key={item.id} className={i === 0 ? "cinema-feature" : undefined}>
-          <button type="button" className="cinema-preview" aria-label={cinema(locale, "create") + " · " + name}
-            onClick={() => select(item)}>
-            <Image src={"/cinema/" + item.id + ".webp"} unoptimized alt="" width={300} height={375}/>
+          <button type="button" className="cinema-preview" aria-haspopup="dialog" aria-label={cinema(locale, "play") + " · " + name}
+            onClick={() => preview(item)}>
+            <Image src={path + item.id + ".webp"} unoptimized alt="" width={item.width} height={item.height}/>
+            <span className="preview-duration" aria-hidden="true"><Play fill="currentColor" size={14}/>0:30</span>
             {i === 0 && <span className="cinema-category"><Sparkles size={13} aria-hidden="true"/>{phrase(locale, "recommended")}</span>}
           </button>
           <h3>{name}</h3>
-          <button type="button" className="cinema-board" aria-haspopup="dialog"
-            aria-label={cinema(locale, "board") + " · " + name} onClick={() => preview(item)}>
-            <Play size={13} fill="currentColor" aria-hidden="true"/>{cinema(locale, "board")}
-          </button>
           <button className="cinema-create" type="button" data-film={item.id} onClick={() => select(item)}>
             {cinema(locale, "create")}<ArrowRight size={15}/>
           </button>
         </article>;
       })}
     </div>
-    <dialog className="story-screen" ref={dialog} aria-label={title} onClose={event => { if (!event.currentTarget.open) close(); }}
+    <dialog className="story-screen" ref={dialog} data-frame={film && film.width + "x" + film.height} aria-label={title} onClose={event => { if (!event.currentTarget.open) close(); }}
       onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
       <div className="story-player">
         <div className="story-player-header">
-          <strong>{cinema(locale,"board")} · {title}</strong>
+          <strong>{title}</strong>
           <button type="button" onClick={() => dialog.current?.close()} aria-label={cinema(locale, "closePreview")}><X size={21}/></button>
         </div>
         <div className="story-picture">
           <video ref={player} muted={muted} playsInline preload="none" aria-label={title} disablePictureInPicture
             onTimeUpdate={e => setTime(e.currentTarget.currentTime)}
             onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
-            onError={() => { setFailed(true); setPlaying(false); }}/>
+            onError={e => { if (e.currentTarget.error) { setFailed(true); setPlaying(false); } }}/>
           <button className="story-overlay" type="button" onClick={toggle} tabIndex={-1}
             aria-label={cinema(locale, playing ? "pause" : "play")}>
             {!playing && <span className="cinema-play">{time >= 30 || failed ? <RotateCcw/> : <Play/>}</span>}

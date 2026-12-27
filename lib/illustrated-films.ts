@@ -1,8 +1,8 @@
 import type { Translations } from "./core";
 import type { Adventure, GiftDetails } from "./movie";
 
-// The same ID drives the preview, saved choice, order and personalized screenplay.
-export const premieres = [
+// Previous selections still resolve for saved drafts, paid orders and retries.
+export const archivedFilms = [
   // celebration
   { id: "pup-icing", species: "dog", occasion: "celebration", adventure: "human-birthday", portrait: true,
     titles: ["A Star for the Cake", "Ein Stern für die Torte", "Une étoile sur le gâteau", "Uma estrela no bolo", "Una estrella para el pastel", "Una estrella para la tarta"],
@@ -157,3 +157,5 @@ export const premieres = [
   id: string; species: "dog" | "cat"; occasion: GiftDetails["occasion"]; adventure: Adventure;
   portrait: true; titles: Translations; premise: string;
 }[];
+
+export type ArchivedFilm = (typeof archivedFilms)[number];

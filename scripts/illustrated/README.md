@@ -11,6 +11,8 @@ Step 4 offers four films for a specific occasion and pet. Each row covers two ve
 | 32–39 | Halloween | Catch the pumpkin, unmask a ghost, open the magic hat, light the trail |
 | 40–47 | Something else | Launch a rocket, uncover treasure, ferry a passenger, build a snow friend |
 
+These films are archived. The current Step 4 catalog uses live footage. Keep archival renders outside the public gallery.
+
 ## Offline rendering
 
 These are authoring tools. The app serves the committed MP4s and WebPs directly. No Python or rendering service runs in the deployed app.

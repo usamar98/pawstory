@@ -1,10 +1,10 @@
-import type { Premiere } from "../occasion-films";
+import type { ArchivedFilm } from "../illustrated-films";
 import { findFilm } from "../occasion-films";
 import type { Adventure, MovieProfile } from "../movie";
 
 // Stage the storyboard motifs as things a real pet can accomplish with its
 // paws, muzzle and gait. The same premise is used for the optional comic.
-const tasks: Record<Premiere["id"], string> = {
+const tasks: Record<ArchivedFilm["id"], string> = {
   "pup-icing": "A felt star tumbles off a birthday cake stand. The dog stops it with a paw and noses it back against the base of the stand.",
   "kit-cherry": "A plush cherry rolls off a birthday display. The cat intercepts it under the table, then bats it back into a shallow tray by the cake.",
   "pup-sky-mail": "A heart balloon drifts away from an open gift. The dog catches the loose end of its broad ribbon under a paw and pulls the balloon down to the box.",
@@ -80,7 +80,7 @@ export function stagePremise(profile: MovieProfile) {
   const film = findFilm(profile.concept);
   if (profile.style !== "realistic") return film?.premise;
   if (!film) return adventures[profile.adventure];
-  return film.id in tasks ? tasks[film.id as Premiere["id"]] : film.premise;
+  return film.id in tasks ? tasks[film.id as ArchivedFilm["id"]] : film.premise;
 }
 
 export const liveDirection = [

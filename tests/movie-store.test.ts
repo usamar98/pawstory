@@ -11,16 +11,17 @@ import { locales } from "../lib/core";
 import { newProfile, occasions, sharedMovie } from "../lib/movie";
 import { type MovieExtras, movieTotal } from "../lib/movie-extras";
 import { movieTitle } from "../lib/movie-copy";
-import { featuredFilms, films, filmTitle, legacyPremieres, occasionFilms, premieres } from "../lib/occasion-films";
+import { archivedFilms, featuredFilms, films, filmTitle, legacyPremieres, occasionFilms, premieres } from "../lib/occasion-films";
 import { captionAt, storyCaptions } from "../lib/story-captions";
 import { videoCheckoutSchema } from "../lib/server/input";
 
-test("each occasion offers four illustrated films per species and preserves the six additional stories", async () => {
+test("each occasion offers four live action films per species and preserves the six additional stories", async () => {
   assert.equal(occasions.length, 6);
   assert.equal(premieres.length, 48);
   assert.equal(legacyPremieres.length, 6);
-  assert.equal(new Set(films.map(f => f.id)).size, 90);
-  assert.equal(new Set(films.map(f => f.premise)).size, 90);
+  assert.equal(archivedFilms.length, 48);
+  assert.equal(new Set(films.map(f => f.id)).size, 138);
+  assert.equal(new Set(films.map(f => f.premise)).size, 138);
   for (const category of occasions) {
     const choices = occasionFilms(category);
     assert.equal(choices.length, 6);
@@ -41,7 +42,7 @@ test("each occasion offers four illustrated films per species and preserves the 
 test("every cinematic choice has a distinct cover and a practical action for the same pet", async () => {
   const images = new Set(), plots = new Set();
   for (const f of premieres) {
-    const data = await readFile("public/cinema/" + f.id + ".webp");
+    const data = await readFile("public/teasers/" + f.species + "/" + f.id + ".webp");
     assert.equal(data.toString("ascii",8,12), "WEBP");
     images.add(createHash("sha256").update(data).digest("hex"));
     const profile = { ...newProfile("en"), species:f.species, concept:f.id, adventure:f.adventure };
@@ -56,7 +57,7 @@ test("every cinematic choice has a distinct cover and a practical action for the
   assert.equal(plots.size,48);
 });
 
-test("every illustrated film has a matching production title and synchronized captions in all locales", () => {
+test("every live action preview has a matching production title and synchronized captions in all locales", () => {
   for (const f of premieres) {
     for (const locale of locales) {
       const profile = { ...newProfile(locale), species:f.species, concept:f.id, adventure:f.adventure, name:"Milo" };
@@ -75,10 +76,15 @@ test("every illustrated film has a matching production title and synchronized ca
   }
 });
 
-test("older films retain their localized audio", async () => {
-  for (const f of legacyPremieres) {
+test("each preview has a full localized narration track, including earlier films", async () => {
+  const voices = new Set<string>();
+  for (const f of [...premieres, ...legacyPremieres]) {
     for (const locale of locales) {
       const narration = "public/teasers/voice/" + locale + "/" + f.id + ".m4a";
+      const hash = createHash("sha256").update(await readFile(narration)).digest("hex");
+      const signature = locale + ":" + hash;
+      assert.ok(!voices.has(signature), "Repeated narration " + narration);
+      voices.add(signature);
       const voice = new Input({ formats: ALL_FORMATS, source: new FilePathSource(narration) });
       try {
         assert.equal(await (await voice.getPrimaryAudioTrack())?.getCodec(), "aac");
@@ -103,9 +109,8 @@ test("previews have distinct posters and 30 seconds each of H.264 and AAC", asyn
       const track = await input.getPrimaryVideoTrack();
       assert.equal(await track?.getCodec(), "avc");
       assert.ok(Math.abs(await track!.computeDuration() - 30) < .04, path);
-      const illustrated = premieres.some(film => film.id === f.id);
-      assert.equal(track?.displayWidth, illustrated ? 720 : f.portrait ? 864 : 1280);
-      assert.equal(track?.displayHeight, illustrated ? 1280 : f.portrait ? 1080 : 720);
+      assert.equal(track?.displayWidth, "width" in f ? f.width : f.portrait ? 864 : 1280);
+      assert.equal(track?.displayHeight, "height" in f ? f.height : f.portrait ? 1080 : 720);
       const music = await input.getPrimaryAudioTrack();
       assert.equal(await music?.getCodec(), "aac");
       assert.ok(Math.abs(await music!.computeDuration() - 30) < .06, path);
@@ -121,7 +126,7 @@ test("all sixteen basket totals, one pet, distinct films and valid biography fie
   const video = { id:randomUUID(), duration:"30", motion:"tilt", pet:0, ratio:"auto", permission:true,
     story:{ ...sharedMovie(), profile }, music:"gentle" };
   const valid = (change:object) => videoCheckoutSchema.safeParse({ ...order, video:{ ...video, ...change } }).success;
-  for (const film of [...premieres, ...legacyPremieres]) {
+  for (const film of [...premieres, ...archivedFilms, ...legacyPremieres]) {
     const story = { ...video.story, profile:{ ...profile, concept:film.id, adventure:film.adventure } };
     assert.equal(valid({ story }), film.species === "dog");
     assert.equal(valid({ extras:{ photos:false, films:[film.id] } }), false);

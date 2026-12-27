@@ -178,7 +178,7 @@ export async function checkMovieProgress(browser, dispatch, origin) {
         assert.equal(orders.length,1);
         assert.equal(orders[0].size,signature[1][0]);
         assert.equal(orders[0].video.extras.comic,true);
-        assert.equal(orders[0].video.story.profile.concept,"pup-pond");
+        assert.equal(orders[0].video.story.profile.concept,"catch-sun");
         assert.equal(orders[0].video.story.profile.gift.message,"For Milo");
       } else {
         await startOver(false); await step("summary",12);

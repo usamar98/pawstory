@@ -1,8 +1,61 @@
 # MyPawStory preview footage
 
-## Illustrated story previews
+## Step 4 live action films
 
-The 48 Step 4 films and posters with filenames starting with 'pup-' or 'kit-' are original 2D animations made for MyPawStory. Each film uses an excerpt from the site's existing music library. The player displays localized captions. No customer photos, external video footage or voice recordings are used in these previews. Customer movies are generated separately.
+Each preview is an editorial example made from a single camera shot. It has an original short story, a timed edit, colour grading, a music mix, and narration and captions in six locales. The footage is only used for the preview. Orders use the customer's own pet photo and the selected premise.
+
+The links below identify the original footage under the [Pexels License](https://www.pexels.com/license/) or [Mixkit Stock Video Free License](https://mixkit.co/license/#videoFree). No source audio is used. The two initial films use original music and effects created with Sound. Other scores are excerpts from the existing MyPawStory music library. Narration was produced offline using Kokoro and the German Thorsten voice. The characters and dialogue are fictional.
+
+| Film | Pet | Shot | Score |
+| --- | --- | --- | --- |
+| birthday-paws | dog | [Pexels 41691000](https://www.pexels.com/video/golden-retrievers-celebrate-birthday-indoors-41691000/) | Playful |
+| red-stage | dog | [Pexels 7678718](https://www.pexels.com/video/a-border-collie-doing-tricks-7678718/) | Adventure |
+| party-photo | dog | [Pexels 12029012](https://www.pexels.com/video/close-up-of-dogs-jumping-12029012/) | Disco |
+| secret-present | dog | [Pexels 853747](https://www.pexels.com/video/video-of-a-brown-puppy-playing-with-a-ball-853747/) | Playful |
+| encore | cat | [Pexels 6853330](https://www.pexels.com/video/6853330/) | Playful |
+| little-bells | cat | [Pexels 5478165](https://www.pexels.com/video/a-white-kitten-playing-with-a-flowering-plant-5478165/) | Playful |
+| gift-knot | cat | [Pexels 17558945](https://www.pexels.com/video/a-white-kitten-playing-with-a-green-string-17558945/) | Disco |
+| leap-party | cat | [Pexels 6864590](https://www.pexels.com/video/kids-playing-catch-the-bait-with-their-cat-6864590/) | Disco |
+| creek-walk | dog | [Mixkit 1499](https://mixkit.co/free-stock-video/person-and-dog-walk-in-a-creek-1499/) | Gentle |
+| magnolia | dog | [Pexels 8115120](https://www.pexels.com/video/video-of-a-dog-and-flowers-8115120/) | Gentle |
+| green-moon | dog | [Pexels 7093547](https://www.pexels.com/video/dog-with-a-ball-in-mouth-7093547/) | Gentle |
+| blue-cap | dog | [Mixkit 1478](https://mixkit.co/free-stock-video/dog-being-petted-1478/) | Lullaby |
+| two-at-the-window | cat | [Pexels 35378358](https://www.pexels.com/video/playful-kittens-cuddling-by-the-window-35378358/) | Lullaby |
+| meadow-secret | cat | [Pexels 3116737](https://www.pexels.com/video/a-pet-kitten-resting-and-trying-to-catch-insect-in-the-grass-3116737/) | Gentle |
+| soft-spot | cat | [Mixkit 1778](https://mixkit.co/free-stock-video/petting-a-cute-cat-close-up-1778/) | Gentle |
+| wash-up | cat | [Pexels 15267625](https://www.pexels.com/video/a-cute-cat-lying-on-a-fleece-cloth-15267625/) | Lullaby |
+| new-bridge | dog | [Mixkit 1549](https://mixkit.co/free-stock-video/dog-jumping-off-a-log-1549/) | Adventure |
+| first-deal | dog | [Mixkit 1496](https://mixkit.co/free-stock-video/a-cute-dog-giving-the-paw-while-sitting-on-a-1496/) | Gentle |
+| pink-bed | dog | [Pexels 6314343](https://www.pexels.com/video/close-up-of-a-puppy-6314343/) | Lullaby |
+| come-running | dog | [Pexels 12363703](https://www.pexels.com/video/dogs-running-on-meadow-12363703/) | Adventure |
+| supper-for-two | cat | [Mixkit 1547](https://mixkit.co/free-stock-video/two-cats-eating-1547/) | Playful |
+| borrowed-hat | cat | [Mixkit 4103](https://mixkit.co/free-stock-video/siamese-cat-inside-a-hat-4103/) | Lofi |
+| pinky | cat | [Pexels 12104621](https://www.pexels.com/video/kitten-playing-with-finger-12104621/) | Lullaby |
+| safe-arms | cat | [Mixkit 1544](https://mixkit.co/free-stock-video/a-woman-petting-and-talking-with-her-cat-1544/) | Gentle |
+| catch-sun | dog | [Pexels 7080033](https://www.pexels.com/video/a-dog-catching-a-frisbee-7080033/) | Sound |
+| branch-office | dog | [Pexels 4110871](https://www.pexels.com/video/a-dog-pulling-a-tree-branch-from-a-child-4110871/) | Playful |
+| garden-plumber | dog | [Pexels 13692939](https://www.pexels.com/video/dog-playing-with-water-13692939/) | Playful |
+| soap-crown | dog | [Mixkit 1665](https://mixkit.co/free-stock-video/bathing-a-small-and-calm-dog-1665/) | Playful |
+| room-for-two | cat | [Pexels 6864600](https://www.pexels.com/video/giving-a-cat-a-toy-to-play-6864600/) | Sound |
+| blue-tower | cat | [Pexels 9833464](https://www.pexels.com/video/cat-playing-with-toy-9833464/) | Playful |
+| cushion | cat | [Pexels 10436522](https://www.pexels.com/video/cat-playing-with-string-at-home-10436522/) | Lofi |
+| feather-mail | cat | [Pexels 6864599](https://www.pexels.com/video/playing-with-a-cat-on-the-bed-6864599/) | Lofi |
+| trick-first | dog | [Pexels 5744669](https://www.pexels.com/video/person-making-a-dog-do-a-trick-5744669/) | Playful |
+| pumpkin-pose | dog | [Pexels 7516660](https://www.pexels.com/video/a-black-dog-wearing-halloween-costume-7516660/) | Lofi |
+| ghost-school | dog | [Mixkit 1211](https://mixkit.co/free-stock-video/dog-playing-in-slow-motion-1211/) | Playful |
+| shadow-chase | dog | [Pexels 3144446](https://www.pexels.com/video/a-puppy-playing-tug-of-war-by-biting-its-collar-sling-3144446/) | Adventure |
+| haunted-hall | cat | [Pexels 5544179](https://www.pexels.com/video/cat-reaching-and-playing-with-a-hanged-carton-5544179/) | Adventure |
+| under-stairs | cat | [Pexels 7691946](https://www.pexels.com/video/a-cat-between-boxes-7691946/) | Adventure |
+| night-mitten | cat | [Pexels 13925467](https://www.pexels.com/video/close-up-of-kitten-playing-13925467/) | Lofi |
+| after-midnight | cat | [Pexels 16276559](https://www.pexels.com/video/16276559/) | Adventure |
+| floating-ball | dog | [Pexels 8535855](https://www.pexels.com/video/a-dog-swimming-in-the-water-8535855/) | Adventure |
+| sand-mine | dog | [Pexels 6869468](https://www.pexels.com/video/a-dog-in-a-pet-harness-digging-6869468/) | Playful |
+| backyard-run | dog | [Pexels 9006737](https://www.pexels.com/video/a-dog-running-while-catching-it-s-toy-9006737/) | Disco |
+| splash-dance | dog | [Pexels 5469101](https://www.pexels.com/video/dogs-playing-in-the-water-5469101/) | Playful |
+| jungle-path | cat | [Pexels 13825391](https://www.pexels.com/video/a-cat-walking-in-jungle-13825391/) | Adventure |
+| green-wand | cat | [Mixkit 1779](https://mixkit.co/free-stock-video/pet-owner-playing-with-a-cute-cat-1779/) | Disco |
+| blue-bird | cat | [Pexels 4808518](https://www.pexels.com/video/cat-playing-with-bird-doll-4808518/) | Lofi |
+| little-neighbor | cat | [Pexels 4624594](https://www.pexels.com/video/two-kittens-playing-near-a-hollow-block-4624594/) | Playful |
 
 ## Earlier footage and stills
 
