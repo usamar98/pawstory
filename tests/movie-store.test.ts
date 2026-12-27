@@ -3,6 +3,9 @@ import { randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
 import test from "node:test";
 import { ALL_FORMATS, FilePathSource, Input } from "mediabunny";
+import { matchingBreeds } from "../lib/breeds";
+import { validLook } from "../lib/pet-look";
+import { storyChoices } from "../lib/movie";
 import { locales } from "../lib/core";
 import { newProfile, occasions, sharedMovie } from "../lib/movie";
 import { type MovieExtras, movieTotal } from "../lib/movie-extras";
@@ -24,13 +27,17 @@ test("six occasions each have three pairs of playable previews with localized pr
         assert.equal(movieTitle(profile), filmTitle(locale,f));
       }
     }
-    for (const f of choices) {
-      const path = "public/teasers/" + f.id;
+    for (const species of ["dog","cat"]) for (const f of choices) {
+      const path = "public/teasers/" + species + "/" + f.id;
       assert.ok((await stat(path + ".webp")).size > 1000);
       const input = new Input({ formats: ALL_FORMATS, source: new FilePathSource(path + ".mp4") });
       try {
         assert.equal(await (await input.getPrimaryVideoTrack())?.getCodec(), "avc");
-        assert.ok(Math.abs(await input.computeDuration() - 4) < .01);
+        const track = await input.getPrimaryVideoTrack();
+        assert.equal(track?.displayWidth,432);
+        assert.equal(track?.displayHeight,576);
+        assert.equal(await (await input.getPrimaryAudioTrack())?.getCodec(),"aac");
+        assert.ok(Math.abs(await input.computeDuration() - 5) < .04, path);
       } finally { input.dispose(); }
     }
   }
@@ -48,10 +55,32 @@ test("all eight basket totals, one pet, distinct films and valid biography field
     assert.ok(valid({ extras }));
     assert.equal(movieTotal(extras), 4900 + 2450*n + Number(photos)*1000);
   }
-  for (const change of [{ gender:"x" },{ birthDate:"2023-02-29" },{ birthDate:"2999-01-01" },
+  assert.ok(valid({ story:{ ...sharedMovie(), profile:{ ...profile, look:{ size:"medium",build:"slim",tail:"curled",curl:"loose" } } } }));
+  for (const change of [{ look:{ size:"giant" } }, { look:{ tail:"fluffy" } }, { look:{ tail:"short",curl:"tight" } },
+    { look:{ curl:"loose" } }, { look:{ arbitrary:"text" } }, { gender:"x" },{ birthDate:"2023-02-29" },{ birthDate:"2999-01-01" },
     { breed:"<script>" },{ companions:[{ name:"Mia", species:"cat" }] },{ concept:"unknown" }])
     assert.equal(valid({ story:{ ...video.story, profile:{ ...profile,...change } } }), false);
   for (const list of [["cake"],["key","key"],["rocket","duck","bat","boat"],["unlisted"]])
     assert.equal(valid({ extras:{ photos:false, films:list } }), false);
   for (const duration of ["60","120","180"]) assert.equal(valid({ duration }),false);
+});
+
+test("breed prefixes, species and tail follow-ups stay separate in all storefronts", () => {
+  assert.ok(storyChoices.every(key => String(key) !== "royal"));
+  for (const locale of locales) {
+    const dogs = matchingBreeds(locale, "dog", " A ");
+    const cats = matchingBreeds(locale, "cat", "a");
+    assert.ok(dogs.includes("Akita") && !dogs.includes("American Curl"));
+    assert.ok(cats.includes("American Curl") && !cats.includes("Akita"));
+    assert.ok([...dogs,...cats].every(option => /^a/i.test(option.normalize("NFD"))));
+    assert.deepEqual(matchingBreeds(locale,"cat","coon"),[]);
+    assert.deepEqual(matchingBreeds(locale,"dog","iever"),[]);
+    assert.deepEqual(matchingBreeds(locale,"dog","Corg"),["Corgi"]);
+  }
+  assert.ok(matchingBreeds("es-es","dog","dalm").includes("Dálmata"));
+  assert.ok(matchingBreeds("de","cat","agypt").includes("Ägyptische Mau"));
+  assert.ok(validLook("cat",{ tail:"fluffy" }));
+  assert.ok(!validLook("cat",{ tail:"curled", curl:"tight" }));
+  assert.ok(validLook("dog",{ tail:"none" }));
+  assert.ok(!validLook("dog",{ tail:"short", curl:"loose" }));
 });

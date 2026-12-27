@@ -5,7 +5,7 @@ import { useId, useRef } from "react";
 import { Film, PawPrint } from "lucide-react";
 import { styles, type Locale } from "@/lib/core";
 import { phrase, styleName } from "@/lib/messages";
-import { adventures, giftArt, isGiftStory, hasPreset, narrators, newProfile, promptLimit, promptMin, sharedMovie, validStory, type Adventure, type MovieChoice, type MovieProfile } from "@/lib/movie";
+import { storyChoices, giftArt, isGiftStory, hasPreset, narrators, newProfile, promptLimit, promptMin, sharedMovie, validStory, type Adventure, type MovieChoice, type MovieProfile } from "@/lib/movie";
 import { adventureName, movieTitle, movieWord, synopsis } from "@/lib/movie-copy";
 
 export function conceptArt(key: Adventure) {
@@ -69,7 +69,7 @@ function Profile({ profile, change, species }: { profile: MovieProfile; change: 
       adventure={adventure} onPromptOnly={() => change({ ...profile, adventure: "original" })} />
     <fieldset className="story-grid">
       <legend>{movieWord(locale, "choose")}</legend>
-      {adventures.map(item => <label key={item}>
+      {storyChoices.map(item => <label key={item}>
         <input type="radio" name="movie-adventure" value={item} checked={adventure === item}
           onChange={() => change({ ...profile, adventure: item })} />
         <Image alt="" width={124} height={80} src={conceptArt(item)} />

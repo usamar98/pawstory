@@ -1319,6 +1319,7 @@ test("full movie order renders four distinct stories and six protected backstage
   calls.orderStatus = "paid";
   const extras = { photos: true, films: ["boat","key","rocket"] as ("boat"|"key"|"rocket")[] };
   const profile = { ...newProfile("fr"), name: "Lune", gender: "girl" as const, breed: "Corgi", birthDate:"2022-04-28",
+    look: { size:"small", build:"slim", tail:"curled", curl:"tight" } as const,
     adventure: "human-birthday" as const, concept: "cake" as const,
     gift: { recipient:"friend" as const, occasion:"celebration" as const, message:"Private note" } };
   await recordOffer(orderId,"fr","video",false,1,"short",extras);
@@ -1333,9 +1334,13 @@ test("full movie order renders four distinct stories and six protected backstage
     assert.equal(calls.scripts.filter(s => match.test(s)).length,1);
   for (const script of calls.scripts) {
     assert.match(script,/Corgi/);
+    assert.match(script,/small for a dog, slim build, tightly curled tail/);
     assert.doesNotMatch(script,/Private note/);
   }
   assert.equal(calls.submissions.length,30);
+  const artwork = (await Promise.all(calls.submissions.map(req=>req.clone().json()))).filter(data=>data.prompt);
+  assert.equal(artwork.length,18);
+  for (const still of artwork) assert.match(still.prompt,/small for a dog, slim build, tightly curled tail/);
   const pending = await (await poll()).json();
   assert.deepEqual(pending.ready,[]);
   assert.equal(pending.extraScripts,undefined);

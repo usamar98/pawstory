@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, BookOpen, CakeSlice, Cat, Check, Clapperboard, D
 import { bookForPets, formatPrice, fulfillmentTier, bookOffers, petLimits, styles, traits, type BookOffer, type Locale, type PetInput, type Style } from "@/lib/core";
 import { guide, type GuideLabel } from "@/lib/guide-copy";
 import { comicFeatures, offerName, phrase, styleName, traitName, type PhraseKey } from "@/lib/messages";
-import { adventures, giftStories, isGiftStory, newProfile, occasions, recipients, suggestedStory, validStory, type Adventure, type GiftDetails } from "@/lib/movie";
+import { storyChoices, giftStories, isGiftStory, newProfile, occasions, recipients, suggestedStory, validStory, type Adventure, type GiftDetails } from "@/lib/movie";
 import { adventureName, synopsis } from "@/lib/movie-copy";
 import { conceptArt, IdeaField } from "./story-controls";
 import { PhotoPoster } from "./photo-poster";
@@ -128,7 +128,7 @@ export function GuidedStory({ locale, initial, admin, enabled, busy, pets, updat
         </div>
         <details className="story-drawer" open>
           <summary>{g("more")}</summary>
-          <div className="studio-trait-grid">{adventures.filter(id => !isGiftStory(id)).map(id => <button key={id}
+          <div className="studio-trait-grid">{storyChoices.filter(id => !isGiftStory(id)).map(id => <button key={id}
             className="studio-chip" type="button" aria-pressed={adventure === id} onClick={() => choose(id)}>{adventureName(locale, id)}</button>)}</div>
           <IdeaField locale={locale} adventure={adventure} value={idea} change={prompt} onPromptOnly={() => choose("original")}/>
         </details>

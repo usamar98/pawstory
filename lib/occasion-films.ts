@@ -33,7 +33,7 @@ export const films = [
     titles: ["Our Little Star","Unser kleiner Stern","Notre petite étoile","Nossa estrelinha","Nuestra estrellita"],
     premise: "Remember an evening when stargazing together made an ordinary night unforgettable." },
   { id: "flower", occasion: "memorial", adventure: "my-eyes",
-    titles: ["The Wildflower Run","Der Blumenwiesenlauf","La course dans les fleurs","Entre flores do campo","Entre flores silvestres"],
+    titles: ["The Wildflower Run","Auf der Blumenwiese","La course dans les fleurs","Entre flores do campo","Entre flores silvestres"],
     premise: "Remember a joyful run through wildflowers and a flower caught in fur all the way home." },
   { id: "rainbow", occasion: "memorial", adventure: "by-your-side",
     titles: ["After the Rain","Nach dem Regen","Après la pluie","Depois da chuva","Después de la lluvia"],

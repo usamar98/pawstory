@@ -346,6 +346,7 @@ try {
     const tile = page.locator('.story-links a[href$="story=golden-butterfly"]');
     const picked = await tile.locator("h3").innerText();
     await tile.click();
+    await page.click("[data-species=dog]");
     await page.locator('[data-question="recipient"] .story-picked').waitFor();
     assert.equal(await page.locator(".story-picked").innerText(), picked);
     for (const step of ["recipient", "occasion"]) {
@@ -373,7 +374,7 @@ try {
     assert.equal(webApp.isAccessibleForFree, false);
     assert.equal(webApp.offers.length, filmLinks.length);
     assert.ok(webApp.offers.every(offer => Number(offer.price) > 0));
-    await page.locator(".cinema .story-answers").waitFor();
+    await page.locator(".cinema .cinema-stars").waitFor();
     assert.equal(await page.locator(".story-classic, .movie-starter").count(), 0);
     await checkFit(page);
     const selectedOrder = locale === "fr" ? ultimateOrder : ["en", "es"].includes(locale) ? basicOrder : premiumOrder;
@@ -385,7 +386,8 @@ try {
     assert.match(await page.locator(".movie-entitlement").innerText(), selectedOrder === basicOrder ? /1 [mM]in.*1080p/ : /2 [mM]in.*1080p/);
     assert.equal(await page.locator('input[type="file"][multiple]').count(), 0);
     if (selectedOrder !== ultimateOrder) {
-      assert.equal(await page.locator(".story-grid label").count(), 18);
+      assert.equal(await page.locator(".story-grid label").count(), 17);
+      assert.equal(await page.locator('[name=movie-adventure][value=royal]').count(), 0);
       await checkFit(page);
       await page.locator(".story-modes button").last().click();
     }
@@ -403,7 +405,7 @@ try {
   for (const [code, label] of [["es-es", "Español (España)"], ["es", "Español (México)"]]) {
     await language.selectOption({ label });
     await page.waitForURL(origin + "/" + code + "/pet-video-maker?offer=video&tier=premium&story=golden-butterfly");
-    await page.locator('[data-question="recipient"]').waitFor();
+    await page.locator('[data-question="species"]').waitFor();
     assert.equal(await language.inputValue(), code);
     assert.equal(await page.locator(".site-language-code").innerText(), languages[code].toUpperCase());
     assert.equal(await page.locator("html").getAttribute("lang"), languages[code]);
@@ -460,7 +462,7 @@ try {
       await checkPricingLayout(phone, locale, width);
       if (width === 390) {
         await phone.locator(".front-lead .front-start").tap();
-        await phone.locator('[data-question="recipient"]').waitFor();
+        await phone.locator('[data-question="species"]').waitFor();
         assert.equal(await phone.locator(".story-picked").count(), 0);
         await phone.goto(origin + "/" + locale);
         await stickyVideo.click();
@@ -513,8 +515,8 @@ try {
   assert.equal(await phone.locator('input[name="adventure"]:checked').inputValue(), "original");
   assert.ok(await phone.locator('[name="story-idea"]').evaluate(e => e.validity.valid));
   await phone.locator('[name="story-idea"]').fill("");
-  assert.equal(await phone.getByRole("radio").count(), 18);
-  assert.equal(await phone.locator(".studio-option .book-jacket").count(), 18);
+  assert.equal(await phone.getByRole("radio").count(), 17);
+  assert.equal(await phone.locator(".studio-option .book-jacket").count(), 17);
   for (const theme of adventures) {
     await phone.locator(`input[name="adventure"][value="${theme}"]`).check();
   }

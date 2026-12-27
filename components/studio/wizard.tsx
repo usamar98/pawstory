@@ -22,7 +22,7 @@ import { PhotoDeletion } from "./photo-deletion";
 import { movieLabels, type MovieTier } from "@/lib/marketing/movie-plans";
 import { GuidedStory } from "./guided-story";
 import { guide } from "@/lib/guide-copy";
-import { adventures, baseTheme, isActiveAdventure, isGiftStory, validStory, type Adventure, type GiftDetails } from "@/lib/movie";
+import { storyChoices, baseTheme, isActiveAdventure, isGiftStory, validStory, type Adventure, type GiftDetails } from "@/lib/movie";
 import { adventureName, movieWord } from "@/lib/movie-copy";
 import { conceptArt, IdeaField } from "./story-controls";
 import { BundleVideo, fitSetup, initialSetup, validSetup } from "./bundle-video";
@@ -760,7 +760,7 @@ export function Wizard({ locale, enabled, seller, methods, videoAvailable, filmP
         onPromptOnly={() => chooseAdventure("original")} onInvalid={() => setError("chooseStory")} />}
       {(step === 2 || step === 3) && <fieldset className="studio-options">
         <legend className="sr-only">{t(stepLabels[step])}</legend>
-        {step === 2 ? adventures.map((choice) => {
+        {step === 2 ? storyChoices.map((choice) => {
           const theme = baseTheme(choice);
           const label = choice === theme ? themeName(locale, theme) : adventureName(locale, choice);
           return <ArtOption key={choice} choice={choice} label={label} note={t("example")} name="adventure"

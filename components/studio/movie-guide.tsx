@@ -2,34 +2,27 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, CakeSlice, Cat, Check, Clapperboard, Dog, Heart, House, Leaf, Moon, Pause, PawPrint, Play, RefreshCw, Search, Sparkles, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, CakeSlice, Check, Clapperboard, Heart, House, Leaf, Moon, Pause, PawPrint, Play, RefreshCw, Sparkles, Users } from "lucide-react";
 import { formatUSD, traits, usdPrices, type Locale, type PetInput } from "@/lib/core";
 import { guide, type GuideLabel } from "@/lib/guide-copy";
 import { cinema, type CinemaLabel } from "@/lib/cinema-copy";
 import { phrase, traitName, type PhraseKey } from "@/lib/messages";
-import { adventures, newProfile, occasions, recipients, validStory, type Adventure, type GiftDetails, type MovieProfile } from "@/lib/movie";
+import { storyChoices, newProfile, occasions, recipients, validStory, type Adventure, type GiftDetails, type MovieProfile } from "@/lib/movie";
 import { filmTitle, findFilm, occasionFilms, type ConceptId, type FilmConcept } from "@/lib/occasion-films";
 import { type MovieExtras } from "@/lib/movie-extras";
 import { adventureName, movieTitle } from "@/lib/movie-copy";
 import { editorText } from "@/lib/marketing/video-editor";
-import { conceptArt, IdeaField } from "./story-controls";
+import { IdeaField } from "./story-controls";
 import { PhotoPoster } from "./photo-poster";
 import { VideoStarter, type VideoStore } from "./bundle-video";
 import { VideoMaker } from "./video-maker";
+import type { PetLook, PetSpecies } from "@/lib/pet-look";
+import { BreedPicker } from "./breed-picker";
+import { LookPicker } from "./pet-look";
 import { ExtraPicker } from "./movie-basket";
 
-const steps = ["recipient", "occasion", "story", "photo", "species", "about", "breed", "personality", "onSet", "extras", "summary"] as const;
+const steps = ["species", "recipient", "occasion", "story", "photo", "about", "breed", "look", "personality", "onSet", "extras", "summary"] as const;
 const icons = { myself: PawPrint, partner: Heart, family: House, friend: Users, celebration: CakeSlice, memorial: Leaf, adoption: House, everyday: Sparkles, halloween: Moon, other: Clapperboard };
-const breeds = {
-  dog: ["Akita", "Australian Shepherd", "Beagle", "Bernese Mountain Dog", "Bichon Frisé", "Border Collie", "Boston Terrier", "Boxer", "Bulldog", "Cane Corso", "Cavalier King Charles Spaniel", "Chihuahua", "Chow Chow", "Cocker Spaniel", "Corgi", "Dachshund", "Dalmatian", "Doberman", "French Bulldog", "German Shepherd", "Golden Retriever", "Goldendoodle", "Great Dane", "Greyhound", "Havanese", "Husky", "Jack Russell Terrier", "Labrador Retriever", "Maltese", "Pomeranian", "Poodle", "Pug", "Rottweiler", "Samoyed", "Schnauzer", "Shiba Inu", "Shih Tzu", "Staffordshire Bull Terrier", "Yorkshire Terrier"],
-  cat: ["Abyssinian", "American Shorthair", "Bengal", "Birman", "Bombay", "British Shorthair", "Chartreux", "Devon Rex", "Egyptian Mau", "European Shorthair", "Maine Coon", "Manx", "Munchkin", "Norwegian Forest", "Persian", "Ragdoll", "Russian Blue", "Savannah", "Scottish Fold", "Siamese", "Siberian", "Sphynx", "Turkish Angora"],
-};
-const localBreeds = {
-  en: ["",""], de: ["Deutscher Schäferhund|Dackel|Französische Bulldogge|Pudel|Mops|Berner Sennenhund","Europäisch Kurzhaar|Britisch Kurzhaar|Perserkatze|Siamkatze"],
-  fr: ["Berger allemand|Berger australien|Caniche|Bouledogue français|Teckel|Carlin","Européen|Persan|Siamois|Bleu russe"],
-  "pt-br": ["Pastor alemão|Pastor australiano|Buldogue francês|Dálmata|Dogue alemão","Persa|Siamês|Pelo curto brasileiro|Azul russo"],
-  es: ["Pastor alemán|Pastor australiano|Bulldog francés|Dálmata|Gran danés|Salchicha|Caniche","Siamés|Persa|Azul ruso|Común europeo"],
-};
 const clean = (value: string) => value.replace(/[<>\r\n]/g, " ");
 type Pet = Omit<PetInput, "photoCount">;
 type Props = {
@@ -39,27 +32,30 @@ type Props = {
   adventure?: Adventure; choose: (choice: Adventure) => void; idea: string; prompt: (idea: string) => void;
 };
 
-function Teaser({ locale, film, recommended, select }: { locale: Locale; film: FilmConcept; recommended: boolean; select: () => void }) {
+function Teaser({ locale, species, film, recommended, select }: { locale: Locale; species: PetSpecies; film: FilmConcept; recommended: boolean; select: () => void }) {
   const media = useRef<HTMLVideoElement>(null);
   const [playing, play] = useState(false);
   const [failed, fail] = useState(false);
   const title = filmTitle(locale, film);
+  const src = "/teasers/" + species + "/" + film.id;
   function toggle() {
     const video = media.current;
     if (!video) return;
     if (!video.paused) return video.pause();
     video.closest(".cinema-grid")?.querySelectorAll("video").forEach(item => { if (item !== video) item.pause(); });
-    void video.play().catch(() => fail(true));
+    fail(false);
+    void video.play().catch((err: unknown) => { if ((err as DOMException).name !== "AbortError") fail(true); });
   }
-  return <article>
+  return <article data-playing={playing}>
     <button type="button" className="cinema-preview" aria-label={cinema(locale, playing ? "pause" : "play") + " · " + title} onClick={toggle}>
-      <video ref={media} muted playsInline preload="none" aria-hidden="true" src={"/teasers/" + film.id + ".mp4"}
-        poster={"/teasers/" + film.id + ".webp"} onPlay={() => play(true)} onPause={() => play(false)}/>
-      {recommended && <small>{phrase(locale, "recommended")}</small>}
-      <span>{playing ? <Pause/> : <Play/>}</span>
+      <video ref={media} playsInline preload="none" aria-hidden="true" src={src+".mp4"}
+        poster={src+".webp"} onPlay={() => play(true)} onPause={() => play(false)} onEnded={() => play(false)}/>
+      <span className="cinema-category">{guide(locale, film.occasion)}</span>
+      <span className="cinema-play">{playing ? <Pause/> : <Play/>}</span>
     </button>
     {failed && <small role="alert">{phrase(locale, "network")}</small>}
     <h3>{title}</h3>
+    <div className="cinema-rec">{recommended && <small><Sparkles size={12} aria-hidden="true"/>{phrase(locale, "recommended")}</small>}</div>
     <button className="cinema-create" type="button" data-film={film.id} onClick={select}>
       {cinema(locale, "create")}<ArrowRight size={15}/>
     </button>
@@ -74,6 +70,7 @@ export function MovieGuide({ locale, admin, store, busy, pet, update, lead, perm
   const [gender, setGender] = useState<MovieProfile["gender"]>();
   const [birthDate, setBirthDate] = useState("");
   const [breed, setBreed] = useState("");
+  const [look, setLook] = useState<PetLook>({});
   const [message, setMessage] = useState("");
   const [changing, changePhoto] = useState(false);
   const [extras, setExtras] = useState<MovieExtras>({ photos: false, films: [] });
@@ -83,35 +80,48 @@ export function MovieGuide({ locale, admin, store, busy, pet, update, lead, perm
   const t = (id: PhraseKey) => phrase(locale, id);
   const g = (id: GuideLabel) => guide(locale, id).replace("{pet}", () => name);
   const c = (id: CinemaLabel) => cinema(locale, id, name);
-  const title = key === "about" || key === "breed" || key === "onSet" || key === "extras" || key === "summary" ? c(key) : g(key);
+  const title = key === "about" ? c(pet.species === "dog" ? "dogAbout" : "catAbout")
+    : key === "breed" || key === "look" || key === "onSet" || key === "extras" || key === "summary" ? c(key) : g(key);
   const selected = findFilm(concept);
   const gift = recipient && occasion && { recipient, occasion, message: message.trim() };
-  const profile: MovieProfile = { ...newProfile(locale), adventure: adventure ?? "original", idea, name, gift, gender,
+  const profile: MovieProfile = { ...newProfile(locale), style: "realistic", look: Object.values(look).some(Boolean) ? look : undefined, adventure: adventure ?? "original", idea, name, gift, gender,
     concept, birthDate: birthDate || undefined, breed: breed.trim() || undefined, species: pet.species,
     personality: [pet.habits, ...pet.traits.map(trait => traitName(locale, trait))].filter(Boolean).join(", ").slice(0,100),
     memory: pet.memory ?? "" };
-  const ready = !busy && (key === "story" ? validStory(adventure, idea) : key === "photo" ? !!lead && permission : key === "species" ? !!name : true);
+  const ready = !busy && (key === "story" ? validStory(adventure, idea) : key === "photo" ? !!lead && permission : key === "about" ? !!name : true);
   const today = new Date().toISOString().slice(0,10);
-  const breedOptions = [...localBreeds[locale === "es-es" ? "es" : locale][pet.species === "dog" ? 0 : 1].split("|").filter(Boolean), ...breeds[pet.species]];
-  function go(step: number, push = true) {
-    if (busy) return;
-    if (push) history.pushState({ movieQuestion: step }, "", location.href);
-    else history.replaceState({ movieQuestion: step }, "", location.href);
+  const autoNext = key === "species" || key === "recipient" || key === "occasion";
+  const current = position + 1;
+  const count = steps.length;
+  // Keep browser navigation and the on-screen Back button on the same history.
+  // A stale forward entry must never skip an answer removed by the customer.
+  const lastAllowed = !recipient ? steps.indexOf("recipient") : !occasion ? steps.indexOf("occasion")
+    : !validStory(adventure, idea) ? steps.indexOf("story") : !lead || !permission ? steps.indexOf("photo")
+    : !name ? steps.indexOf("about") : count - 1;
+  function go(step: number, editPhoto = false) {
+    if (busy || step < 0 || step >= count) return;
+    history.pushState({ movieQuestion: step, editPhoto }, "", location.href);
+    changePhoto(editPhoto);
     setPosition(step);
   }
   useEffect(() => {
-    const back = (event: PopStateEvent) => {
-      const n = event.state?.movieQuestion;
-      changePhoto(false);
-      setPosition(prev => Number.isInteger(n) && n >= 0 ? Math.min(prev,n) : 0);
-    };
-    window.addEventListener("popstate", back);
-    return () => window.removeEventListener("popstate", back);
+    history.replaceState({ movieQuestion: 0 }, "", location.href);
   }, []);
   useEffect(() => {
-    if (!position && !history.state?.movieQuestion) return;
+    const navigate = (event: PopStateEvent) => {
+      const n = event.state?.movieQuestion;
+      if (!Number.isInteger(n) || n < 0) return;
+      changePhoto(n === steps.indexOf("photo") && !!event.state.editPhoto && lastAllowed >= steps.indexOf("onSet"));
+      setPosition(Math.min(n, lastAllowed));
+    };
+    window.addEventListener("popstate", navigate);
+    return () => window.removeEventListener("popstate", navigate);
+  }, [lastAllowed]);
+  const initial = useRef(true);
+  useEffect(() => {
+    if (initial.current) { initial.current = false; return; }
     top.current?.focus({ preventScroll: true });
-    top.current?.scrollIntoView({ block: "start" });
+    top.current?.scrollIntoView({ block: "start", behavior: "instant" });
   }, [position]);
   function select(choice: Adventure, id?: ConceptId) {
     choose(choice);
@@ -120,26 +130,41 @@ export function MovieGuide({ locale, admin, store, busy, pet, update, lead, perm
   }
   const next = () => {
     if (!ready) return;
-    go(changing && key === "photo" ? steps.indexOf("onSet") : position + 1);
-    changePhoto(false);
+    if (changing && key === "photo") history.back();
+    else go(position + 1);
   };
-  const draft = lead && { tier: "short" as const, photo: lead, profile, extras, back: () => go(position - 1, false) };
-  const back = <button className="cinema-back" type="button" disabled={busy} onClick={() => { changePhoto(false); go(position - 1, false); }}>
+  const draft = lead && { tier: "short" as const, photo: lead, profile, extras, back: () => history.back() };
+  const back = <button className="cinema-back" type="button" disabled={busy} onClick={() => history.back()}>
     <ArrowLeft size={16}/>{t("back")}</button>;
 
   return <div className="story-guide cinema" data-question={key} ref={top} tabIndex={-1}>
     <div className="story-progress">
-      <span><Clapperboard size={16}/>{admin ? t("adminTestNote") : position > 8 ? t("payOnce") : g("free")}</span>
-      <span aria-live="polite">{position + 1} / {steps.length}</span>
-      <progress aria-label={title} value={position + 1} max={steps.length}/>
+      <span><Clapperboard size={16} aria-hidden="true"/>{admin ? t("adminTestNote") : key === "extras" || key === "summary" ? t("payOnce") : g("free")}</span>
+      <strong role="status" aria-live="polite" aria-atomic="true">
+        {c("step")} <b key={key} translate="no">{current + " / " + count}</b>
+      </strong>
+      <progress aria-label={title} value={current} max={count}/>
     </div>
-    <h2 className="story-question">{title}</h2>
+    <h2 key={"heading-"+key} className="story-question">{title}</h2>
     {key === "summary" && draft ? admin ? <>
       {back}<VideoMaker locale={locale} text={editorText(locale)} adminTest={admin} tier="short" started={false} sample={null} guided={draft} />
     </> : <VideoStarter locale={locale} store={store} sample={null} guided={draft}/> :
-    <form key={key} onSubmit={e => { e.preventDefault(); if (key !== "recipient" && key !== "occasion") next(); }}>
+    <form key={key} onSubmit={e => { e.preventDefault(); if (!autoNext) next(); }}>
+      {key === "species" && <div className="cinema-stars">
+        {(["dog","cat"] as const).map(id => <button key={id} type="button" data-species={id} onClick={() => {
+          if (pet.species !== id) {
+            setBreed("");
+            setLook({});
+            update({ species: id });
+          }
+          go(position + 1);
+        }}>
+          <Image src={"/teasers/"+id+"/star.webp"} width={480} height={600} alt="" unoptimized priority/>
+          <span>{t(id)}<ArrowRight size={19} aria-hidden="true"/></span>
+        </button>)}
+      </div>}
       {key === "recipient" && adventure && adventure !== "original" && <p className="story-picked">
-        <Image src={conceptArt(adventure)} alt="" width={44} height={44}/>{adventureName(locale, adventure)}
+        <Image unoptimized src={"/teasers/"+pet.species+"/"+(selected?.id ?? "star")+".webp"} alt="" width={44} height={44}/>{selected ? filmTitle(locale, selected) : adventureName(locale, adventure)}
       </p>}
       {(key === "recipient" || key === "occasion") && <div className="story-answers">
         {(key === "recipient" ? recipients : occasions).map(id => {
@@ -158,24 +183,21 @@ export function MovieGuide({ locale, admin, store, busy, pet, update, lead, perm
       {key === "story" && occasion && <>
         <p className="story-help">{c("watch")}</p>
         <div className="cinema-grid">
-          {occasionFilms(occasion).map((film,i) => <Teaser key={film.id} locale={locale} film={film} recommended={i < 3}
+          {occasionFilms(occasion).map((film,i) => <Teaser key={film.id} species={pet.species} locale={locale} film={film} recommended={i < 3}
             select={() => { select(film.adventure, film.id); go(position + 1); }}/>)}
         </div>
+        <p className="cinema-info">{c("previewInfo")}</p>
         <details className="story-drawer" open>
           <summary>{g("more")}</summary>
-          <div className="studio-trait-grid">{adventures.map(id => <button key={id}
+          <div className="studio-trait-grid">{storyChoices.map(id => <button key={id}
             className="studio-chip" type="button" data-adventure={id} aria-pressed={!selected && adventure === id} onClick={() => select(id)}>{adventureName(locale, id)}</button>)}</div>
           <IdeaField locale={locale} adventure={adventure} value={idea} change={prompt} onPromptOnly={() => select("original")}/>
         </details>
       </>}
       {key === "photo" && <><p className="story-help">{c("pick")}</p>{upload}</>}
-      {key === "species" && <>
-        <div className="story-answers">{(["dog","cat"] as const).map(id => <button type="button" key={id} aria-pressed={pet.species === id}
-          onClick={() => { if (pet.species !== id) setBreed(""); update({ species: id }); }}>{id === "dog" ? <Dog/> : <Cat/>}{t(id)}</button>)}</div>
+      {key === "about" && <>
         <label className="studio-field">{g("name")}<input name="pet-name" maxLength={35} required autoComplete="off" value={pet.name}
           placeholder={t("name")} onChange={e => update({ name: clean(e.target.value) })}/></label>
-      </>}
-      {key === "about" && <>
         <div className="story-answers">{(["boy","girl"] as const).map(id => <button key={id} type="button"
           data-gender={id} aria-pressed={gender === id} onClick={() => setGender(gender === id ? undefined : id)}>
           <PawPrint/>{c(id)}{gender === id && <Check/>}</button>)}</div>
@@ -183,14 +205,8 @@ export function MovieGuide({ locale, admin, store, busy, pet, update, lead, perm
           <input type="date" name="birthday" min="1900-01-01" max={today} value={birthDate} onChange={e => setBirthDate(e.target.value)}/>
         </label>
       </>}
-      {key === "breed" && <>
-        <label className="studio-field"><span><Search size={16}/> {c("search")}</span>
-          <input type="search" name="breed" autoComplete="off" maxLength={60} list="pet-breeds" value={breed} onChange={e => setBreed(clean(e.target.value))}/>
-          <datalist id="pet-breeds">{breedOptions.map(option => <option key={option} value={option}/>)}</datalist>
-        </label>
-        <div className="story-answers">{(["mixed","none"] as const).map(id => <button type="button" data-breed={id} key={id} aria-pressed={breed === c(id)}
-          onClick={() => setBreed(c(id))}><PawPrint/>{c(id)}{breed === c(id) && <Check/>}</button>)}</div>
-      </>}
+      {key === "breed" && <BreedPicker locale={locale} species={pet.species} value={breed} change={setBreed}/>}
+      {key === "look" && <LookPicker species={pet.species} locale={locale} name={name} value={look} change={setLook}/>}
       {key === "personality" && <>
         <p className="story-help">{t("optional")}</p>
         <div className="studio-trait-grid">{traits.map(trait => {
@@ -208,7 +224,7 @@ export function MovieGuide({ locale, admin, store, busy, pet, update, lead, perm
         <div className="cinema-print">
           <span>{c("preview")}</span>
           <Image unoptimized width={600} height={750} src={lead.url} alt={name} />
-          <button type="button" onClick={() => { changePhoto(true); go(steps.indexOf("photo")); }}><RefreshCw size={13}/>{c("change")}</button>
+          <button type="button" onClick={() => go(steps.indexOf("photo"), true)}><RefreshCw size={13}/>{c("change")}</button>
         </div>
         <div className="cinema-copy">
           <div><h3>{movieTitle(profile)}</h3><strong>{admin ? t("adminTestNote") : formatUSD(locale,usdPrices.video)}</strong></div>
@@ -220,7 +236,7 @@ export function MovieGuide({ locale, admin, store, busy, pet, update, lead, perm
       {key === "extras" && lead && <ExtraPicker locale={locale} profile={profile} photo={lead.url} value={extras} change={setExtras} admin={!!admin}/>}
       {error}
       <div className="cinema-actions">
-        {key !== "recipient" && key !== "occasion" && <button className="cinema-next" disabled={!ready} type="submit">
+        {!autoNext && <button className="cinema-next" disabled={!ready} type="submit">
           {busy ? t("busy") : key === "personality" ? g("reveal") : t("next")}<ArrowRight size={18}/></button>}
         {position > 0 && back}
       </div>

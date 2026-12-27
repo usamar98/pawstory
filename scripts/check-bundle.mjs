@@ -100,6 +100,7 @@ export async function checkBundle(browser, dispatch, origin, marketing = false) 
       const before = uploads.length, beforeCheckout = checkouts.length;
       await page.goto(url + "/pet-video-maker?offer=video");
       const proceed = page.locator(".cinema-next");
+      await page.click("[data-species=cat]");
       await page.click("[data-answer=myself]");
       await page.click("[data-answer=everyday]");
       const prompt = page.locator("textarea[name=story-idea]");
@@ -119,7 +120,6 @@ export async function checkBundle(browser, dispatch, origin, marketing = false) 
       await page.locator(".studio-photo").waitFor();
       await page.locator(".studio-checkbox input").check();
       await proceed.click();
-      await page.locator(".story-answers button").last().click();
       await page.fill("[name=pet-name]","Milo");
       for(let n=0;n<6;n++) await proceed.click();
       await page.locator(".movie-starter summary").first().click();
@@ -138,7 +138,7 @@ export async function checkBundle(browser, dispatch, origin, marketing = false) 
       assert.match(standalone.video.id, /^[a-f0-9-]{36}$/);
       assert.deepEqual(standalone, { offer: "video", tier: "short", type: "image/jpeg", species: "cat", email: "test@example.invalid", consent: true, locale,
         video: { id: standalone.video.id, extras: { photos: false, films: [] }, story: { voice: "deep", subtitles: false, profile: {
-          locale, name: "Milo", species: "cat", adventure: "original", style: "cinematic", idea: "Milo finds a lost kite",
+          locale, name: "Milo", species: "cat", adventure: "original", style: "realistic", idea: "Milo finds a lost kite",
           personality: "", toy: "", memory: "", owner: "", gift: { occasion: "everyday", recipient: "myself", message: "" },
         } }, duration: "30", motion: "tilt", permission: true, music: "playful", ratio: "auto", pet: 0 } });
       assert.equal(uploads.length, before);
@@ -227,7 +227,7 @@ export async function checkBundle(browser, dispatch, origin, marketing = false) 
         assert.ok(await download.evaluate(async link =>
           new TextDecoder().decode(await (await fetch(link.href)).arrayBuffer()).includes("mp4a")));
         await page.getByRole("button", { name: phrase(locale, "bundleStartOver") }).click();
-        await page.locator(".cinema .story-answers").waitFor();
+        await page.locator(".cinema .cinema-stars").waitFor();
         await page.goto(cancel);
         await videoConsent.waitFor();
       }

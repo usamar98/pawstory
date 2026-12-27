@@ -11,6 +11,7 @@ import type { QueueReceipt } from "@/lib/generation/schemas";
 import { artStyle, chapters, writeMovie, type BookScript } from "@/lib/generation/story";
 import { submitShot } from "@/lib/generation/video";
 import type { MovieChoice, Screenplay } from "@/lib/movie";
+import { appearanceDirection } from "@/lib/pet-look";
 import { findFilm } from "@/lib/occasion-films";
 import { photoPackSize } from "@/lib/movie-extras";
 import type { VideoPlan } from "@/lib/video";
@@ -91,7 +92,7 @@ export async function produce(plan: VideoPlan, count: number, photo: Buffer, oth
   const referenceUrls = profile ? [photo, ...others].map(bytes => "data:image/jpeg;base64," + bytes.toString("base64")) : [];
   const identity = others.length
     ? "Show exactly " + referenceUrls.length + " pets together in every shot, one per reference photo in cast order. Match their species, markings, relative sizes and fur. Never merge or duplicate them."
-    : "Keep exactly the same pet from the photo, fur, markings, size and eye color.";
+    : `Keep exactly the same pet from the photo, fur, markings, size and eye color. ${profile ? appearanceDirection(profile.species, profile.look) : ""}`;
   const dimensions = profile && plan.ratio === "auto" ? await sharp(photo).metadata() : undefined;
   const portrait = dimensions ? dimensions.height > dimensions.width : plan.ratio === "9:16";
   const visuals = shots.map(async ({ scene, action }, index) => {

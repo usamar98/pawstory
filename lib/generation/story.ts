@@ -165,6 +165,7 @@ export function chapters(book: BookScript, count: number) {
   });
 }
 
+import { appearanceDirection } from "@/lib/pet-look";
 import { findFilm } from "@/lib/occasion-films";
 
 export async function writeMovie(count: number, source: MovieProfile | BookScript) {
@@ -173,7 +174,7 @@ export async function writeMovie(count: number, source: MovieProfile | BookScrip
   const brief = "pages" in source
     ? "Adapt the supplied comic chapter by chapter, one shot per chapter in exactly the supplied order. Preserve every pet's role, the events and ending. No new story, characters or locations. Animate the illustration of the numbered frame in that chapter. The voice line bridges the chapter's events."
     : (findFilm(source.concept)?.premise ?? direction(baseTheme(source.adventure), source.adventure, source.idea)) +
-      " Respect any provided pet pronouns, breed and age. Match the reference photo even if a detail differs. Never recite dates." +
+      " Respect any provided pet pronouns, breed and age. Match the reference photo even if a detail differs. Never recite dates. " + appearanceDirection(source.species, source.look) +
       (source.companions?.length
         ? " The lead and all companions share one story. Include every pet in every shot. Use each pet's name, species and personality. Match the order of the supplied photo references, lead first and then companions. Keep each distinct and recognizable."
         : " Personalize the plot around this pet's quirks and memories. The pet must be clearly visible and recognizable in every shot. Keep one consistent original costume accessory and color palette.");

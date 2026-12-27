@@ -2,6 +2,7 @@ import "server-only";
 import sharp from "sharp";
 import { z } from "zod";
 import { bookOffers, locales, petLimits, storedThemes, styles, themes, tiers, traits } from "@/lib/core";
+import { petSizes, petBuilds, petTails, curls, validLook } from "@/lib/pet-look";
 import { maxExtraFilms } from "@/lib/movie-extras";
 import { findFilm, films } from "@/lib/occasion-films";
 import { maxComicPhotos, maxComicUploadBytes } from "@/lib/photo-limits";
@@ -30,6 +31,10 @@ export const extrasSchema = z.strictObject({
 const storedMovieChoiceSchema = z.strictObject({
   voice: z.enum(narrators), subtitles: z.boolean(),
   profile: z.strictObject({
+    look: z.strictObject({
+      size: z.enum(petSizes).optional(), build: z.enum(petBuilds).optional(),
+      tail: z.enum([...petTails.dog, "fluffy"]).optional(), curl: z.enum(curls).optional(),
+    }).optional(),
     gift, concept: concept.optional(), gender: z.enum(["boy", "girl"]).optional(),
     breed: detail(60).optional(), birthDate: z.iso.date().refine(date => date >= "1900-01-01" && date <= new Date().toISOString().slice(0, 10)).optional(),
     companions: z.array(z.strictObject({
@@ -39,7 +44,7 @@ const storedMovieChoiceSchema = z.strictObject({
     adventure: z.enum(storedAdventures).default("original"), style: z.enum([...styles, "realistic"]),
     personality: detail(100).default(""), toy: detail(60).default(""), owner: detail(35).default(""),
     memory: detail(200).default(""), idea: detail(promptLimit).default(""),
-  }).refine(validProfile).refine(p => !p.concept || findFilm(p.concept)?.adventure === p.adventure).optional(),
+  }).refine(validProfile).refine(p => validLook(p.species, p.look)).refine(p => !p.concept || findFilm(p.concept)?.adventure === p.adventure).optional(),
 });
 export const movieChoiceSchema = storedMovieChoiceSchema.refine(v => !v.profile || isActiveAdventure(v.profile.adventure));
 const projectFields = z.object({

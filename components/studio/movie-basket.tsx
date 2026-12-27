@@ -20,6 +20,7 @@ function Fan({ images, prints = false }: { images: string[]; prints?: boolean })
   </div>;
 }
 export function ExtraPicker({ locale, profile, photo, value, change, admin }: Basket & { change: (value: MovieExtras) => void; admin: boolean }) {
+  const image = (id: string) => "/teasers/"+profile.species+"/"+id+".webp";
   const [open, toggle] = useState(!!value.films.length);
   const [category, choose] = useState(profile.gift?.occasion ?? "everyday");
   const c = (id: CinemaLabel) => cinema(locale, id, profile.name);
@@ -30,7 +31,7 @@ export function ExtraPicker({ locale, profile, photo, value, change, admin }: Ba
   return <div className="cinema-basket">
     <p className="story-help">{phrase(locale,"optional")}</p>
     <label className="cinema-option" data-active={value.photos}>
-      <Fan prints images={["/art/real-pet.webp","/art/milo-coast.webp",photo,"/art/milo-run.webp","/art/milo-movie.webp","/art/milo-story.webp"]}/>
+      <Fan prints images={[image("hat"),image("flower"),photo,image("star"),image("sun"),image("leaf")]}/>
       <span className="cinema-line">
         <input name="photo-pack" type="checkbox" checked={value.photos} onChange={e => change({ ...value, photos: e.target.checked })}/>
         <strong>{c("pack")}</strong>{!admin && <b>{formatUSD(locale,photoPackCents)}</b>}
@@ -39,7 +40,7 @@ export function ExtraPicker({ locale, profile, photo, value, change, admin }: Ba
     </label>
     <section className="cinema-option" data-active={!!value.films.length}>
       <button type="button" aria-expanded={open} onClick={() => toggle(!open)}>
-        <Fan images={["/teasers/rocket.webp",photo,"/teasers/duck.webp"]}/>
+        <Fan images={[image("rocket"),photo,image("duck")]}/>
         <span className="cinema-line"><span className="cinema-count">{value.films.length || "+"}</span><strong>{c("moreFilms")}</strong>
           {!admin && <b>{formatUSD(locale,additionalFilmCents)} {c("each")}</b>}</span>
         <span className="cinema-hint">{c("chooseExtra")}</span>
@@ -51,7 +52,7 @@ export function ExtraPicker({ locale, profile, photo, value, change, admin }: Ba
           </select>
         </label>
         {occasionFilms(category).filter(f => f.id !== profile.concept).map(f => <label key={f.id}>
-          <Image unoptimized width={58} height={46} alt="" src={"/teasers/" + f.id + ".webp"}/>{filmTitle(locale,f)}
+          <Image unoptimized width={58} height={46} alt="" src={image(f.id)}/>{filmTitle(locale,f)}
           <input type="checkbox" name="extra-film" value={f.id} checked={value.films.includes(f.id)}
             disabled={value.films.length >= maxExtraFilms && !value.films.includes(f.id)} onChange={() => select(f.id)}/>
         </label>)}
@@ -65,7 +66,7 @@ export function ExtraPicker({ locale, profile, photo, value, change, admin }: Ba
 
 export function MovieSummary({ locale, profile, photo, value }: Basket) {
   const c = (id: CinemaLabel) => cinema(locale, id, profile.name);
-  const images = value.films.map(id => "/teasers/" + id + ".webp");
+  const images = value.films.map(id => "/teasers/" + profile.species + "/" + id + ".webp");
   return <section className="cinema-summary">
     <Fan images={[...images.slice(0,1), photo, ...images.slice(1)]}/>
     <h3>{c("starring")}</h3>

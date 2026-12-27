@@ -87,7 +87,8 @@ export async function checkAdminVideo(browser, dispatch, origin) {
         assert.match(await page.locator(".movie-submit").innerText(), /1080p/);
         assert.equal(await page.locator('.movie-options option[value="1:1"]').count(), 0);
         assert.deepEqual(await lengths.locator("option").evaluateAll(options => options.map(o => o.value)), values);
-        assert.equal(await page.locator(".story-grid input").count(), 18);
+        assert.equal(await page.locator(".story-grid input").count(), 17);
+        assert.equal(await page.locator("[name=movie-adventure][value=royal]").count(),0);
         assert.equal(await page.locator("select[name=narrator]").inputValue(), "warm");
         assert.ok(await page.locator("input[name=subtitles]").isChecked());
         await page.locator(".story-modes button").last().click();

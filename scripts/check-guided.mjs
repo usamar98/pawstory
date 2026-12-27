@@ -79,15 +79,21 @@ export async function checkGuided(browser, dispatch, origin) {
       const progress = async (name, number) => {
         await at(name);
         assert.equal(await page.locator(".story-progress progress").getAttribute("value"),String(number));
-        assert.equal(await page.locator(".story-progress progress").getAttribute("max"),"11");
-        assert.equal(await page.locator(".story-progress span").last().textContent(),number+" / 11");
+        assert.equal(await page.locator(".story-progress progress").getAttribute("max"),"12");
+        assert.equal(await page.locator(".story-progress [role=status] b").textContent(),number+" / 12");
         assert.equal(await page.locator(".story-classic,.story-trailers,.story-example,[name=movie-tier]").count(),0);
       };
       await page.setViewportSize({width:[1440,320,390,768,360,390,1200][i],height:900});
       await page.goto(origin + "/" + locale + "/pet-video-maker?offer=video&tier=premium");
-      await progress("recipient",1); await answer(1);
-      await progress("occasion",2); await page.locator("[data-answer="+selected+"]").click();
-      await progress("story",3);
+      const species = i%2 ? "cat" : "dog";
+      await progress("species",1);
+      if(i < 2) await page.locator(".cinema").screenshot({path:"test-results/cinema-start-"+locale+".png"});
+      await page.click("[data-species="+species+"]");
+      await progress("recipient",2); await answer(1);
+      await progress("occasion",3); await page.locator("[data-answer="+selected+"]").click();
+      await progress("story",4);
+      assert.equal(await page.locator("[data-adventure=royal]").count(),0);
+      assert.equal(await page.locator(".cinema-category").count(),6);
       const cards = page.locator(".cinema-grid article");
       assert.equal(await cards.count(),6);
       assert.equal(await cards.locator("small").count(),3);
@@ -95,13 +101,22 @@ export async function checkGuided(browser, dispatch, origin) {
       assert.equal(new Set(positions).size,3);
       assert.equal(await page.locator(".cinema .story-drawer").evaluate(n=>n.open),true);
       assert.deepEqual(await cards.locator("video").evaluateAll(v=>v.map(item=>item.getAttribute("src"))),
-        occasionFilms(selected).map(f=>"/teasers/"+f.id+".mp4"));
+        occasionFilms(selected).map(f=>"/teasers/"+species+"/"+f.id+".mp4"));
       await cards.first().locator(".cinema-preview").click();
       await page.waitForFunction(()=>document.querySelector(".cinema video")?.currentTime>0);
+      assert.equal(await cards.first().locator("video").evaluate(v=>v.muted),false);
+      await cards.nth(1).locator(".cinema-preview").click();
+      assert.ok(await cards.first().locator("video").evaluate(v=>v.paused));
+      await page.locator(".story-drawer").scrollIntoViewIfNeeded();
+      assert.ok(await page.locator(".story-progress").evaluate(n=>n.getBoundingClientRect().top>=-1 && n.getBoundingClientRect().bottom < innerHeight));
+      if(i===0) {
+        await page.goBack(); await progress("occasion",3);
+        await page.goForward(); await progress("story",4);
+      }
       const film = occasionFilms(selected)[1];
       if (i<2) await page.locator(".cinema").screenshot({path:"test-results/cinema-shelf-"+locale+".png"});
       await page.locator("[data-film="+film.id+"]").click();
-      await progress("photo",4);
+      await progress("photo",5);
       const pick = page.locator(".studio-drop input");
       const images = ["public/art/milo-run.webp","public/art/real-pet.webp"];
       await pick.setInputFiles([...images, "public/art/milo-coast.webp"]);
@@ -114,25 +129,76 @@ export async function checkGuided(browser, dispatch, origin) {
       assert.equal(await page.locator(".studio-actions button").count(),0);
       await page.locator(".studio-photo-choice").last().click();
       await page.locator(".studio-checkbox input").check(); await next();
-      await progress("species",5); await answer(0); await page.fill("[name=pet-name]","Bella"); await next();
-      await progress("about",6); await page.click("[data-gender=girl]"); await page.fill("[name=birthday]","2021-03-10"); await next();
+      await progress("about",6); await page.fill("[name=pet-name]","Bella"); await page.click("[data-gender=girl]"); await page.fill("[name=birthday]","2021-03-10"); await next();
       await progress("breed",7);
-      await page.fill("[name=breed]","Cor");
-      assert.ok(await page.locator('datalist option[value="Corgi"]').count());
+      const breed = species==="dog" ? "Corgi" : "Maine Coon";
+      const field = page.locator("[name=breed]");
+      await field.fill("a");
+      const options = page.locator(".breed-picker [role=option]");
+      const matches = await options.allTextContents();
+      assert.ok(matches.length && matches.every(x=>x.normalize("NFD").toLowerCase().startsWith("a")));
+      assert.ok(matches.includes(species==="dog"?"Akita":"American Curl"));
+      assert.ok(!matches.includes(species==="dog"?"American Curl":"Akita"));
+      assert.ok(await field.evaluate(el=>document.getElementById(el.getAttribute("aria-controls")).getBoundingClientRect().top >= el.getBoundingClientRect().bottom));
+      assert.equal(await page.locator("datalist").count(),0);
+      if (i<2) await page.locator(".cinema").screenshot({path:"test-results/cinema-breeds-"+locale+".png"});
+      await field.press("ArrowDown"); await field.press("Enter");
+      assert.equal(await field.inputValue(),matches[0]);
       await page.locator("[data-breed=mixed]").click();
       await page.locator("[data-breed=none]").click();
-      await page.fill("[name=breed]","Corgi"); await next();
-      await progress("personality",8); await page.fill("[name=memory]","The garden"); await page.fill("[name=message]","For you"); await next();
-      await progress("onSet",9);
+      await field.fill(breed.slice(0,3)); await page.getByRole("option",{name:breed,exact:true}).click();
+      assert.equal(await field.inputValue(),breed);
+      await next();
+      await progress("look",8);
+      const look = species==="cat" ? {size:"small",build:"average",tail:"fluffy"} : {size:"tiny",build:"slim",tail:"curled",curl:"tight"};
+      assert.equal(await page.locator("[data-look="+(species==="cat"?"curled":"fluffy")+"]").count(),0);
+      for (const choice of Object.values(look)) await page.click("[data-look="+choice+"]");
+      if (i<4) await page.locator(".cinema").screenshot({path:"test-results/cinema-look-"+locale+".png"});
+      if (species==="dog") {
+        await page.click("[data-look=long]");
+        assert.equal(await page.locator(".look-curl").count(),0);
+        await page.click("[data-look=curled]");
+        assert.equal(await page.locator(".look-curl [aria-pressed=true]").count(),0);
+        await page.click("[data-look=tight]");
+      }
+      if (i===0) {
+        // Alternate the form and browser controls, then switch pets twice.
+        for (const changeTo of ["cat","dog"]) {
+          const previous = ["breed","about","photo","story","occasion","recipient","species"];
+          for (const [index,step] of previous.entries()) {
+            if (index%2) await page.goBack();
+            else await page.click(".cinema-back");
+            await progress(step,7-index);
+          }
+          await page.click("[data-species="+changeTo+"]");
+          await progress("recipient",2); await answer(1);
+          await progress("occasion",3); await page.click("[data-answer="+selected+"]");
+          await progress("story",4); await page.click("[data-film="+film.id+"]");
+          await progress("photo",5); await next();
+          await progress("about",6); await next();
+          await progress("breed",7);
+          assert.equal(await field.inputValue(),"");
+          await field.fill(changeTo==="dog" ? breed : "Maine Coon");
+          await next(); await progress("look",8);
+          assert.equal(await page.locator("[data-look][aria-pressed=true]").count(),0);
+          if (changeTo==="cat") await page.click("[data-look=fluffy]");
+          else for (const choice of Object.values(look)) await page.click("[data-look="+choice+"]");
+        }
+      }
+      await next();
+      await progress("personality",9); await page.fill("[name=memory]","The garden"); await page.fill("[name=message]","For you"); await next();
+      await progress("onSet",10);
       const poster = page.locator(".story-print a[download]");
       await poster.waitFor();
       assert.deepEqual(await poster.evaluate(async a=>{const img=new Image();img.src=a.href;await img.decode();return [img.width,img.height];}),[1200,1600]);
       if (i===0) {
-        await page.click(".cinema-print button"); await progress("photo",4); await next(); await progress("onSet",9);
+        await page.click(".cinema-print button"); await progress("photo",5); await next(); await progress("onSet",10);
+        await page.click(".cinema-back"); await progress("personality",9);
+        await page.goForward(); await progress("onSet",10);
       }
       assert.equal((await page.locator(".cinema-poster").textContent()).includes(formatUSD(locale,4900)),!admin);
       if (i<2) await page.locator(".cinema").screenshot({path:"test-results/cinema-poster-"+locale+".png"});
-      await next(); await progress("extras",10);
+      await next(); await progress("extras",11);
       assert.equal(await page.locator("input[name=photo-pack]").isChecked(),false);
       const films = [];
       if (i!==2) {
@@ -146,7 +212,7 @@ export async function checkGuided(browser, dispatch, origin) {
       }
       if (i<2) await page.locator(".cinema").screenshot({path:"test-results/cinema-extras-"+locale+".png"});
       assert.equal(orders.length,before);
-      await next(); await progress("summary",11);
+      await next(); await progress("summary",12);
       if (admin) {
         assert.equal(await page.locator("input[type=email]").count(),0);
         await page.route("**/api/video",r=>r.fulfill({status:422,json:{error:"invalid"}}));
@@ -157,6 +223,7 @@ export async function checkGuided(browser, dispatch, origin) {
         assert.equal(req.headers()["x-pawstory-admin-video"],"w".repeat(43));
         assert.equal(body.get("duration"),"30");
         assert.deepEqual(JSON.parse(body.get("extras")),{photos:true,films});
+        assert.deepEqual(JSON.parse(body.get("story")).profile.look,look);
         assert.equal(orders.length,before);
       } else {
         assert.equal(await page.locator(".cinema-total b").textContent(),formatUSD(locale,i===2?4900:13250));
@@ -171,7 +238,10 @@ export async function checkGuided(browser, dispatch, origin) {
         assert.deepEqual([order.offer,order.tier,order.photos,order.video.duration],["video","short",1,"30"]);
         const profile=order.video.story.profile;
         assert.deepEqual([profile.name,profile.gender,profile.birthDate,profile.breed,profile.concept,profile.gift.occasion],
-          ["Bella","girl","2021-03-10","Corgi",film.id,selected]);
+          ["Bella","girl","2021-03-10",breed,film.id,selected]);
+        assert.deepEqual(profile.look,look);
+        assert.equal(profile.species,species);
+        assert.equal(profile.style,"realistic");
         assert.deepEqual(order.video.extras,{photos:i!==2,films});
       }
       assert.equal(previews.length,covers);

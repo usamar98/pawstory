@@ -18,6 +18,8 @@ export function isGiftStory(key: string): key is GiftStory {
   return giftStories.some(id => id === key);
 }
 export const adventures = [...giftStories, ...themes, "royal", "world", "letter", "original"] as const;
+// "royal" remains an internal theme for specific films and existing receipts.
+export const storyChoices = adventures.filter(id => id !== "royal");
 // Keep the original premise for paid orders that are still rendering or retrying.
 export const storedAdventures = [...adventures, "heaven"] as const;
 export type Adventure = (typeof storedAdventures)[number];
@@ -33,6 +35,7 @@ export type MovieProfile = {
   locale: Locale; name: string; species: "dog" | "cat"; adventure: Adventure; style: Style | "realistic";
   gift?: GiftDetails;
   concept?: import("./occasion-films").ConceptId;
+  look?: import("./pet-look").PetLook;
   gender?: "boy" | "girl"; birthDate?: string; breed?: string;
   personality: string; toy: string; memory: string; owner: string; idea: string;
 };

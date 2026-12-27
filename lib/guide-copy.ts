@@ -14,7 +14,7 @@ const labels = {
   other: ["Something else", "Etwas anderes", "Autre occasion", "Outra ocasião", "Otra ocasión"],
   adoption: ["Gotcha Day", "Jahrestag der Adoption", "Anniversaire de l’adoption", "Aniversário de adoção", "Aniversario de adopción"],
   everyday: ["Just because", "Einfach so", "Pour le plaisir", "Só por carinho", "Porque sí"],
-  story: ["Which story feels right?", "Welche Geschichte passt zu euch?", "Quelle histoire vous ressemble ?", "Qual história combina com vocês?", "¿Qué historia va con ustedes?", "¿Qué historia os gustaría vivir?"],
+  story: ["What story would you like?", "Welche Geschichte möchtest du erzählen?", "Quelle histoire aimeriez-vous raconter ?", "Que história você quer contar?", "¿Qué historia te gustaría contar?", "¿Qué historia te apetece contar?"],
   more: ["Other adventures or your own idea", "Weitere Abenteuer oder deine eigene Idee", "Autres aventures ou idée originale", "Outras aventuras ou sua própria ideia", "Otras aventuras o tu propia idea"],
   photo: ["Which photos should we use?", "Welche Fotos sollen wir nehmen?", "Quelles photos utiliser ?", "Quais fotos vamos usar?", "¿Qué fotos usamos?", "¿Qué fotos quieres usar?"],
   species: ["Who’s starring?", "Wer spielt die Hauptrolle?", "Qui tient la vedette ?", "Quem é a estrela?", "¿Quién protagoniza la historia?"],
