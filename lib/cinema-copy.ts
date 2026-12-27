@@ -86,6 +86,16 @@ const labels = {
   extras: ["More moments with {pet}","Mehr Momente mit {pet}","Encore plus de moments avec {pet}","Mais momentos com {pet}","Más momentos con {pet}"],
   pack: ["Behind-the-scenes photos","Fotos vom Filmset","Photos des coulisses","Fotos dos bastidores","Fotos entre bastidores"],
   packInfo: ["Six AI photos of {pet} on the film set, from the director’s chair to the final take.","Sechs KI-Fotos von {pet} am Filmset, vom Regiestuhl bis zur letzten Aufnahme.","Six photos IA de {pet} en coulisses, du fauteuil de réalisateur à la dernière prise.","Seis fotos com IA de {pet} no set, da cadeira de direção à última cena.","Seis fotos de {pet} creadas con IA en el rodaje, desde la silla de dirección hasta la última toma."],
+  comicBook: [
+    "18-page comic book", "Comic mit 18 Seiten", "BD de 18 pages", "Quadrinho de 18 páginas", "Cómic de 18 páginas"
+  ],
+  comicInfo: [
+    "Turn {pet}’s main movie into an illustrated adventure. Read it online or download the digital book as a PDF or EPUB.",
+    "Erlebe den Hauptfilm mit {pet} als illustriertes Abenteuer. Online lesen oder als PDF oder EPUB herunterladen.",
+    "Retrouvez {pet} dans une BD inspirée du film principal. Lisez-la en ligne ou téléchargez-la en PDF ou EPUB.",
+    "Transforme o filme principal de {pet} em uma aventura ilustrada. Leia online ou baixe o livro digital em PDF ou EPUB.",
+    "Convierte la película principal de {pet} en una aventura ilustrada. Lee el cómic en línea o descárgalo en PDF o EPUB."
+  ],
   moreFilms: ["Additional films","Weitere Filme","Films supplémentaires","Filmes adicionais","Películas adicionales"],
   chooseExtra: ["Choose up to three more stories for {pet}.","Wähle bis zu drei weitere Geschichten für {pet}.","Choisissez jusqu’à trois autres histoires pour {pet}.","Escolha até mais três histórias para {pet}.","Elige hasta tres historias más para {pet}."],
   each: ["each","pro Film","par film","por filme","por película"],

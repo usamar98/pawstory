@@ -43,7 +43,7 @@ test("six occasions each have three pairs of playable previews with localized pr
   }
 });
 
-test("all eight basket totals, one pet, distinct films and valid biography fields are enforced", () => {
+test("all sixteen basket totals, one pet, distinct films and valid biography fields are enforced", () => {
   const profile = { ...newProfile("en"), species:"dog", name:"Bella", adventure:films[0].adventure,
     concept:films[0].id, birthDate:"2020-02-29", gender:"girl", breed:"Mixed" };
   const order = { offer:"video", tier:"short", email:"buyer@example.invalid", species:"dog", locale:"en", consent:true };
@@ -54,6 +54,10 @@ test("all eight basket totals, one pet, distinct films and valid biography field
     const extras: MovieExtras = { photos, films:films.slice(1,n+1).map(f => f.id) };
     assert.ok(valid({ extras }));
     assert.equal(movieTotal(extras), 4900 + 2450*n + Number(photos)*1000);
+    assert.ok(valid({ extras:{ ...extras, comic:true } }));
+    assert.equal(movieTotal({ ...extras, comic:true }), 7800 + 2450*n + Number(photos)*1000);
+    assert.equal(valid({ extras:{ ...extras, comic:"false" } }),false);
+    assert.equal(valid({ extras:{ ...extras, comic:true, comicCents:0 } }),false);
   }
   assert.ok(valid({ story:{ ...sharedMovie(), profile:{ ...profile, look:{ size:"medium",build:"slim",tail:"curled",curl:"loose" } } } }));
   for (const change of [{ look:{ size:"giant" } }, { look:{ tail:"fluffy" } }, { look:{ tail:"short",curl:"tight" } },

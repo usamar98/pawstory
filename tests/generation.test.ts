@@ -351,9 +351,13 @@ test("worker records an outgoing submission before dispatch and fails closed aft
   assert.equal(calls, 1);
 });
 
-for (const [count, cast, quality, budget] of [[6, 1, "standard", 71], [18, 2, "standard", 155], [24, 5, "premium", 278]] as const)
+for (const [count, cast, quality, budget] of [[6, 1, "standard", 71], [18, 1, "standard", 155], [18, 2, "standard", 155], [24, 5, "premium", 278]] as const)
 test(`paid worker resumes a rejected submission and delivers ${count} pages with ${cast} pets`, async (t) => {
-  const group = { ...project, pets: Array.from({ length: cast }, (_, i) => ({ ...project.pets[0], name: "Pet " + i })) };
+  const fromMovie = count === 18 && cast === 1;
+  let hasScreenplay = false;
+  const group = { ...project, ...(fromMovie && {
+    theme:"superhero" as const, product:"video", movieComic:{title:"Le petit canard",premise:"An unexpected rescue"},
+  }), pets: Array.from({ length: cast }, (_, i) => ({ ...project.pets[0], name: "Pet " + i })) };
   const characters = group.pets.map((_, n) => ({ ...preview.characters[0], petNumber: n + 1 }));
   const references = group.pets.map((_, pet_index) => ({ pet_index, position: 0, object_path: "ref" + pet_index + ".jpg" }));
   environment(t, {
@@ -376,7 +380,7 @@ test(`paid worker resumes a rejected submission and delivers ${count} pages with
   let job: GenerationJob = {
     id: randomUUID(), kind: "comic", project_id: projectId, order_item_id: orderItemId, stage: "story", state: {},
     progress: 6, failures: 0, deadline_at: new Date(Date.now() + 300_000).toISOString(), run_token: randomUUID(),
-    budget_cents: budget, estimated_cents: 0,
+    budget_cents: budget, estimated_cents: 0, created_at:new Date().toISOString(),
   };
   let paid = false;
   let stories = 0;
@@ -391,9 +395,16 @@ test(`paid worker resumes a rejected submission and delivers ${count} pages with
       switch (url.pathname) {
         case "/rest/v1/story_projects": return Response.json([{ input: group }]);
         case "/rest/v1/pet_images": return Response.json(references);
-        case "/rest/v1/previews": return Response.json([{ ...preview, character: { characters, art_path: priorArt } }]);
+        case "/rest/v1/previews":
+          assert.equal(fromMovie,false);
+          return Response.json([{ ...preview, character: { characters, art_path: priorArt } }]);
+        case "/rest/v1/analytics_events":
+          assert.ok(fromMovie);
+          assert.equal(url.searchParams.get("dedupe_key"),"eq.video_scene:"+orderId+":0");
+          assert.equal(url.searchParams.get("order_id"),"eq."+orderId);
+          return Response.json(hasScreenplay ? [{ screenplay:{lines:["Un petit canard","perdu dans la forêt","retrouve enfin son chemin"]} }] : []);
         case "/rest/v1/orders": return Response.json(paid ? [{ id: orderId }] : []);
-        case "/rest/v1/order_items": return Response.json([{ order_id: orderId, theme: "christmas", pages: count, quality, dedication: "" }]);
+        case "/rest/v1/order_items": return Response.json([{ order_id: orderId, theme: group.theme, pages: count, quality, dedication: "" }]);
         case "/rest/v1/generation_jobs": {
           assert.equal(request.method, "PATCH");
           const { state, estimated_cents } = await request.json();
@@ -416,6 +427,12 @@ test(`paid worker resumes a rejected submission and delivers ${count} pages with
     }
     if (url.hostname === "writer.invalid") {
       stories += 1;
+      if (fromMovie) {
+        const prompt = await request.text();
+        assert.match(prompt,/perdu dans la forêt/);
+        assert.match(prompt,/An unexpected rescue/);
+        assert.match(prompt,/input_image/);
+      }
       return Response.json({
         id: "resp_paid", model: "gpt-5.4-mini", status: "completed",
         output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify(output) }] }],
@@ -427,7 +444,7 @@ test(`paid worker resumes a rejected submission and delivers ${count} pages with
         const attempt = ++tries;
         const body = await request.json();
         assert.equal(body.resolution, quality === "standard" ? "1K" : "2K");
-        assert.equal(body.image_urls.length, cast + 1);
+        assert.equal(body.image_urls.length, fromMovie && attempt === 1 ? cast : cast + 1);
         if (attempt === 1) assert.ok(body.prompt.includes(`Show exactly ${cast} pets together`));
         if (attempt === 2) return Response.json({ error: "demo rate limit" }, { status: 429 });
         const request_id = randomUUID();
@@ -447,6 +464,11 @@ test(`paid worker resumes a rejected submission and delivers ${count} pages with
   await assert.rejects(advanceJob(job), { message: "order_not_paid" });
   assert.equal(stories + tries, 0);
   paid = true;
+  if (fromMovie) {
+    assert.equal((await advanceJob(job)).delaySeconds,20);
+    assert.equal(stories + tries,0);
+    hasScreenplay = true;
+  }
   for (let step = 0; step < 50; step += 1) {
     try {
       const result = await advanceJob(job);
@@ -454,6 +476,7 @@ test(`paid worker resumes a rejected submission and delivers ${count} pages with
         assert.equal(result.stage, "completed");
         assert.equal(result.progress, 100);
         assert.equal(result.comic.pages.length, count);
+        if (fromMovie) assert.equal(result.comic.title, "Le petit canard");
         assert.ok(artefacts.has(result.comic.share_square_path) && artefacts.has(result.comic.share_story_path));
         const pdf = await PDFDocument.load(artefacts.get(result.comic.pdf_path)!);
         assert.equal(pdf.getPageCount(), count + 1);

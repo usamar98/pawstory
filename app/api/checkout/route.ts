@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sessionOrigin } from "@/lib/brand";
 import { brandName, fulfillmentTier, type Locale } from "@/lib/core";
 import { cinema } from "@/lib/cinema-copy";
-import { additionalFilmCents, photoPackCents } from "@/lib/movie-extras";
+import { additionalFilmCents, movieComicCents, photoPackCents } from "@/lib/movie-extras";
 import { moviePlanName, moviePlans } from "@/lib/marketing/movie-plans";
 import { offerName } from "@/lib/messages";
 import { recordOffer } from "@/lib/server/order-offer";
@@ -84,6 +84,7 @@ export async function POST(request: Request) {
     const items = movieTier ? [line(moviePlanName(locale, movieTier), moviePlans[movieTier].cents)] :
       [line(offerName(locale, offer), amount)];
     if (video?.extras?.photos) items.push(line(cinema(locale, "pack"), photoPackCents));
+    if (video?.extras?.comic) items.push(line(cinema(locale, "comicBook"), movieComicCents));
     if (video?.extras?.films.length) items.push(line(cinema(locale, "moreFilms"), additionalFilmCents, video.extras.films.length));
     const checkout = await createComicCheckout(stripe, {
       mode: "payment", adaptive_pricing: { enabled: false },

@@ -125,7 +125,8 @@ class Progress {
   }
 }
 
-async function loadProject(id: string): Promise<ProjectInput> {
+type StoredProject = z.infer<typeof storedProjectSchema>;
+async function loadProject(id: string): Promise<StoredProject> {
   const { data, error } = await db().from("story_projects").select("input")
     .eq("id", id).is("deletion_requested_at", null).is("deleted_at", null).maybeSingle();
   if (error) throw new GenerationError("generation_state_unavailable", true);
@@ -304,14 +305,27 @@ async function advancePreview(progress: Progress, project: ProjectInput) {
   };
 }
 
-async function advanceComic(progress: Progress, project: ProjectInput) {
+// The selected movie has a photo poster, not a previously illustrated cover.
+// Adapt only its own primary screenplay. Never wait indefinitely if film
+// capacity is delayed or a separate movie attempt needs a manual retry.
+async function movieReference(job: GenerationJob, orderId: string, project: StoredProject) {
+  const { data, error } = await db().from("analytics_events").select("screenplay:properties->screenplay")
+    .eq("order_id", orderId).eq("dedupe_key", "video_scene:" + orderId + ":0").maybeSingle();
+  if (error) throw new GenerationError("generation_state_unavailable", true);
+  const lines = z.object({ lines:z.array(z.string().min(1).max(125)).length(3) }).safeParse(data?.screenplay);
+  if (!lines.success && job.created_at && Date.now() - Date.parse(job.created_at) < 3 * 60_000) return;
+  return { ...project.movieComic!, lines:lines.data?.lines, references:await loadReferences(job.project_id, project, false) };
+}
+
+async function advanceComic(progress: Progress, project: StoredProject) {
   const job = progress.job;
   const prefix = `${job.project_id}/comics/${job.order_item_id}`;
   const item = await loadPaidItem(job);
   const quality = item.quality;
   const story = progress.state.story;
   if (!story) {
-    const preview = await loadAcceptedPreview(job.project_id);
+    const preview = project.movieComic ? await movieReference(job, item.order_id, project) : await loadAcceptedPreview(job.project_id);
+    if (!preview) return progress.next("story", 8, 20);
     const dedication = quality === "premium" ? item.dedication ?? project.dedication ?? "" : "";
     await progress.runLlm(() => writeStory(project, preview, item.theme, item.pages, dedication), (story) => ({ story }));
     return progress.next("illustrations", 15);
@@ -321,8 +335,8 @@ async function advanceComic(progress: Progress, project: ProjectInput) {
   if (!cover?.artPath) {
     await collectArtwork(progress, [coverTask], quality, prefix);
     if (progress.state.illustrations[coverKey]?.artPath) return progress.next("illustrations", 19);
-    const preview = await loadAcceptedPreview(job.project_id);
-    await queueArtwork({ progress, tasks: [coverTask], quality, project, characters: story.characters, anchor: preview.art_path, sameTheme: item.theme === project.theme });
+    const preview = project.movieComic ? undefined : await loadAcceptedPreview(job.project_id);
+    await queueArtwork({ progress, tasks: [coverTask], quality, project, characters: story.characters, anchor: preview?.art_path, sameTheme: item.theme === project.theme });
     return progress.next("illustrations", 17, 12);
   }
   const panelTasks = story.pages.map(({ scene }, index) => ({ key: panelKey(index + 1), scene, cover: false }));

@@ -1,12 +1,13 @@
 import "server-only";
 import { productionTier, type MovieTier, type VideoTier } from "@/lib/marketing/movie-plans";
+import type { MovieExtras } from "@/lib/movie-extras";
 import type { BundleProgress } from "@/lib/video";
-import { tiers, type Tier } from "@/lib/core";
+import { tiers } from "@/lib/core";
 import { db } from "./db";
 import { getOwnedOrder, type OrderSummary } from "./orders";
 import { RequestError } from "./security";
 
-type VideoOrder = Pick<OrderSummary, "paid_at" | "status" | "is_admin_test" | "tier" | "offer"> & { movieTier?: MovieTier };
+type VideoOrder = Pick<OrderSummary, "paid_at" | "status" | "is_admin_test" | "tier" | "offer"> & { movieTier?: MovieTier; extras?: MovieExtras };
 
 // A customer order always requires Stripe confirmation, even for an admin.
 export function paidVideoTier(order: VideoOrder | null): VideoTier | undefined {
@@ -19,9 +20,10 @@ export function paidVideoTier(order: VideoOrder | null): VideoTier | undefined {
 
 // Only call after getOwnedOrder verifies the founder cookie, email and
 // project ownership, or after the worker verifies a sealed admin request.
-export function testVideoTier(order: VideoOrder | null): Tier | undefined {
+export function testVideoTier(order: VideoOrder | null): VideoTier | undefined {
   if (order?.is_admin_test !== true || order.offer === "comic" || order.paid_at !== null ||
     !["generating", "completed", "generation_failed"].includes(order.status)) return;
+  if (order.offer === "video") return order.extras?.comic && order.tier === "basic" && order.movieTier === "short" ? "short" : undefined;
   return tiers.find(tier => tier === order.tier);
 }
 

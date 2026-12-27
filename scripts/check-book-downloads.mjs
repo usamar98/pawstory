@@ -11,6 +11,7 @@ import { tsImport } from "tsx/esm/api";
 // intercepted order assets and inspect the actual bytes saved by the browser.
 export async function checkBookDownloads(browser, dispatch, origin) {
   const { baseLocale, locales, languageTags } = await tsImport("../lib/core.ts", import.meta.url);
+  const { cinema } = await tsImport("../lib/cinema-copy.ts", import.meta.url);
   const { guide } = await tsImport("../lib/guide-copy.ts", import.meta.url);
   const { phrase } = await tsImport("../lib/messages.ts", import.meta.url);
   const { renderEpub } = await tsImport("../lib/generation/epub.ts", import.meta.url);
@@ -46,6 +47,7 @@ export async function checkBookDownloads(browser, dispatch, origin) {
       const title = baseLocale(locale) === "es" ? "¡Súper Milo!" : "Super Milo!";
       const panels = miloComic[locale].pages;
       const premium = locale === "de";
+      const movieComic = ["en","fr","es-es"].includes(locale);
       const pages = Array.from({ length: premium ? 24 : 18 }, (_, i) => panels[i % panels.length]).map(([text, dialogue], index) =>
         ({ number: index + 1, text, dialogue }));
       const dedication = premium ? "Für Milo & seine Freunde <3" : "";
@@ -72,7 +74,8 @@ export async function checkBookDownloads(browser, dispatch, origin) {
       let interrupt = locale === "en" ? "book-pdf" : premium ? "epub" : null;
       const videoProgress = ["included", "scheduled", "rendering", "ready", "expired", "ready"][locales.indexOf(locale)];
       await page.route(endpoint, route => route.fulfill({ json: {
-        status: "completed", removalRequested: true, videoTier: premium ? "premium" : "basic", videoProgress,
+        status: "completed", removalRequested: true, videoTier: movieComic ? "short" : premium ? "premium" : "basic", videoProgress,
+        ...(movieComic && {offer:"video",comicBook:true}),
         items: [{ id: item, theme: "superhero", title, pdf: true, cover: true, square: true, story: true, pages }],
       } }));
       await page.route(endpoint + "/asset?**", route => {
@@ -115,6 +118,10 @@ export async function checkBookDownloads(browser, dispatch, origin) {
       await sender.locator("#gift-url").waitFor({ state: "detached" });
       assert.deepEqual(giftActions, ["GET","POST","DELETE"]);
       assert.equal(await page.locator(".bundle-status .studio-card").count(), 2);
+      if (movieComic) {
+        assert.equal(await page.locator(".bundle-status h2").first().innerText(),cinema(locale,"comicBook"));
+        assert.equal(await page.locator(".bundle-status strong").first().innerText(),"MP4 · 1080p");
+      }
       assert.equal(await page.locator('.bundle-status a[href="#my-book"]').count(), 1);
       const videoLink = page.locator(`[data-video-status="${videoProgress}"] a.site-button`);
       if (videoProgress === "scheduled") assert.equal(await videoLink.count(), 0);

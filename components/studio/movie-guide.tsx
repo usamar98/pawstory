@@ -238,9 +238,9 @@ export function MovieGuide({ locale, admin, store, session, restart, busy, pet, 
       </button>
     </div>}
     <h2 key={"heading-"+key} className="story-question">{title}</h2>
-    {key === "summary" && draft ? admin ? <>
+    {key === "summary" && draft ? admin && !extras.comic ? <>
       {back}<VideoMaker locale={locale} text={editorText(locale)} adminTest={admin} tier="short" started={false} sample={null} guided={draft} />
-    </> : <VideoStarter locale={locale} store={store} sample={null} guided={draft}/> :
+    </> : <VideoStarter locale={locale} admin={!!admin} store={store} sample={null} guided={draft}/> :
     <MovieQuestion key={key} locale={locale} back={position > 0 && back} onContinue={autoNext ? undefined : next}>
       {key === "species" && <div className="cinema-stars">
         {(["dog","cat"] as const).map(id => <button key={id} type="button" data-species={id} onClick={() => {

@@ -23,7 +23,7 @@ export async function getOwnedPreview(id: string) {
     ownerHash = adminPreviewOwner(hash, admin.email, id);
     project = await find(ownerHash);
   }
-  if (!project) return null;
+  if (!project || project.input?.product === "video") return null;
   project.locale = edition(project.locale, project.input);
   project.input = readProject(project.input);
   const { data: preview, error: previewError } = await db().from("previews").select("status,title,intro,cover_path")

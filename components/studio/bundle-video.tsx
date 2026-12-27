@@ -79,7 +79,8 @@ export function VideoStarter({ locale, sample, admin = false, store, guided, ini
   const [confirmed, setConfirmed] = useState(false);
   const [consent, setConsent] = useState(false);
   const requestId = useRef<string | null>(null);
-  const solo = !admin && !book;
+  const adminComic = !!(admin && guided?.extras?.comic);
+  const solo = adminComic || (!admin && !book);
   const [agreed, agree] = useState(!!guided);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -146,21 +147,21 @@ export function VideoStarter({ locale, sample, admin = false, store, guided, ini
       } catch { setProblem(t.badMusic); return; }
     }
     const form = new FormData();
-    form.append("order", JSON.stringify({ offer: "video", tier, email, consent, video, locale, species }));
+    form.append("order", JSON.stringify({ offer: "video", tier, ...(!adminComic && { email, consent }), video, locale, species }));
     form.append("photo", file);
     for (const other of others) form.append("photo", other);
-    form.append("attribution", JSON.stringify(browserAttribution()));
+    if (!adminComic) form.append("attribution", JSON.stringify(browserAttribution()));
     try { await saveSetup(id, { setup, photo: file, others, species, enabled: true, prepared }); }
     catch { setProblem(t.storage); return; }
     try {
-      const response = await fetch("/api/checkout", { method: "POST", body: form, signal: AbortSignal.timeout(55000) });
+      const response = await fetch(adminComic ? "/api/admin/comics" : "/api/checkout", { method: "POST", body: form, signal: AbortSignal.timeout(55000) });
       const result = await response.json();
       if (!response.ok || !result.url) {
         if (response.status === 409) requestId.current = null;
         setProblem(errorText(locale, result.error || "unavailable"));
         return;
       }
-      if (result.url.startsWith("https://")) {
+      if (!adminComic && result.url.startsWith("https://")) {
         track("checkout_started", locale, { offer: "video", tier });
         await deliverPixel(result.events);
       }
@@ -179,7 +180,7 @@ export function VideoStarter({ locale, sample, admin = false, store, guided, ini
     if (!validSetup(setup)) return setProblem(t.badMusic);
     if (solo) {
       if (step === 2) return move(3);
-      if (!consent || !confirmed || !store?.available) return;
+      if (!confirmed || (!adminComic && (!consent || !store?.available))) return;
       setBusy(true);
       setProblem("");
       guided?.lock(true);
@@ -261,7 +262,7 @@ export function VideoStarter({ locale, sample, admin = false, store, guided, ini
             </fieldset>}
         </>}
         {step === 3 && solo && <>
-          {summary && photo && profile ? <MovieSummary locale={locale} profile={profile} photo={photo.url} value={setup.extras ?? { photos: false, films: [] }}/> : <div className="bundle-summary">
+          {summary && photo && profile ? <MovieSummary admin={adminComic} locale={locale} profile={profile} photo={photo.url} value={setup.extras ?? { photos: false, films: [] }}/> : <div className="bundle-summary">
             <strong>{moviePlanName(locale, tier)} · {moviePrice(locale, tier)} · {word("payOnce")}</strong>
             <p>{word(moviePlans[tier].length)} · MP4 · {description} · {t[setup.sound.music]}</p>
           </div>}
@@ -287,6 +288,10 @@ export function VideoStarter({ locale, sample, admin = false, store, guided, ini
             </details>
             <p className="studio-note">{movieLabels[locale].del}</p>
           </>}
+          {adminComic ? <label className="movie-permission">
+            <input type="checkbox" required checked={confirmed} onChange={e => setConfirmed(e.target.checked)}/>
+            <span>{word("adminConfirm")}</span>
+          </label> : <>
           <label className="studio-field">{word("email")}
             <input type="email" required autoComplete="email" maxLength={254} value={email}
               onChange={e => setEmail(e.target.value.trimStart())} />
@@ -295,19 +300,20 @@ export function VideoStarter({ locale, sample, admin = false, store, guided, ini
           <label className="movie-permission"><input type="checkbox" required checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
             <span>{word("bundleConfirm")}</span></label>
           <label className="movie-permission"><input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} />
-            <span>{word("videoConsent")}</span></label>
+            <span>{word(setup.extras?.comic ? "payConsent" : "videoConsent")}</span></label>
           <p className="studio-note">{word("taxNote")} <Link href={`/${locale}/legal/terms`}>{word("terms")}</Link> · <Link href={`/${locale}/legal/refunds`}>{word("refunds")}</Link></p>
           <p className="studio-note"><Link href={`/${locale}/legal/contact#impressum`}>{word("sellerInfo")}</Link> · {store?.seller.join(" · ")}</p>
           {store?.available ? <PaymentOptions locale={locale} methods={store.methods} /> : <p className="studio-error">{word("offerUnavailable")}</p>}
+          </>}
         </>}
       </fieldset>
       {problem && <p className="studio-error" role="alert">{problem}</p>}
       <div className="bundle-actions">
         {step > 0 && (guided || !others.length || step > 1) && <button type="button" className="site-button quiet" disabled={busy} onClick={() => { requestId.current = null; setConfirmed(false); setConsent(false); if (guided) guided.back(); else if (summary) router.push("/" + locale + "/pet-video-maker?offer=video"); else move(step - 1); }}>
           <ArrowLeft size={16} />{word("back")}</button>}
-        <button type="submit" className="site-button" disabled={busy || !photo || !agreed || (step >= 2 && !validSetup(setup)) || (step === 3 && !store?.available)}>
+        <button type="submit" className="site-button" disabled={busy || !photo || !agreed || (step >= 2 && !validSetup(setup)) || (step === 3 && !adminComic && !store?.available)}>
           {busy ? <LoaderCircle className="animate-spin" size={17}/> : step === 2 && !solo ? <BookOpen size={17}/> : null}
-          {word(step === 3 ? "goCheckout" : step === 2 ? solo ? "continueVideo" : "bundleContinue" : "next")}<ArrowRight size={16} />
+          {word(adminComic ? "adminBoth" : step === 3 ? "goCheckout" : step === 2 ? solo ? "continueVideo" : "bundleContinue" : "next")}<ArrowRight size={16} />
         </button>
       </div>
       {admin ? <a className="bundle-recover" href="#admin">{t.adminChange}</a> :

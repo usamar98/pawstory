@@ -85,12 +85,16 @@ async function paidFilmUnits(limits: Limits, day: string) {
   return Math.max(0, Math.floor((limits.dailyAi - books) / videoCents) + limits.dailyVideos - admin - customers);
 }
 
+export function filmUnits(plan: Pick<VideoPlan, "duration" | "story" | "extras">) {
+  const mode = plan.story && ((plan.story.profile ? "solo" : "book") + (plan.story.voice === "off" ? "" : "-voice"));
+  return movieBudget(plan.duration, mode).units * (1 + (plan.extras?.films.length ?? 0)) +
+    (plan.extras?.photos ? Math.ceil(photoPackSize * imageEstimateCents("standard") / videoCents) : 0);
+}
+
 export async function reserveFilm(owner: string, ip: string, plan: VideoPlan, tier: VideoTier, adminOrder = false) {
   const limits = await runtimeSettings();
   if (limits.paused) throw new RequestError("paused", 503);
-  const mode = plan.story && ((plan.story.profile ? "solo" : "book") + (plan.story.voice === "off" ? "" : "-voice"));
-  const needed = movieBudget(plan.duration, mode).units * (1 + (plan.extras?.films.length ?? 0)) +
-    (plan.extras?.photos ? Math.ceil(photoPackSize * imageEstimateCents("standard") / videoCents) : 0);
+  const needed = filmUnits(plan);
   const day = utcDay();
   const admin = adminOrder ? plan.orderId : plan.adminTest;
   if (admin && limits.disabledTiers.includes(productionTier(tier))) throw new RequestError("planDisabled", 503);

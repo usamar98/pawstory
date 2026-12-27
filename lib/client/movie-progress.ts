@@ -48,7 +48,7 @@ const progress = z.object({
     size: z.optional(z.enum(petSizes)), build: z.optional(z.enum(petBuilds)),
     tail: z.optional(z.enum([...petTails.dog, "fluffy"])), curl: z.optional(z.enum(curls)),
   }),
-  message: text(200), extras: z.object({ photos: z.boolean(), films: z.array(film).check(z.maxLength(maxExtraFilms)) }),
+  message: text(200), extras: z.object({ photos: z.boolean(), comic: z.optional(z.boolean()), films: z.array(film).check(z.maxLength(maxExtraFilms)) }),
   review: z.optional(review),
 });
 export type MovieProgress = z.infer<typeof progress>;

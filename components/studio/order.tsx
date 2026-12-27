@@ -19,7 +19,7 @@ type DeliveredItem = {
   pages: ComicPage[]; share?: string;
 };
 type Snapshot = {
-  extraFilms?: number; photoPack?: boolean; offer?: Offer; legacy?: boolean; videoTier?: VideoTier; videoProgress?: BundleProgress;
+  comicBook?: boolean; extraFilms?: number; photoPack?: boolean; offer?: Offer; legacy?: boolean; videoTier?: VideoTier; videoProgress?: BundleProgress;
   status: string; progress?: number; stage?: string; removalRequested: boolean; projectId: string; items?: DeliveredItem[];
 };
 const stages = ["pending","character","story","illustrations","composing","pdf"] as const;
@@ -65,13 +65,13 @@ export function Order({ locale, id, initialStatus, adminTest, initialOffer }: { 
   const video = snapshot?.videoTier === "short" ? "MP4 · 1080p" : snapshot?.videoTier && videoLengthLabel(locale, snapshot.videoTier, snapshot.legacy);
   const film = snapshot?.videoProgress ?? "included";
   const offer = snapshot?.offer ?? initialOffer;
-  const standalone = offer === "video";
+  const standalone = offer === "video" && !snapshot?.comicBook;
   const heading = error === "notFound" ? "notFound" : standalone ? "videoOrder" : offer === "comic" ? "comicOrder" : video ? "bundleTitle" : finished ? "delivered" : adminTest ? "adminComic" : "orderTitle";
   return <main className="studio-page"><div className={`studio-shell${finished ? "" : " narrow"}`}>
     <div className="studio-heading"><h1>{t(heading)}</h1>
       {!error && adminTest && <><p>{t("adminOrderNote")}</p>
         <div className="studio-actions">
-          <a className="underline" href={`/${locale}/create?test=bundle`}>{t("adminNewTest")}</a>
+          <a className="underline" href={offer === "video" ? `/${locale}/pet-video-maker?offer=video` : `/${locale}/create?test=bundle`}>{t("adminNewTest")}</a>
           <a className="underline" href={`/${locale}/admin`}>{t("adminDashboard")}</a>
         </div></>}
       {!error && !adminTest && ((!standalone && producing) || waiting) && <p>{t(waiting ? "paymentPendingNote" : "checkpointNote")}</p>}
@@ -80,13 +80,13 @@ export function Order({ locale, id, initialStatus, adminTest, initialOffer }: { 
     {error === "notFound" ? <Link className="site-button" href={`/${locale}/${adminTest ? "admin" : "recover"}`}>{t(adminTest ? "adminDashboard" : "recovery")}</Link> : <>
       {video && <div className={standalone ? "bundle-status video-only" : "bundle-status"}>
         {!standalone && <section className="studio-card">
-          <h2><BookOpen size={21} />{t("bundleBook")}</h2>
+          <h2><BookOpen size={21} />{snapshot?.comicBook ? cinema(locale,"comicBook") : t("bundleBook")}</h2>
           <p>{finished ? t("delivered") : status === "generation_failed" ? t(adminTest ? "adminFailed" : "orderFailed") : t(stage)}</p>
           {finished && <a href="#my-book" className="site-button secondary">{t("reader")} <BookOpen size={16} /></a>}
           {producing && <progress className="studio-progress" value={snapshot?.progress} max={100} aria-label={t(stage)} />}
         </section>}
         <section className="studio-card" data-video-status={film}>
-          <h2><Film size={21} />{t(standalone ? "videoOnly" : "bundleVideo")}</h2>
+          <h2><Film size={21} />{t(snapshot?.comicBook ? "videoOrder" : standalone ? "videoOnly" : "bundleVideo")}</h2>
           <strong>{video}</strong>
           {snapshot?.photoPack && <p>{cinema(locale,"pack")}</p>}
           {!!snapshot?.extraFilms && <p>{cinema(locale,"moreFilms")} × {snapshot.extraFilms}</p>}
@@ -110,7 +110,7 @@ export function Order({ locale, id, initialStatus, adminTest, initialOffer }: { 
         <Link className="site-button secondary" href={`/${locale}/${adminTest ? "admin#admin-failures" : "legal/contact"}`}>{t(adminTest ? "adminDashboard" : "contact")}</Link>
       </div>}
       {status === "payment_failed" && <div className="studio-card"><p>{t("paymentFailed")}</p>
-        <Link className="site-button secondary" href={standalone ? `/${locale}/pet-video-maker#resume=${snapshot?.projectId ?? ""}` : `/${locale}/create${snapshot ? `?preview=${snapshot.projectId}&offer=${offer ?? "bundle"}` : ""}`}>{t("back")}</Link>
+        <Link className="site-button secondary" href={offer === "video" ? `/${locale}/pet-video-maker#resume=${snapshot?.projectId ?? ""}` : `/${locale}/create${snapshot ? `?preview=${snapshot.projectId}&offer=${offer ?? "bundle"}` : ""}`}>{t("back")}</Link>
       </div>}
       {status === "refunded" && <div className="studio-card"><p>{t("refunded")}</p></div>}
       {finished && snapshot && (!standalone || film === "ready") && <SendGift key={id + film} id={id}

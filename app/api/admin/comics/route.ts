@@ -1,5 +1,6 @@
 import { adminSession } from "@/lib/server/admin";
 import { fulfillmentTier } from "@/lib/core";
+import { videoOrder } from "@/lib/server/video-order";
 import { recordOffer } from "@/lib/server/order-offer";
 import { movieBudget } from "@/lib/server/video-budget";
 import { videoCents as unitCents } from "@/lib/server/config";
@@ -9,13 +10,25 @@ import { bookBudgetRpc } from "@/lib/server/ai-budget";
 import { adminComicSchema } from "@/lib/server/input";
 import { getOwnedOrder } from "@/lib/server/orders";
 import { testVideoTier, videoProgress } from "@/lib/server/paid-video";
-import { assertOrigin, errorResponse, ipHash, noStore, readJson, RequestError } from "@/lib/server/security";
+import { assertOrigin, errorResponse, ipHash, noStore, readJson, RequestError, session } from "@/lib/server/security";
 
 export async function POST(request: Request) {
   try {
     assertOrigin(request);
     const admin = await adminSession();
     if (!admin) throw new RequestError("adminRequired", 403);
+    if (request.headers.get("content-type")?.startsWith("multipart/form-data")) {
+      const hash = await session(true);
+      if (!hash) throw new RequestError("unauthorized", 403);
+      const order = await videoOrder(request, hash, admin.email);
+      const { orderId, locale, video, movieTier, owner } = order;
+      await recordOffer(orderId, locale, "video", false, 1, movieTier, video.extras);
+      const progress = await videoProgress(orderId);
+      if (progress === "included" || progress === "scheduled") {
+        await bindBundleVideo(orderId, owner, ipHash(request), progress === "scheduled", video, admin.email);
+      }
+      return noStore({ url:`/${locale}/orders/${orderId}` });
+    }
     const parsed = adminComicSchema.safeParse(await readJson(request, 4096));
     if (!parsed.success) throw new RequestError("invalid", 422);
 

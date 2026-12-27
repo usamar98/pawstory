@@ -1,13 +1,14 @@
 import Image from "next/image";
 import { useState } from "react";
 import { Check, Play } from "lucide-react";
-import { formatUSD, usdPrices, type Locale } from "@/lib/core";
+import { BookSpread } from "@/components/book";
+import { baseLocale, formatUSD, usdPrices, type Locale } from "@/lib/core";
 import { cinema, type CinemaLabel } from "@/lib/cinema-copy";
 import { guide } from "@/lib/guide-copy";
 import { phrase } from "@/lib/messages";
 import { movieTitle } from "@/lib/movie-copy";
 import { occasions, type MovieProfile } from "@/lib/movie";
-import { additionalFilmCents, maxExtraFilms, movieTotal, photoPackCents, type MovieExtras } from "@/lib/movie-extras";
+import { additionalFilmCents, maxExtraFilms, movieComicCents, movieTotal, photoPackCents, type MovieExtras } from "@/lib/movie-extras";
 import { filmTitle, findFilm, occasionFilms, type ConceptId } from "@/lib/occasion-films";
 
 type Basket = { locale: Locale; profile: MovieProfile; photo: string; value: MovieExtras };
@@ -38,6 +39,19 @@ export function ExtraPicker({ locale, profile, photo, value, change, admin }: Ba
       </span>
       <span className="cinema-hint">{c("packInfo")}</span>
     </label>
+    <label className="cinema-option" data-active={!!value.comic}>
+      <span className="cinema-comic" aria-hidden="true">
+        <BookSpread
+          left={<Image src={`/art/super-milo/${baseLocale(locale)}-2.webp`} alt="" width={176} height={234} unoptimized/>}
+          right={<Image src={`/art/super-milo/${baseLocale(locale)}-3.webp`} alt="" width={176} height={234} unoptimized/>}
+        />
+      </span>
+      <span className="cinema-line">
+        <input name="comic-book" type="checkbox" checked={!!value.comic} onChange={e => change({ ...value, comic:e.target.checked })}/>
+        <strong>{c("comicBook")}</strong>{!admin && <b>{formatUSD(locale,movieComicCents)}</b>}
+      </span>
+      <span className="cinema-hint">{c("comicInfo")}</span>
+    </label>
     <section className="cinema-option" data-active={!!value.films.length}>
       <button type="button" aria-expanded={open} onClick={() => toggle(!open)}>
         <Fan images={[image("rocket"),photo,image("duck")]}/>
@@ -64,19 +78,20 @@ export function ExtraPicker({ locale, profile, photo, value, change, admin }: Ba
   </div>;
 }
 
-export function MovieSummary({ locale, profile, photo, value }: Basket) {
+export function MovieSummary({ locale, profile, photo, value, admin }: Basket & { admin?: boolean }) {
   const c = (id: CinemaLabel) => cinema(locale, id, profile.name);
   const images = value.films.map(id => "/teasers/" + profile.species + "/" + id + ".webp");
   return <section className="cinema-summary">
     <Fan images={[...images.slice(0,1), photo, ...images.slice(1)]}/>
     <h3>{c("starring")}</h3>
-    <p><Check size={16}/>{c("private")}</p>
+    <p><Check size={16}/>{admin ? phrase(locale,"adminOrderNote") : c("private")}</p>
     <dl>
-      <div><dt>{movieTitle(profile)}</dt><dd>{formatUSD(locale,usdPrices.video)}</dd></div>
+      <div><dt>{movieTitle(profile)}</dt><dd>{admin ? c("included") : formatUSD(locale,usdPrices.video)}</dd></div>
       <div><dt>{c("gift")}</dt><dd>{c("included")}</dd></div>
-      {value.photos && <div><dt>{c("pack")}</dt><dd>{formatUSD(locale,photoPackCents)}</dd></div>}
-      {value.films.map(id => <div key={id}><dt>{filmTitle(locale,findFilm(id)!)}</dt><dd>{formatUSD(locale,additionalFilmCents)}</dd></div>)}
+      {value.photos && <div><dt>{c("pack")}</dt><dd>{admin ? c("included") : formatUSD(locale,photoPackCents)}</dd></div>}
+      {value.comic && <div><dt>{c("comicBook")}</dt><dd>{admin ? c("included") : formatUSD(locale,movieComicCents)}</dd></div>}
+      {value.films.map(id => <div key={id}><dt>{filmTitle(locale,findFilm(id)!)}</dt><dd>{admin ? c("included") : formatUSD(locale,additionalFilmCents)}</dd></div>)}
     </dl>
-    <p className="cinema-total">{c("total")}<b>{formatUSD(locale,movieTotal(value))}</b></p>
+    {!admin && <p className="cinema-total">{c("total")}<b>{formatUSD(locale,movieTotal(value))}</b></p>}
   </section>;
 }

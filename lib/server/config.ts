@@ -79,9 +79,13 @@ export function salesAvailability(locale: Locale): Record<Tier, boolean> {
   ])) as Record<Tier, boolean>;
 }
 
-export function adminComicAvailability(): Record<Tier, boolean> {
-  const ready = privateServicesReady() && ["FAL_KEY", "FAL_IMAGE_MODEL", "OPENAI_API_KEY", "CRON_SECRET"]
+export function comicProductionReady() {
+  return privateServicesReady() && ["FAL_KEY", "FAL_IMAGE_MODEL", "OPENAI_API_KEY", "CRON_SECRET"]
     .every((name) => Boolean(setting(name)));
+}
+
+export function adminComicAvailability(): Record<Tier, boolean> {
+  const ready = comicProductionReady();
   return { basic: ready, premium: ready, ultimate: ready && isTierListed("ultimate") };
 }
 

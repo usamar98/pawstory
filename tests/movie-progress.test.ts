@@ -13,7 +13,7 @@ const draft: MovieProgress = {
   pet, step:"summary", permission:true, changing:false, recipient:"partner", occasion:"everyday",
   adventure:"first-adventure", concept:"duck", idea:"", breed:"Corgi", birthDate:"2020-01-01", gender:"boy",
   look:{ size:"medium", build:"slim", tail:"curled", curl:"loose" }, message:"For Milo",
-  extras:{ photos:true, films:["kite"] },
+  extras:{ photos:true, comic:true, films:["kite"] },
 };
 
 test("the six creator languages and individual admin profiles have separate drafts", () => {

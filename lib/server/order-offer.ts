@@ -45,7 +45,7 @@ export async function recordOffer(id: string, locale: Locale, offer: Offer, exis
     if (error.code !== "23505") throw error;
   }
   const saved = await orderTerms(id);
-  if (saved.extras?.photos !== extras?.photos || JSON.stringify(saved.extras?.films) !== JSON.stringify(extras?.films) ||
+  if (!!saved.extras?.comic !== !!extras?.comic || saved.extras?.photos !== extras?.photos || JSON.stringify(saved.extras?.films) !== JSON.stringify(extras?.films) ||
       saved.offer !== offer || (!saved.legacy && saved.petCount !== petCount) ||
       (offer === "video" && (saved.movieTier ?? "basic") !== (movieTier ?? "basic"))) {
     throw new RequestError("checkoutActive", 409);

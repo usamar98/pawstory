@@ -71,7 +71,7 @@ export async function POST(request: Request) {
       form.getAll("customMotion").length !== (motion === "custom" ? 1 : 0) || (motion === "custom" && !customMotion)) {
       throw new RequestError("badMotion", 422);
     }
-    if (input.data.extras && (!source.adminTest || tier !== "short" || !story?.profile ||
+    if (input.data.extras && (input.data.extras.comic || !source.adminTest || tier !== "short" || !story?.profile ||
       input.data.extras.films.some(id => id === story.profile?.concept))) throw new RequestError("invalid", 422);
     const plan = { ...source, extras: source.adminTest ? input.data.extras : extras, id, motion, ratio, duration, index, groupSize: adminGroup ? 1 + companions : groupSize, story, ...(customMotion && { customMotion }) };
     if (index >= sceneCount(duration) || !!anchor !== needsAnchor(plan) || form.getAll("anchor").length > 1) {

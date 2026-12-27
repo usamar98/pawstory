@@ -10,9 +10,10 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const { id } = await params;
     const order = await getOwnedOrder(id);
     if (!order) throw new RequestError("notFound", 404);
+    const hasBook = order.offer !== "video" || !!order.extras?.comic;
     const snapshot: Record<string, unknown> = {
       status: order.status, offer: order.offer, removalRequested: order.removalRequested, projectId: order.project_id,
-      ...(order.extras && { extraFilms: order.extras.films.length, photoPack: order.extras.photos }),
+      ...(order.extras && { extraFilms: order.extras.films.length, photoPack: order.extras.photos, comicBook:!!order.extras.comic }),
       legacy: order.legacy, videoTier: paidVideoTier(order) ?? testVideoTier(order),
     };
     if (snapshot.videoTier) {
@@ -20,7 +21,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       try { snapshot.videoProgress = await videoProgress(id); }
       catch { console.warn("Order video status unavailable"); }
     }
-    if (order.offer !== "video" && ["paid", "generating"].includes(order.status)) {
+    if (hasBook && ["paid", "generating"].includes(order.status)) {
       const { data, error } = await db().from("generation_jobs").select("stage,progress,order_items!inner(order_id)")
         .eq("order_items.order_id", id).eq("kind", "comic");
       if (error) throw error;
@@ -28,7 +29,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
       snapshot.stage = active[0]?.stage ?? "pending";
       snapshot.progress = data.length ? Math.round(data.reduce((sum, job) => sum + job.progress, 0) / data.length) : 0;
     }
-    if (order.offer !== "video" && order.status === "completed") {
+    if (hasBook && order.status === "completed") {
       const items = await orderItems(id);
       const itemIds = items.map((item) => item.id);
       const { data: pages, error: pageError } = await db().from("generated_pages").select("order_item_id,number,text,dialogue")

@@ -174,6 +174,17 @@ async function setup(t: TestContext) {
         is_admin_test: calls.admin, email: calls.admin ? calls.testEmail : "test@example.invalid",
       }] : []);
     }
+    if (request.method === "POST" && ["/rest/v1/pets","/rest/v1/pet_images","/rest/v1/previews","/rest/v1/story_projects"].includes(endpoint.pathname)) {
+      const row=await request.json();
+      if (endpoint.pathname === "/rest/v1/story_projects") {
+        assert.equal(row.session_hash,adminPreviewOwner(tokenHash(browser),founder.email,id));
+        assert.ok(row.input.movieComic.title);
+        assert.equal(row.input.product,"video");
+      }
+      return new Response(null,{status:201});
+    }
+    if (request.method === "POST" && /\/(?:previews\/movie-poster|photos\/0-0)\.jpg$/.test(endpoint.pathname))
+      return Response.json({Key:endpoint.pathname});
     if (endpoint.pathname === "/rest/v1/pet_images") {
       assert.equal(equals("project_id"), id);
       assert.equal(equals("position"), "0");
@@ -283,6 +294,43 @@ test("checkout accepts explicit video consent and rejects altered plans, invalid
   assert.throws(() => validateBundleVideo(video, "basic", 1), /invalid/);
   assert.throws(() => validateBundleVideo({ ...video, pet: 1 }, "premium", 1), /invalid/);
   assert.throws(() => validateBundleVideo({ ...video, ratio: "1:1" }, "premium", 1), /invalid/);
+});
+
+test("the guided admin movie with comic saves a free 18-page order and schedules a short movie", async t => {
+  const { calls, sessions, photo, id, orderId, check } = await setup(t);
+  Object.assign(calls,{admin:true, tier:"basic", paidAt:null, orderStatus:"generating"});
+  const profile = { ...newProfile("en"), name:"Milo", species:"dog", adventure:"superhero" };
+  const video = { ...selected(), id, motion:"tilt", customMotion:undefined, duration:"30",
+    story:{profile, voice:"deep",subtitles:true}, extras:{photos:false,films:[],comic:true} };
+  const start = (change = {}) => {
+    const form = new FormData();
+    form.append("photo",photo);
+    form.append("order",JSON.stringify({ offer:"video", tier:"short", locale:"en", species:"dog", video, ...change }));
+    return adminComic(new Request(origin+"/api/admin/comics",{method:"POST",headers:{origin},body:form}));
+  };
+  assert.equal((await start()).status,403);
+  sessions.set("pawstory_admin_session", createAdminCookie(founder));
+  for (const change of [{email:founder.email},{video:{...video,extras:undefined}},{tier:"premium"}]) {
+    assert.equal((await start(change)).status,422);
+  }
+  const response=await start();
+  assert.deepEqual(await response.json(),{url:"/en/orders/"+orderId});
+  assert.equal(calls.testOrders.length,1);
+  const trial = calls.testOrders[0];
+  assert.equal(trial.p_admin_email,founder.email);
+  assert.equal(trial.p_tier,"basic");
+  assert.equal((trial.p_items as {pages:number}[])[0].pages,18);
+  assert.equal((await (await check()).json()).tier,"short");
+  const status = await orderStatus(new Request(origin), { params:Promise.resolve({id:orderId}) });
+  const snapshot = await status.json();
+  assert.equal(snapshot.comicBook,true);
+  assert.equal(snapshot.videoProgress,"scheduled");
+  await startBundleFilms();
+  assert.equal(calls.scripts.length,1);
+  assert.equal(calls.submissions.length,6);
+  assert.equal(calls.emails.length,0);
+  sessions.delete("pawstory_admin_session");
+  assert.equal((await check()).status,403);
 });
 
 test("combined admin order queues both once, protects access and uses no payment, email or customer quota", async t => {
@@ -1323,6 +1371,7 @@ test("full movie order renders four distinct stories and six protected backstage
     adventure: "human-birthday" as const, concept: "cake" as const,
     gift: { recipient:"friend" as const, occasion:"celebration" as const, message:"Private note" } };
   await recordOffer(orderId,"fr","video",false,1,"short",extras);
+  await assert.rejects(recordOffer(orderId,"fr","video",true,1,"short",{ ...extras, comic:true }), /checkoutActive/);
   await assert.rejects(recordOffer(orderId,"fr","video",true,1,"short",{ ...extras, photos:false }));
   await bindBundleVideo(orderId,tokenHash(sessions.get("pawstory_session")!),"net",false,{
     ...selected(), id, extras, motion:"tilt", duration:"30", customMotion:undefined,

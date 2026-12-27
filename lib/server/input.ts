@@ -26,7 +26,7 @@ const gift = z.strictObject({
 }).optional();
 const concept = z.enum(films.map(f => f.id));
 export const extrasSchema = z.strictObject({
-  photos: z.boolean(), films: z.array(concept).max(maxExtraFilms).refine(ids => new Set(ids).size === ids.length),
+  photos: z.boolean(), comic: z.boolean().optional(), films: z.array(concept).max(maxExtraFilms).refine(ids => new Set(ids).size === ids.length),
 });
 const storedMovieChoiceSchema = z.strictObject({
   voice: z.enum(narrators), subtitles: z.boolean(),
@@ -56,7 +56,10 @@ const projectFields = z.object({
 });
 export const projectSchema = projectFields.refine(({ adventure, theme, idea }) =>
   (!adventure || baseTheme(adventure) === theme) && validStory(adventure ?? theme, idea));
-export const storedProjectSchema = projectFields.extend({ theme: z.enum(storedThemes), adventure: z.enum(storedAdventures).optional() });
+export const storedProjectSchema = projectFields.extend({
+  theme:z.enum(storedThemes), adventure:z.enum(storedAdventures).optional(),
+  movieComic:z.object({ title:z.string().min(1).max(100), premise:text(500), appearance:text(500) }).optional(),
+});
 export const storedFilmChoiceSchema = z.strictObject({
   id: z.uuid().toLowerCase(), permission: z.literal(true), duration: z.enum(supportedFilms), ratio: z.enum(videoRatios),
   extras: extrasSchema.optional(), story: storedMovieChoiceSchema.optional(), motion: z.enum(videoMotions), customMotion: z.string().max(motionLimit).optional(),
@@ -71,15 +74,20 @@ export const checkoutSchema = z.strictObject({
   consent: z.literal(true), dedication: text(200),
 });
 export const adminComicSchema = checkoutSchema.pick({ projectId: true, tier: true, dedication: true, video: true }).extend({ offer: z.enum(bookOffers).optional() }).strict();
-export const videoCheckoutSchema = checkoutSchema.pick({ email: true, consent: true }).extend({
+const videoOrderFields = z.strictObject({
   tier: z.literal("short").default("short"),
   offer: z.literal("video"), species: z.enum(["cat", "dog"]), locale: z.enum(locales), video: filmChoiceSchema,
-}).strict().refine(({ video, locale, species }) => {
+});
+function validMovieOrder({ video, locale, species }: z.infer<typeof videoOrderFields>) {
   const profile = video.story?.profile;
   return video.duration === "30" && video.pet === 0 && !!profile && !profile.companions &&
     profile.locale === locale && profile.species === species &&
     !video.extras?.films.some(id => id === profile.concept);
-});
+}
+export const videoCheckoutSchema = videoOrderFields.extend(checkoutSchema.pick({ email:true, consent:true }).shape)
+  .refine(validMovieOrder);
+export const adminMovieComicSchema = videoOrderFields.refine(validMovieOrder).refine(({ video }) => !!video.extras?.comic);
+
 export const recoverySchema = z.object({ locale: z.enum(locales), email: z.email().max(254).transform((email) => email.toLowerCase()) });
 export const attributionSchema = z.object({
   landing: z.string().regex(/^\/[a-z0-9/-]{0,190}$/i).optional(),

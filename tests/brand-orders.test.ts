@@ -8,7 +8,7 @@ import { previousOrigin, siteUrl } from "../lib/brand";
 import { baseLocale, languageTags, locales, marketPricing, themes, bookOffers, fulfillmentTier, type Locale } from "../lib/core";
 import { readProject, storeProject } from "../lib/server/regional-locale";
 import sharp from "sharp";
-import { offerName } from "../lib/messages";
+import { offerName, phrase } from "../lib/messages";
 import { offerAvailability, salesAvailability } from "../lib/server/config";
 import { sendOrderEmail, senderAddress } from "../lib/server/email";
 import { randomToken, tokenHash } from "../lib/server/security";
@@ -57,6 +57,7 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
   }));
   let messages = 0;
   let spanishOrder = false;
+  let movieMail: "confirmation" | "completion" | undefined;
   const sent = new Set<string>();
   const email = "recipient@example.invalid";
   const order = { id, email, locale: "en" as Locale, consent_at: new Date().toISOString(), total_cents: null, subtotal_cents: 1999, currency: "usd" };
@@ -69,6 +70,9 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
   let activeOrder = id as string;
   const standalone: Record<string, unknown>[] = [];
   const markers: string[] = [];
+  const soldBooks: {order_id:string; pages:number; quality:string; theme:string}[] = [];
+  const comicProjects: {theme:string; pets:{name:string}[]; movieComic:{title:string}}[] = [];
+  let failBook = false;
   const conversions: string[] = [];
   const marketing = { cookie: "pawstory_consent=marketing; pawstory_meta_consent=v2", "user-agent": "browser" };
   let scheduled = false;
@@ -90,6 +94,13 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
       assert.equal(body.reply_to, config.SUPPORT_EMAIL);
       assert.match(body.subject, /^MyPawStory · /);
       assert.ok(body.html.includes(`lang="${languageTags[order.locale]}"`));
+      if (movieMail) {
+        assert.ok(body.text.includes(phrase(order.locale, movieMail === "confirmation" ? "movieComicConfirm" : "comicReady")));
+        if (movieMail === "confirmation") {
+          assert.ok(body.text.includes(phrase(order.locale,"payConsent")));
+          assert.match(body.text,/78/);
+        }
+      }
       for (const content of [body.html, body.text]) {
         assert.ok(content.includes(siteUrl + "/" + order.locale + "/recover#"));
         assert.ok(content.includes(siteUrl + "/" + order.locale + "/legal/refunds"));
@@ -122,11 +133,22 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
         if (req.method === "PATCH") return Response.json({ id });
         if (filter.get("select") === "stripe_session_id") return Response.json({ stripe_session_id: "cs_test_mock" });
         return Response.json([{ ...order, status: "completed", project_id: projectId }]);
-      case "/rest/v1/order_items": return Response.json([art]);
+      case "/rest/v1/order_items":
+        if (req.method === "POST") {
+          assert.equal(filter.get("on_conflict"),"order_id,theme");
+          if (failBook) return Response.json({message:"Storage unavailable"},{status:400});
+          soldBooks.push(await req.json());
+          return new Response(null,{status:201});
+        }
+        return Response.json([art]);
       case "/rest/v1/pets":
       case "/rest/v1/pet_images": return new Response(null, { status: 201 });
       case "/rest/v1/story_projects":
-        if (req.method === "POST") return new Response(null, { status: 201 });
+        if (req.method === "POST") {
+          const {input} = await req.json();
+          if (input.movieComic) comicProjects.push(input);
+          return new Response(null, { status: 201 });
+        }
         return Response.json([{
         id: projectId, session_hash: tokenHash(owner), locale: baseLocale(previewLocale),
         input: storeProject({ locale: previewLocale, theme: "superhero", style: "classic", pets: [{ name: "Jolly", species: "dog", traits: [], photoCount: 1 }] }),
@@ -148,13 +170,19 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
           assert.equal(draft.order_id, activeOrder);
           return new Response(null, { status: 201 });
         }
+        if (movieMail && filter.get("dedupe_key")?.includes("order_offer")) {
+          return Response.json([{properties:{offer:"video",edition:2,petCount:1,movieTier:"short",
+            extras:{photos:false,comic:true,films:[]},regionalLocale:order.locale === "es-es" ? "es-es" : undefined}}]);
+        }
         if (spanishOrder && filter.get("dedupe_key")?.includes("order_offer")) {
           return Response.json([{ properties: { offer: "video", edition: 2, petCount: 1, regionalLocale: "es-es" } }]);
         }
         return Response.json(resume && filter.get("dedupe_key")?.includes("order_offer") ? [{properties:{offer: "comic"}}] : []);
       }
       case "/rest/v1/app_settings": return Response.json({ generation_paused: false, disabled_tiers: [] });
-      case "/rest/v1/story_templates": return Response.json(themes.slice(0, checkoutTier === "ultimate" ? 3 : 1).map(id => ({ id })));
+      case "/rest/v1/story_templates":
+        if (filter.get("id")?.startsWith("eq.")) return Response.json(themes.filter(id=>filter.get("id")==="eq."+id).map(id=>({id})));
+        return Response.json(themes.slice(0, checkoutTier === "ultimate" ? 3 : 1).map(id => ({ id })));
       case "/rest/v1/rpc/initialize_checkout":
         initialized.push(await req.json());
         return Response.json(resume ? { result: "existing", order_id: id, stripe_session_id: "cs_existing" }
@@ -177,6 +205,15 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
   await sendOrderEmail("video", { ...order, locale: "es" }, "es");
   assert.equal(messages, locales.length * 3 + 1);
   spanishOrder = false;
+  for (const locale of locales) {
+    order.locale = locale;
+    for (const kind of ["confirmation","completion"] as const) {
+      movieMail = kind;
+      await sendOrderEmail(kind, { ...order, subtotal_cents:7800 }, baseLocale(locale));
+    }
+  }
+  assert.equal(messages,locales.length*5+1);
+  movieMail=undefined;
   order.locale = "en";
   const post = (origin: string, path: string, body: unknown) => new Request(origin + path, {
     method: "POST", headers: { origin, ...marketing, "content-type": "application/json" }, body: JSON.stringify(body),
@@ -366,6 +403,35 @@ test("new email, checkout and downloads use the brand while legacy orders and sh
     assert.deepEqual(paid.line_items?.map(item => [item.price_data?.unit_amount, item.quantity]), [[4900, 1], [1000, 1], [2450, 3]]);
     assert.equal(paid.line_items?.[0].price_data?.currency, "usd");
     assert.doesNotMatch(JSON.stringify(paid), /Luna|Milo|bouncy|tiny compass|sealed/);
+    assert.equal(soldBooks.length,0);
+    assert.equal(comicProjects.length,0);
+    for (const all of [false,true]) {
+      const chosen = { comic:true, photos:all, films:all ? extras.films : [] };
+      const response = await solo(locale, {video:{ ...mini, id:randomUUID(), extras:chosen }});
+      assert.equal(response.status,200,await response.text());
+      const sale = standalone.shift()!;
+      assert.equal(sale.subtotal_cents,all ? 16150 : 7800);
+      const item = soldBooks.shift()!;
+      const project = comicProjects.shift()!;
+      assert.equal(item.order_id,sale.id);
+      assert.equal(item.pages,18);
+      assert.equal(item.quality,"standard");
+      assert.equal(project.theme,item.theme);
+      assert.ok(project.movieComic.title);
+      assert.equal(project.pets[0].name,"Luna");
+      assert.equal(markers.pop(),"video");
+      const receipt = sessions.shift()!;
+      assert.deepEqual(receipt.line_items?.map(line=>[line.price_data?.unit_amount,line.quantity]),
+        all ? [[4900,1],[1000,1],[2900,1],[2450,3]] : [[4900,1],[2900,1]]);
+      assert.doesNotMatch(JSON.stringify(receipt), /Luna|Milo|bouncy|tiny compass|sealed/);
+    }
+    if (locale === locales.at(-1)) {
+      failBook = true;
+      const failed = await solo(locale,{video:{ ...mini, id:randomUUID(), extras:{...extras, comic:true} }});
+      assert.ok(failed.status >= 500);
+      assert.equal(sessions.length,0,"never charge for an item that failed to save");
+      failBook = false;
+    }
     assert.equal(initialized.length, 0);
   }
   sku = "comic";

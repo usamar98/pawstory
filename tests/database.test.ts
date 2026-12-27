@@ -590,8 +590,10 @@ test("abandoned and expired checkouts never record a purchase, and a new payment
   } finally { await db.close(); }
 });
 
-for (const [movieTier, tier, subtotal] of [[undefined, "basic", 1999], ["short", "basic", 1900], ["basic", "basic", 2900], ["premium", "premium", 4900]] as const) {
-  test("a standalone " + (movieTier ?? "legacy") + " USD video payment has one receipt, no previews or comic jobs and supports a refund", async t => {
+for (const [movieTier, tier, subtotal] of [[undefined, "basic", 1999], ["short", "basic", 1900], ["basic", "basic", 2900], ["premium", "premium", 4900], ["short", "basic", 7800]] as const) {
+  const comic = subtotal === 7800;
+  test(comic ? "a $78 movie payment queues exactly one 18-page comic even after a duplicate webhook" :
+    "a standalone " + (movieTier ?? "legacy") + " USD video payment has one receipt, no previews or comic jobs and supports a refund", async t => {
     const db = await database();
     t.after(() => db.close());
     await db.exec("set role service_role");
@@ -603,8 +605,15 @@ for (const [movieTier, tier, subtotal] of [[undefined, "basic", 1999], ["short",
     await db.query("insert into pet_images(project_id,pet_index,position,object_path) values($1,0,0,$2)", [project, project + "/photos/0-0.jpg"]);
     await db.query(`insert into orders(id,project_id,email,locale,tier,currency,subtotal_cents,consent_at)
       values($1,$2,'video@example.test','pt-br',$3,'usd',$4,now())`, [order, project, tier, subtotal]);
+    if (comic) {
+      const add = () => db.query(`insert into order_items(order_id,theme,pages,quality,estimated_cents,dedication)
+        values($1,'superhero',18,'standard',155,null) on conflict(order_id,theme) do nothing`, [order]);
+      await add();
+      await add();
+      assert.equal(await value(db, "(select count(*)::int from generation_jobs)"), 0);
+    }
     const record = () => db.query(`insert into analytics_events(event_name,dedupe_key,order_id,locale,properties)
-      values('order_offer',$1,$2,'pt-br',$3)`, ["order_offer:" + order, order, { offer: "video", ...(movieTier && { edition: 2, petCount: 1, movieTier }) }]);
+      values('order_offer',$1,$2,'pt-br',$3)`, ["order_offer:" + order, order, { offer: "video", ...(movieTier && { edition: 2, petCount: 1, movieTier }), ...(comic && {extras:{photos:false,films:[],comic:true}}) }]);
     const paid = { subtotal, total: subtotal + 100, currency: "usd" };
     await record();
     await assert.rejects(event(db, order, "checkout.session.completed", "paid", "wrong_amount",
@@ -614,9 +623,10 @@ for (const [movieTier, tier, subtotal] of [[undefined, "basic", 1999], ["short",
     assert.equal(await event(db, order, "checkout.session.completed", "paid", "success", paid), "paid");
     assert.equal(await event(db, order, "checkout.session.completed", "paid", "success", paid), "duplicate");
     assert.equal(await value(db, "(select count(*)::int from payments where order_id=$1)", [order]), 1);
-    assert.equal(await value(db, "(select count(*)::int from order_items)"), 0);
+    assert.equal(await value(db, "(select count(*)::int from order_items)"), Number(comic));
     assert.equal(await value(db, "(select count(*)::int from previews)"), 0);
-    assert.equal(await value(db, "(select count(*)::int from generation_jobs)"), 0);
+    assert.equal(await value(db, "(select count(*)::int from generation_jobs)"), Number(comic));
+    if (comic) assert.equal(await value(db, "(select pages from order_items i join generation_jobs j on i.id=j.order_item_id where i.order_id=$1 and j.kind='comic')",[order]),18);
     assert.equal(await event(db, order, "charge.refunded", "refunded", "refund", { ...paid, refund: paid.total }), "refunded");
     assert.equal(await value(db, "(select status from orders where id=$1)", [order]), "refunded");
   });

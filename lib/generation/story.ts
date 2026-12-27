@@ -129,24 +129,34 @@ export async function writePreview(project: ProjectInput, references: PetReferen
   return output;
 }
 
+type MovieReference = { title:string; premise?:string; appearance?:string; lines?:string[]; references:PetReference[] };
+type ApprovedPreview = { title:string; intro:string; characters:PreviewSpec["characters"] };
 export async function writeStory(
   project: ProjectInput,
-  preview: { title: string; intro: string; characters: PreviewSpec["characters"] },
+  source: ApprovedPreview | MovieReference,
   theme: Theme,
   pageCount: number,
   dedication: string,
 ) {
   const sameTheme = project.theme === theme;
-  const content = [text(`Write a ${pageCount}-page illustrated comic with exactly ${pageCount} story pages (the cover and dedication are separate). Each story page advances the plot in image, action, or feeling. Give each of the ${project.pets.length} pets a distinct role that changes the outcome. For a group, include all pets together throughout. Give each a specific action, with no missing or duplicated pets. Build a single coherent adventure without filler. Spread the set-up, dilemma, action, and satisfying ending across distinct settings and compositions. Title, subtitle, summary, narration, dedication, ending and dialogue must sound natural to a reader of ${languageTags[project.locale]}. Each page has short narration and, where it adds something, a single brief line of spoken dialogue. Narration at most 175 characters, dialogue at most 85 characters, without quotation marks, with dialogue empty for a silent page. Use an English scene prompt for each page including visible numbered pets, exact action, location, ideal shot and mood (up to 600 characters). Provide one original cover scene too. Use the supplied physical details verbatim whenever possible, and keep a constant costume detail within this story. If the original preview has a different theme, design a new costume and title. Leave the dedication empty when the supplied dedication is empty. If supplied, reproduce it verbatim. Theme: ${direction(theme, project.adventure, sameTheme ? project.idea : undefined)} Style: ${styles[project.style]} Input data follows.`),
-    text(JSON.stringify({ audience: audience(project.gift), pets: project.pets, idea: sameTheme ? project.idea?.trim() || undefined : undefined, characters: preview.characters, dedication, approvedPreview: sameTheme ? { title: preview.title, intro: preview.intro } : null }))];
+  const preview = "characters" in source ? source : undefined;
+  const movie = "references" in source ? source : undefined;
+  const subject = movie?.premise || direction(theme, project.adventure, sameTheme ? project.idea : undefined);
+  const content: (TextPart | PhotoPart)[] = [text(`Write a ${pageCount}-page illustrated comic with exactly ${pageCount} story pages (the cover and dedication are separate). Each story page advances the plot in image, action, or feeling. Give each of the ${project.pets.length} pets a distinct role that changes the outcome. For a group, include all pets together throughout. Give each a specific action, with no missing or duplicated pets. Build a single coherent adventure without filler. Spread the set-up, dilemma, action, and satisfying ending across distinct settings and compositions. Title, subtitle, summary, narration, dedication, ending and dialogue must sound natural to a reader of ${languageTags[project.locale]}. Each page has short narration and, where it adds something, a single brief line of spoken dialogue. Narration at most 175 characters, dialogue at most 85 characters, without quotation marks, with dialogue empty for a silent page. Use an English scene prompt for each page including visible numbered pets, exact action, location, ideal shot and mood (up to 600 characters). Provide one original cover scene too. Use the supplied physical details verbatim whenever possible, and keep a constant costume detail within this story. If the original preview has a different theme, design a new costume and title. Leave the dedication empty when the supplied dedication is empty. If supplied, reproduce it verbatim. Theme: ${subject} Style: ${styles[project.style]} Input data follows.`),
+    text(JSON.stringify({ audience: audience(project.gift), pets: project.pets, idea: sameTheme ? project.idea?.trim() || undefined : undefined, characters: preview?.characters, dedication, approvedPreview: sameTheme && preview ? { title: preview.title, intro: preview.intro } : null }))];
+  if (movie) {
+    content.push(text("This comic adapts the main pet movie. Keep the film title. Expand its plot across the pages, preserving the events and ending of any supplied narration. Use the reference photo to describe all visible pet markings, eyes, ears and build in character 1. Match that pet throughout. " + (movie.appearance ?? "")),
+      text(JSON.stringify({ title:movie.title, narration:movie.lines })));
+    for (const reference of movie.references) content.push({ type:"input_image", image_url:reference.url, detail:"high" });
+  }
   const output = await request(storySchema, "pet_comic_story", content, pageCount > 12 ? 16_000 : 9_000);
   if (output.result.pages.length !== pageCount) throw new GenerationError("story_page_mismatch", true);
   assertCharacters(output.result.characters, project);
-  const characters = preview.characters.map((visual, index) => ({
+  const characters = preview ? preview.characters.map((visual, index) => ({
     ...visual,
     comicWardrobe: sameTheme ? visual.comicWardrobe : output.result.characters[index].comicWardrobe,
-  }));
-  return { ...output, result: { ...output.result, title: sameTheme ? preview.title : output.result.title, dedication, characters } };
+  })) : output.result.characters;
+  return { ...output, result: { ...output.result, title: sameTheme ? source.title : output.result.title, dedication, characters } };
 }
 
 export type BookScript = {

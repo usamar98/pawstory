@@ -4,7 +4,7 @@ import { tsImport } from "tsx/esm/api";
 export async function checkMovieProgress(browser, dispatch, origin) {
   const { locales, formatUSD } = await tsImport("../lib/core.ts",import.meta.url);
   const ctx = await browser.newContext({ reducedMotion:"reduce" });
-  const errors = [], orders = [];
+  const errors = [], orders = [], trials = [];
   let admin = false;
   await ctx.addCookies([{ name:"pawstory_consent",value:"essential",url:origin }]);
   await ctx.route("**/*",dispatch);
@@ -15,8 +15,14 @@ export async function checkMovieProgress(browser, dispatch, origin) {
     orders.push({ ...JSON.parse(body.get("order")), size:body.get("photo").size });
     await route.fulfill({json:{url:origin+"/en/pet-video-maker?offer=video"}});
   });
+  await ctx.route("**/api/admin/comics",async route => {
+    const req=route.request();
+    const body=await new Response(req.postDataBuffer(),{ headers:{"Content-Type":req.headers()["content-type"]} }).formData();
+    trials.push(JSON.parse(body.get("order")));
+    await route.fulfill({json:{url}});
+  });
   ctx.on("request",r => {
-    if (r.method()==="POST" && !r.url().endsWith("/api/checkout") || /facebook\.com|fal\.run|stripe\.com/.test(r.url())) errors.push(r.url());
+    if (r.method()==="POST" && !r.url().endsWith("/api/checkout") && !(admin && r.url().endsWith("/api/admin/comics")) || /facebook\.com|fal\.run|stripe\.com/.test(r.url())) errors.push(r.url());
   });
   let page;
   let url;
@@ -108,10 +114,21 @@ export async function checkMovieProgress(browser, dispatch, origin) {
         await page.screenshot({path:"test-results/draft-resumed.png"});
       }
       await next(); await step("extras",11);
+      const comic = page.locator(".cinema-option").nth(1).locator("[name=comic-book]");
+      assert.equal(await comic.isChecked(),false);
+      await comic.check();
+      assert.equal(await page.locator(".cinema-total b").innerText(),formatUSD(locale,7800));
+      await comic.uncheck();
+      assert.equal(await page.locator(".cinema-total b").innerText(),formatUSD(locale,4900));
+      await comic.check();
+      await page.locator(".cinema-comic img").first().scrollIntoViewIfNeeded();
+      await page.waitForFunction(()=>[...document.querySelectorAll(".cinema-comic img")].every(im=>im.naturalWidth>0));
+      await page.locator(".cinema-basket").screenshot({path:"test-results/comic-addon-"+locale+".png"});
       await page.check("[name=photo-pack]");
       await click(".cinema-option button[aria-expanded]");
       await page.locator("[name=extra-film]").first().check();
       await reload("extras",11);
+      assert.ok(await comic.isChecked());
       assert.equal(await page.locator("[name=extra-film]:checked").count(),1);
       assert.ok(await page.isChecked("[name=photo-pack]"));
       await next(); await step("summary",12);
@@ -122,7 +139,7 @@ export async function checkMovieProgress(browser, dispatch, origin) {
       await page.fill(".movie-starter input[type=email]","test@example.invalid");
       for(const check of await page.locator(".movie-permission input[required]").all())await check.check();
       await saved(); await open(width); await step("summary",12);
-      assert.equal(await page.locator(".cinema-total b").innerText(),formatUSD(locale,8350));
+      assert.equal(await page.locator(".cinema-total b").innerText(),formatUSD(locale,11250));
       assert.equal(await page.inputValue(".movie-starter input[type=email]"),"test@example.invalid");
       assert.equal(await page.locator(".movie-permission input[required]:checked").count(),0);
       assert.equal(await page.locator(".story-drawer select").first().inputValue(),"deep");
@@ -135,6 +152,7 @@ export async function checkMovieProgress(browser, dispatch, origin) {
         await step("species",1);
         assert.equal(orders.length,1);
         assert.equal(orders[0].size,signature[1][0]);
+        assert.equal(orders[0].video.extras.comic,true);
         assert.equal(orders[0].video.story.profile.concept,"duck");
         assert.equal(orders[0].video.story.profile.gift.message,"For Milo");
       } else {
@@ -169,7 +187,20 @@ export async function checkMovieProgress(browser, dispatch, origin) {
     assert.deepEqual(await adminPhoto().evaluate(fingerprint),replacement);
     assert.equal(await page.locator(".movie-options select").first().inputValue(),"16:9");
     assert.equal(await page.locator(".movie-permission input[required]:checked").count(),0);
-    await startOver(); admin=false;
+    await back(); await step("extras",11);
+    await page.check("[name=comic-book]");
+    assert.equal(await page.locator(".cinema-total").count(),0);
+    await next(); await step("summary",12);
+    assert.equal(await page.locator(".cinema-total, .movie-starter input[type=email]").count(),0);
+    await page.check(".movie-permission input[required]");
+    await page.click(".movie-starter button[type=submit]");
+    await step("species",1);
+    assert.equal(trials.length,1);
+    assert.equal(trials[0].video.extras.comic,true);
+    assert.equal(trials[0].email,undefined);
+    assert.equal(trials[0].consent,undefined);
+    assert.equal(orders.length,1);
+    admin=false;
     console.log("Admin photo replacement and aspect ratio survived a tab close without starting a render.");
 
     url=origin+"/en/pet-video-maker?offer=video";

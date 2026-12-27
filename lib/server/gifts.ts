@@ -58,7 +58,7 @@ export async function manageGift(id: string, publish?: boolean): Promise<GiftSta
   // getOwnedOrder also enforces the founder session and email on test orders.
   if (!deliverable(order, true)) missing();
   const [message, film] = await Promise.all([note(order.project_id), order.offer === "comic" ? undefined : finishedFilm(id)]);
-  const book = order.offer !== "video";
+  const book = order.offer !== "video" || !!order.extras?.comic;
   if (publish && !film && !book) missing();
   let grant: Grant | undefined;
   if (publish) {
