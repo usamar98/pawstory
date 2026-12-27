@@ -11,6 +11,7 @@ import { newProfile, occasions, sharedMovie } from "../lib/movie";
 import { type MovieExtras, movieTotal } from "../lib/movie-extras";
 import { movieTitle } from "../lib/movie-copy";
 import { films, filmTitle, occasionFilms } from "../lib/occasion-films";
+import { storyCaptions } from "../lib/story-captions";
 import { videoCheckoutSchema } from "../lib/server/input";
 
 test("six occasions each have three pairs of playable previews with localized production briefs", async () => {
@@ -25,6 +26,16 @@ test("six occasions each have three pairs of playable previews with localized pr
       for (const f of choices) {
         const profile = { ...newProfile(locale), concept:f.id, adventure:f.adventure, name:"Milo" };
         assert.equal(movieTitle(profile), filmTitle(locale,f));
+        const captions = storyCaptions(locale, f.id);
+        assert.equal(captions.length, 5);
+        assert.equal(new Set(captions).size, 5);
+        assert.ok(captions.every(line => line.trim().length > 0 && line.length <= 100));
+        const narration = "public/teasers/voice/" + locale + "/" + f.id + ".m4a";
+        const voice = new Input({ formats: ALL_FORMATS, source: new FilePathSource(narration) });
+        try {
+          assert.equal(await (await voice.getPrimaryAudioTrack())?.getCodec(), "aac");
+          assert.ok(Math.abs(await voice.computeDuration() - 30) < .06, narration);
+        } finally { voice.dispose(); }
       }
     }
     for (const species of ["dog","cat"]) for (const f of choices) {
@@ -34,10 +45,11 @@ test("six occasions each have three pairs of playable previews with localized pr
       try {
         assert.equal(await (await input.getPrimaryVideoTrack())?.getCodec(), "avc");
         const track = await input.getPrimaryVideoTrack();
-        assert.equal(track?.displayWidth,432);
-        assert.equal(track?.displayHeight,576);
+        assert.ok(Math.abs(await track!.computeDuration() - 30) < .04, path);
+        assert.equal(track?.displayWidth,480);
+        assert.equal(track?.displayHeight,640);
         assert.equal(await (await input.getPrimaryAudioTrack())?.getCodec(),"aac");
-        assert.ok(Math.abs(await input.computeDuration() - 5) < .04, path);
+        assert.ok(Math.abs(await input.computeDuration() - 30) < .04, path);
       } finally { input.dispose(); }
     }
   }

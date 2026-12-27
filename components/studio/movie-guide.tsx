@@ -2,13 +2,13 @@
 
 import Image from "next/image";
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, CakeSlice, Check, Clapperboard, HardDrive, Heart, House, Info, Leaf, Moon, Pause, PawPrint, Play, RefreshCw, RotateCcw, Sparkles, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, CakeSlice, Check, Clapperboard, HardDrive, Heart, House, Info, Leaf, Moon, PawPrint, RefreshCw, RotateCcw, Sparkles, Users } from "lucide-react";
 import { formatUSD, traits, usdPrices, type Locale, type PetInput } from "@/lib/core";
 import { guide, type GuideLabel } from "@/lib/guide-copy";
 import { cinema, type CinemaLabel } from "@/lib/cinema-copy";
 import { phrase, traitName, type PhraseKey } from "@/lib/messages";
 import { storyChoices, newProfile, occasions, recipients, validStory, isActiveAdventure, type Adventure, type GiftDetails, type MovieProfile } from "@/lib/movie";
-import { filmTitle, findFilm, occasionFilms, type ConceptId, type FilmConcept } from "@/lib/occasion-films";
+import { filmTitle, findFilm, occasionFilms, type ConceptId } from "@/lib/occasion-films";
 import { type MovieExtras } from "@/lib/movie-extras";
 import { adventureName, movieTitle } from "@/lib/movie-copy";
 import { editorText } from "@/lib/marketing/video-editor";
@@ -16,7 +16,8 @@ import { IdeaField } from "./story-controls";
 import { PhotoPoster } from "./photo-poster";
 import { VideoStarter, type VideoStore } from "./bundle-video";
 import { VideoMaker } from "./video-maker";
-import type { PetLook, PetSpecies } from "@/lib/pet-look";
+import { StoryShelf } from "./story-shelf";
+import type { PetLook } from "@/lib/pet-look";
 import { BreedPicker } from "./breed-picker";
 import { LookPicker } from "./pet-look";
 import { ExtraPicker } from "./movie-basket";
@@ -55,36 +56,6 @@ class MovieQuestion extends Component<{
     </div>;
     return <form onSubmit={event => { event.preventDefault(); onContinue?.(); }}>{children}</form>;
   }
-}
-
-function Teaser({ locale, species, film, recommended, select }: { locale: Locale; species: PetSpecies; film: FilmConcept; recommended: boolean; select: () => void }) {
-  const media = useRef<HTMLVideoElement>(null);
-  const [playing, play] = useState(false);
-  const [failed, fail] = useState(false);
-  const title = filmTitle(locale, film);
-  const src = "/teasers/" + species + "/" + film.id;
-  function toggle() {
-    const video = media.current;
-    if (!video) return;
-    if (!video.paused) return video.pause();
-    video.closest(".cinema-grid")?.querySelectorAll("video").forEach(item => { if (item !== video) item.pause(); });
-    fail(false);
-    void video.play().catch((err: unknown) => { if ((err as DOMException).name !== "AbortError") fail(true); });
-  }
-  return <article data-playing={playing}>
-    <button type="button" className="cinema-preview" aria-label={cinema(locale, playing ? "pause" : "play") + " · " + title} onClick={toggle}>
-      <video ref={media} playsInline preload="none" aria-hidden="true" src={src+".mp4"}
-        poster={src+".webp"} onPlay={() => play(true)} onPause={() => play(false)} onEnded={() => play(false)}/>
-      <span className="cinema-category">{guide(locale, film.occasion)}</span>
-      <span className="cinema-play">{playing ? <Pause/> : <Play/>}</span>
-    </button>
-    {failed && <small role="alert">{phrase(locale, "network")}</small>}
-    <h3>{title}</h3>
-    <div className="cinema-rec">{recommended && <small><Sparkles size={12} aria-hidden="true"/>{phrase(locale, "recommended")}</small>}</div>
-    <button className="cinema-create" type="button" data-film={film.id} onClick={select}>
-      {cinema(locale, "create")}<ArrowRight size={15}/>
-    </button>
-  </article>;
 }
 
 export function MovieGuide({ locale, admin, store, session, restart, busy, pet, update, lead, permission, upload, error, adventure, choose, idea, prompt }: Props) {
@@ -275,10 +246,8 @@ export function MovieGuide({ locale, admin, store, session, restart, busy, pet, 
       </div>}
       {key === "story" && occasion && <>
         <p className="story-help">{c("watch")}</p>
-        <div className="cinema-grid">
-          {occasionFilms(occasion).map((film,i) => <Teaser key={film.id} species={pet.species} locale={locale} film={film} recommended={i < 3}
-            select={() => { select(film.adventure, film.id); go(position + 1); }}/>)}
-        </div>
+        <StoryShelf locale={locale} species={pet.species} films={occasionFilms(occasion)}
+          select={film => { select(film.adventure, film.id); go(position + 1); }}/>
         <p className="cinema-info">{c("previewInfo")}</p>
         <details className="story-drawer" open>
           <summary>{g("more")}</summary>

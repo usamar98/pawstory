@@ -43,7 +43,7 @@ export function SampleReader({ pages, labels }: Props) {
     const leaf = (i: number) => <Image unoptimized src={pages[i].src} alt={pages[i].alt}
       draggable={false} width={900} height={1200} />;
 
-    return <div className="milo-reader" onKeyDown={event => {
+    return <div className="milo-reader" role="group" aria-label={labels.title} onKeyDown={event => {
       if (event.altKey || event.metaKey || event.ctrlKey) return;
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
         event.preventDefault();

@@ -12,7 +12,7 @@ type Sample = {
 
 export const miloComic = regionalCopy<Sample>({
   en: {
-    label: "Digital comic book", title: "Inside Milo’s comic", intro: "Flip through all six pages of Super Milo!", expand: "Enlarge",
+    label: "Digital comic book", title: "Inside Milo’s comic", intro: "Flip through a 6-page sample of Super Milo", expand: "Enlarge",
     pages: [
       ["High above the city, Milo heard a tiny squeak.", "Did you hear that?"],
       ["He leapt over the rooftops, ears wide open.", "I’m on my way!"],
@@ -23,7 +23,7 @@ export const miloComic = regionalCopy<Sample>({
     ],
   },
   de: {
-    label: "Digitaler Comic", title: "Ein Blick in Milos Comic", intro: "Blättere durch alle sechs Seiten von Super Milo!", expand: "Vergrößern",
+    label: "Digitaler Comic", title: "Ein Blick in Milos Comic", intro: "Blättere durch die 6-seitige Leseprobe von Super Milo", expand: "Vergrößern",
     pages: [
       ["Hoch über der Stadt hörte Milo ein leises Quietschen.", "Hörst du das?"],
       ["Mit gespitzten Ohren sprang er von Dach zu Dach.", "Ich komme!"],
@@ -34,7 +34,7 @@ export const miloComic = regionalCopy<Sample>({
     ],
   },
   fr: {
-    label: "BD numérique", title: "Dans la BD de Milo", intro: "Feuilletez les six pages de Super Milo !", expand: "Agrandir",
+    label: "BD numérique", title: "Dans la BD de Milo", intro: "Feuilletez un extrait de 6 pages de Super Milo", expand: "Agrandir",
     pages: [
       ["Au-dessus de la ville, Milo entendit un petit couinement.", "Tu as entendu ?"],
       ["Les oreilles dressées, il bondit de toit en toit.", "J’arrive !"],
@@ -45,7 +45,7 @@ export const miloComic = regionalCopy<Sample>({
     ],
   },
   "pt-br": {
-    label: "Gibi digital", title: "Por dentro do gibi do Milo", intro: "Folheie as seis páginas de Super Milo!", expand: "Ampliar",
+    label: "Gibi digital", title: "Por dentro do gibi do Milo", intro: "Veja uma amostra de 6 páginas de Super Milo", expand: "Ampliar",
     pages: [
       ["Lá do alto, Milo ouviu um barulhinho agudo.", "Você ouviu isso?"],
       ["De orelhas em pé, ele saltou pelos telhados.", "Já vou!"],
@@ -56,7 +56,7 @@ export const miloComic = regionalCopy<Sample>({
     ],
   },
   es: {
-    label: "Cómic digital", title: "Dentro del cómic de Milo", intro: "Explora las seis páginas de ¡Súper Milo!", expand: "Ampliar",
+    label: "Cómic digital", title: "Dentro del cómic de Milo", intro: "Hojea una muestra de 6 páginas de Súper Milo", expand: "Ampliar",
     pages: [
       ["Desde la azotea, Milo oyó un chillido muy suave.", "¿Oíste eso?"],
       ["Con las orejas en alto, saltó de techo en techo.", "¡Ya voy!"],

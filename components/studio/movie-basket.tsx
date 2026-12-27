@@ -1,8 +1,9 @@
 import Image from "next/image";
 import { useState } from "react";
 import { Check, Play } from "lucide-react";
-import { BookSpread } from "@/components/book";
-import { baseLocale, formatUSD, usdPrices, type Locale } from "@/lib/core";
+import { SampleReader } from "@/components/marketing/sample-reader";
+import { miloComic, miloPage } from "@/lib/marketing/milo";
+import { formatUSD, usdPrices, type Locale } from "@/lib/core";
 import { cinema, type CinemaLabel } from "@/lib/cinema-copy";
 import { guide } from "@/lib/guide-copy";
 import { phrase } from "@/lib/messages";
@@ -22,6 +23,7 @@ function Fan({ images, prints = false }: { images: string[]; prints?: boolean })
 }
 export function ExtraPicker({ locale, profile, photo, value, change, admin }: Basket & { change: (value: MovieExtras) => void; admin: boolean }) {
   const image = (id: string) => "/teasers/"+profile.species+"/"+id+".webp";
+  const sample = miloComic[locale];
   const [open, toggle] = useState(!!value.films.length);
   const [category, choose] = useState(profile.gift?.occasion ?? "everyday");
   const c = (id: CinemaLabel) => cinema(locale, id, profile.name);
@@ -39,19 +41,24 @@ export function ExtraPicker({ locale, profile, photo, value, change, admin }: Ba
       </span>
       <span className="cinema-hint">{c("packInfo")}</span>
     </label>
-    <label className="cinema-option" data-active={!!value.comic}>
-      <span className="cinema-comic" aria-hidden="true">
-        <BookSpread
-          left={<Image src={`/art/super-milo/${baseLocale(locale)}-2.webp`} alt="" width={176} height={234} unoptimized/>}
-          right={<Image src={`/art/super-milo/${baseLocale(locale)}-3.webp`} alt="" width={176} height={234} unoptimized/>}
-        />
-      </span>
-      <span className="cinema-line">
-        <input name="comic-book" type="checkbox" checked={!!value.comic} onChange={e => change({ ...value, comic:e.target.checked })}/>
-        <strong>{c("comicBook")}</strong>{!admin && <b>{formatUSD(locale,movieComicCents)}</b>}
-      </span>
-      <span className="cinema-hint">{c("comicInfo")}</span>
-    </label>
+    <section className="cinema-option" data-active={!!value.comic}>
+      <div className="cinema-comic">
+        <p>{sample.intro}</p>
+        <SampleReader pages={sample.pages.map(([caption, line], index) => ({
+          src: miloPage(locale, index + 1), alt: caption + " " + line,
+        }))} labels={{
+          title: sample.title, expand: sample.expand, close: phrase(locale, "closeBook"),
+          previous: phrase(locale, "prevPage"), next: phrase(locale, "nextPage"), page: phrase(locale, "page"),
+        }}/>
+      </div>
+      <label>
+        <span className="cinema-line">
+          <input name="comic-book" type="checkbox" checked={!!value.comic} onChange={e => change({ ...value, comic:e.target.checked })}/>
+          <strong>{c("comicBook")}</strong>{!admin && <b>{formatUSD(locale,movieComicCents)}</b>}
+        </span>
+        <span className="cinema-hint">{c("comicInfo")}</span>
+      </label>
+    </section>
     <section className="cinema-option" data-active={!!value.films.length}>
       <button type="button" aria-expanded={open} onClick={() => toggle(!open)}>
         <Fan images={[image("rocket"),photo,image("duck")]}/>

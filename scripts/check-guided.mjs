@@ -73,6 +73,7 @@ export async function checkGuided(browser, dispatch, origin) {
     const { occasions } = await tsImport("../lib/movie.ts", import.meta.url);
     const { occasionFilms, filmTitle } = await tsImport("../lib/occasion-films.ts", import.meta.url);
     const { phrase } = await tsImport("../lib/messages.ts", import.meta.url);
+    const { storyCaptions } = await tsImport("../lib/story-captions.ts", import.meta.url);
     const { cinema } = await tsImport("../lib/cinema-copy.ts", import.meta.url);
     for (const [i,locale] of [...locales,...locales].entries()) {
       admin = i >= locales.length;
@@ -109,13 +110,71 @@ export async function checkGuided(browser, dispatch, origin) {
       const positions = await cards.evaluateAll(items=>items.map(n=>n.offsetTop));
       assert.equal(new Set(positions).size,3);
       assert.equal(await page.locator(".cinema .story-drawer").evaluate(n=>n.open),true);
-      assert.deepEqual(await cards.locator("video").evaluateAll(v=>v.map(item=>item.getAttribute("src"))),
-        occasionFilms(selected).map(f=>"/teasers/"+species+"/"+f.id+".mp4"));
+      const choices = occasionFilms(selected);
+      assert.deepEqual(await cards.locator("img").evaluateAll(v=>v.map(item=>item.getAttribute("src"))),
+        choices.map(f=>"/teasers/"+species+"/"+f.id+".webp"));
+      assert.deepEqual(await cards.locator(".cinema-runtime").allTextContents(),Array(6).fill("0:30"));
+      assert.equal(await page.locator(".story-screen video[src]").count(),0);
+      const viewer = page.locator(".story-screen[open]");
+      const media = viewer.locator("video");
+      const controls = viewer.locator(".story-transport button");
+      const ready = () => page.waitForFunction(()=>{
+        const video = document.querySelector(".story-screen[open] video");
+        return video?.dataset.voice==="ready" && video.currentTime>0 && !video.paused;
+      });
+      if (i===0) {
+        const delayed = "**/teasers/voice/en/" + choices[0].id + ".m4a";
+        await page.route(delayed, async route => {
+          await new Promise(resolve=>setTimeout(resolve,1250));
+          await route.fallback();
+        }, {times:1});
+      }
       await cards.first().locator(".cinema-preview").click();
-      await page.waitForFunction(()=>document.querySelector(".cinema video")?.currentTime>0);
-      assert.equal(await cards.first().locator("video").evaluate(v=>v.muted),false);
+      if (i===0) {
+        await page.waitForFunction(()=>document.querySelector(".story-screen video")?.readyState>=3);
+        assert.ok(await media.evaluate(v=>v.currentTime < .5));
+      }
+      await ready();
+      assert.equal(await media.evaluate(v=>v.muted),false);
+      assert.equal(await media.evaluate(v=>v.duration),30);
+      assert.equal(await media.getAttribute("src"),"/teasers/"+species+"/"+choices[0].id+".mp4");
+      assert.equal(await viewer.getAttribute("aria-label"),filmTitle(locale,choices[0]));
+      await controls.first().click();
+      assert.ok(await media.evaluate(v=>v.paused));
+      await controls.last().click();
+      assert.ok(await media.evaluate(v=>v.muted));
+      await viewer.locator("[type=range]").fill("13");
+      assert.equal(await viewer.locator(".story-caption").innerText(), storyCaptions(locale,choices[0].id)[2]);
+      assert.ok(await viewer.evaluate(n=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1));
+      if (i<3) await viewer.screenshot({path:"test-results/story-watch-"+locale+".png"});
+      await controls.last().click();
+      await controls.first().click();
+      await ready();
+      if (i===0) {
+        await viewer.locator("[type=range]").fill("29.5");
+        await page.waitForFunction(()=>document.querySelector(".story-screen video")?.ended);
+        await viewer.getByRole("button", {name:cinema(locale,"replay")}).click();
+        await ready();
+        assert.ok(await media.evaluate(v=>v.currentTime < 3));
+      }
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(".story-screen video[src]",{state:"detached"});
       await cards.nth(1).locator(".cinema-preview").click();
-      assert.ok(await cards.first().locator("video").evaluate(v=>v.paused));
+      await ready();
+      assert.equal(await media.getAttribute("src"),"/teasers/"+species+"/"+choices[1].id+".mp4");
+      await viewer.locator(".story-player-header button").click();
+      await page.waitForSelector(".story-screen video[src]",{state:"detached"});
+      if (i===0) {
+        await page.route("**/teasers/voice/en/" + choices[2].id + ".m4a",r=>r.fulfill({status:404}),{times:1});
+        await cards.nth(2).locator(".cinema-preview").click();
+        await page.waitForFunction(()=>{
+          const v=document.querySelector(".story-screen video");
+          return v?.dataset.voice==="fallback" && v.currentTime>.2;
+        });
+        assert.equal(await viewer.locator(".story-caption").innerText(),storyCaptions(locale,choices[2].id)[0]);
+        await page.keyboard.press("Escape");
+        await page.waitForSelector(".story-screen video[src]",{state:"detached"});
+      }
       await page.locator(".story-drawer").scrollIntoViewIfNeeded();
       assert.ok(await page.locator(".story-progress").evaluate(n=>n.getBoundingClientRect().top>=-1 && n.getBoundingClientRect().bottom < innerHeight));
       if(i===0) {
@@ -124,7 +183,10 @@ export async function checkGuided(browser, dispatch, origin) {
       }
       const film = occasionFilms(selected)[1];
       if (i<2) await page.locator(".cinema").screenshot({path:"test-results/cinema-shelf-"+locale+".png"});
-      await page.locator("[data-film="+film.id+"]").click();
+      if (admin) {
+        await cards.nth(1).locator(".cinema-preview").click();
+        await viewer.locator(".cinema-create").click();
+      } else await page.locator("[data-film="+film.id+"]").click();
       await progress("photo",5);
       const pick = page.locator(".studio-drop input");
       const images = ["public/art/milo-run.webp","public/art/real-pet.webp"];
