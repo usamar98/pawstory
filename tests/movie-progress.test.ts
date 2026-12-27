@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { occasions } from "../lib/movie";
-import { premieres } from "../lib/occasion-films";
+import { legacyPremieres, premieres } from "../lib/occasion-films";
 import { locales } from "../lib/core";
 import { progressScope, readProgress, type MovieProgress } from "../lib/client/movie-progress";
 import { comicJpegBytes } from "../lib/photo-limits";
@@ -35,7 +35,7 @@ test("restore keeps the answers and prepared files and excludes ephemeral and pa
 
 test("the original draft and every featured story restore with the chosen occasion and correct pet", () => {
   assert.deepEqual(readProgress(draft), draft);
-  for (const film of premieres) for (const occasion of occasions) {
+  for (const film of [...legacyPremieres, ...premieres]) for (const occasion of occasions) {
     const scene = { ...draft, concept:film.id, adventure:film.adventure, occasion, look:{},
       pet:{ ...pet, species:film.species } };
     assert.deepEqual(readProgress(scene), scene);

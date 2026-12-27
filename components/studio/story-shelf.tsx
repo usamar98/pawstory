@@ -2,88 +2,13 @@
 
 import Image from "next/image";
 import { ArrowRight, Pause, Play, RotateCcw, Sparkles, Volume2, VolumeX, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cinema } from "@/lib/cinema-copy";
 import type { Locale } from "@/lib/core";
 import { phrase } from "@/lib/messages";
 import { filmTitle, type Premiere } from "@/lib/occasion-films";
 import type { PetSpecies } from "@/lib/pet-look";
 import { captionAt, storyCaptions } from "@/lib/story-captions";
-
-// Each film has its own score and six small localized voice tracks.
-// The MP4 playback clock controls both the narration and captions.
-function addVoice(video: HTMLVideoElement, url: string, resume: () => void) {
-  const controller = new AbortController();
-  const { signal } = controller;
-  let context: AudioContext | undefined;
-  let voice: AudioBuffer | undefined;
-  let source: AudioBufferSourceNode | undefined;
-  let started = 0;
-  let playing = false;
-  let waiting = true;
-  let held = false;
-  function stop() {
-    source?.stop();
-    source = undefined;
-  }
-  function sync() {
-    if (!context || !voice || !playing || video.paused || video.muted || video.seeking || video.ended) return stop();
-    if (source && Math.abs(context.currentTime - started - video.currentTime) < .16) return;
-    stop();
-    if (video.currentTime >= voice.duration) return;
-    source = context.createBufferSource();
-    source.buffer = voice;
-    source.connect(context.destination);
-    started = context.currentTime - video.currentTime;
-    source.start(0, video.currentTime);
-  }
-  const halt = () => { playing = false; stop(); };
-  video.addEventListener("playing", () => {
-    // The video may reach its first frame before the narration downloads.
-    // Hold that frame so a slow connection doesn't skip the opening line.
-    if (waiting && !video.muted) {
-      held = true;
-      video.pause();
-      return;
-    }
-    playing = true;
-    sync();
-  }, { signal });
-  for (const event of ["pause", "waiting", "seeking", "ended", "error"]) video.addEventListener(event, halt, { signal });
-  for (const event of ["volumechange", "timeupdate", "seeked"]) video.addEventListener(event, sync, { signal });
-  document.addEventListener("visibilitychange", () => { if (document.hidden) video.pause(); }, { signal });
-
-  // Unlock audio during the original tap. If loading fails, keep the score
-  // and captions available. Never start a recording from a closed preview.
-  video.dataset.voice = "loading";
-  function ready(buffer?: AudioBuffer) {
-    if (signal.aborted || !waiting) return;
-    clearTimeout(timer);
-    waiting = false;
-    voice = buffer;
-    video.dataset.voice = buffer ? "ready" : "fallback";
-    if (held && !document.hidden && !video.error) resume();
-    else sync();
-  }
-  const timer = window.setTimeout(() => ready(), 4000);
-  async function load() {
-    try {
-      context = new AudioContext();
-      const [, response] = await Promise.all([context.resume(), fetch(url, { signal })]);
-      if (!response.ok) throw new Error("Missing preview narration");
-      ready(await context.decodeAudioData(await response.arrayBuffer()));
-    } catch {
-      ready();
-    }
-  }
-  void load();
-  return () => {
-    clearTimeout(timer);
-    controller.abort();
-    stop();
-    void context?.close();
-  };
-}
 
 type ShelfProps = {
   locale: Locale;
@@ -105,13 +30,21 @@ export function StoryShelf({ locale, species, films, select }: ShelfProps) {
   const [failed, setFailed] = useState(false);
   const path = "/teasers/" + species + "/";
   const title = film && filmTitle(locale, film);
-  const captions = film && storyCaptions(locale, film.id);
+  const captions = useMemo(() => film && storyCaptions(locale, film.id), [locale, film]);
 
-  useEffect(() => () => dispose.current?.(), []);
+  useEffect(() => {
+    const pauseOnHide = () => { if (document.hidden) player.current?.pause(); };
+    document.addEventListener("visibilitychange", pauseOnHide);
+    return () => {
+      document.removeEventListener("visibilitychange", pauseOnHide);
+      dispose.current?.();
+    };
+  }, []);
 
   function play(video: HTMLVideoElement) {
+    const url = video.src;
     void video.play().catch((err: DOMException) => {
-      if (err.name !== "AbortError" && err.name !== "NotAllowedError") setFailed(true);
+      if (video.src === url && err.name !== "AbortError" && err.name !== "NotAllowedError") setFailed(true);
     });
   }
   function preview(item: Premiere) {
@@ -123,9 +56,8 @@ export function StoryShelf({ locale, species, films, select }: ShelfProps) {
     if (!dialog.current!.open) dialog.current!.showModal();
     video.poster = path + item.id + ".webp";
     video.src = path + item.id + ".mp4";
-    const removeVoice = addVoice(video, "/teasers/voice/" + locale + "/" + item.id + ".m4a", () => play(video));
+
     dispose.current = () => {
-      removeVoice();
       video.pause();
       video.removeAttribute("src");
       video.removeAttribute("poster");
@@ -153,7 +85,7 @@ export function StoryShelf({ locale, species, films, select }: ShelfProps) {
         return <article key={item.id} className={i === 0 ? "cinema-feature" : undefined}>
           <button type="button" className="cinema-preview" aria-haspopup="dialog"
             aria-label={cinema(locale, "play") + " · " + name + " · 0:30"} onClick={() => preview(item)}>
-            <Image src={path + item.id + ".webp"} unoptimized alt="" width={item.portrait ? 864 : 1280} height={item.portrait ? 1080 : 720}/>
+            <Image src={path + item.id + ".webp"} unoptimized alt="" width={540} height={960}/>
             {i === 0 && <span className="cinema-category"><Sparkles size={13} aria-hidden="true"/>{phrase(locale, "recommended")}</span>}
             <span className="cinema-play"><Play/></span>
             <span className="cinema-runtime">0:30</span>
@@ -165,7 +97,7 @@ export function StoryShelf({ locale, species, films, select }: ShelfProps) {
         </article>;
       })}
     </div>
-    <dialog className="story-screen" data-portrait={film?.portrait} ref={dialog} aria-label={title} onClose={event => { if (!event.currentTarget.open) close(); }}
+    <dialog className="story-screen" ref={dialog} aria-label={title} onClose={event => { if (!event.currentTarget.open) close(); }}
       onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
       <div className="story-player">
         <div className="story-player-header">
@@ -175,7 +107,7 @@ export function StoryShelf({ locale, species, films, select }: ShelfProps) {
         <div className="story-picture">
           <video ref={player} muted={muted} playsInline preload="none" aria-label={title} disablePictureInPicture
             onTimeUpdate={e => setTime(e.currentTarget.currentTime)}
-            onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
+            onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
             onError={() => { setFailed(true); setPlaying(false); }}/>
           <button className="story-overlay" type="button" onClick={toggle} tabIndex={-1}
             aria-label={cinema(locale, playing ? "pause" : "play")}>

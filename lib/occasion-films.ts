@@ -1,4 +1,5 @@
 import { translated, type Locale, type Translations } from "./core";
+import { premieres } from "./illustrated-films";
 import type { Adventure, GiftDetails } from "./movie";
 
 type Concept = {
@@ -116,9 +117,8 @@ export const additionalFilms = [
     titles: ["The First Snow","Der erste Schnee","La première neige","A primeira neve","La primera nevada"],
     premise: "The pet investigates tiny paw prints in fresh snow and discovers a new playmate." },
 ] as const satisfies readonly Concept[];
-// Only these stories have an edited, species-specific film on the main shelf.
-// The earlier IDs remain valid for saved projects, paid orders and additional films.
-export const premieres = [
+// Keep previous IDs readable for existing orders and saved drafts.
+export const legacyPremieres = [
   { id: "one-more", species: "dog", occasion: "everyday", adventure: "first-adventure", portrait: false,
     titles: ["One More Throw","Noch ein Wurf","Un dernier lancer","Só mais uma vez","Otro lanzamiento","Un lanzamiento más"],
     premise: "A dog spots a red flying disc too late. For a second throw, the dog waits for the blue disc, leaps, catches it and carries it proudly across the sunny clearing." },
@@ -139,15 +139,12 @@ export const premieres = [
     premise: "In a hallway, a kitten takes on a swinging cardboard tube on a ribbon. The first jump misses. The kitten studies the swing, creeps forward, catches it in both paws and lets it go. The tube swings back for a playful rematch." },
 ] as const satisfies readonly (Concept & { species: "dog" | "cat"; portrait: boolean })[];
 
+export { premieres };
 export type Premiere = (typeof premieres)[number];
-export const films = [...additionalFilms, ...premieres] as const;
+export const films = [...additionalFilms, ...legacyPremieres, ...premieres] as const;
 
 export function featuredFilms(species: Premiere["species"], occasion: GiftDetails["occasion"]) {
-  const slate = premieres.filter(f => f.species === species);
-  const theme = occasion === "adoption" && species === "dog" ? "memorial"
-    : occasion === "halloween" ? (species === "dog" ? "celebration" : "memorial") : occasion;
-  const lead = slate.find(f => f.occasion === theme) ?? slate.find(f => f.occasion === "everyday")!;
-  return [lead, ...slate.filter(f => f !== lead)];
+  return premieres.filter(film => film.species === species && film.occasion === occasion);
 }
 
 export function fitsPet(film: FilmConcept, species: Premiere["species"]) {

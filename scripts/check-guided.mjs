@@ -15,10 +15,12 @@ export async function checkGuided(browser, dispatch, origin) {
   const page = await context.newPage();
   page.setDefaultTimeout(10000);
   const errors = [], orders = [], previews = [];
+  const played = new Set();
   let admin = false;
   const id = randomUUID(), token = "v".repeat(43);
   page.on("pageerror", e => errors.push(e.message));
   page.on("request", r => {
+    if (r.url().includes("/teasers/voice/")) errors.push("Unexpected voice download");
     if (r.url().includes(token) || /facebook\.com|stripe\.com|fal\.run/.test(r.url())) errors.push("unsafe request");
   });
   async function payload(req) {
@@ -77,7 +79,8 @@ export async function checkGuided(browser, dispatch, origin) {
     const { cinema } = await tsImport("../lib/cinema-copy.ts", import.meta.url);
     for (const [i,locale] of [...locales,...locales].entries()) {
       admin = i >= locales.length;
-      const selected = admin ? "everyday" : occasions[i % occasions.length];
+      // Shift the second pass by one to exercise all 12 combinations of pet and occasion.
+      const selected = occasions[(i + Number(admin)) % occasions.length];
       const before = orders.length, covers = previews.length;
       const progress = async (name, number) => {
         await at(name);
@@ -105,36 +108,37 @@ export async function checkGuided(browser, dispatch, origin) {
       assert.equal(await page.locator("[data-adventure=royal]").count(),0);
       assert.equal(await page.locator(".cinema-feature .cinema-category").count(),1);
       const cards = page.locator(".cinema-grid article");
-      assert.equal(await cards.count(),3);
+      assert.equal(await cards.count(),4);
       assert.equal(await cards.locator(".cinema-category").count(),1);
       const positions = await cards.evaluateAll(items=>items.map(n=>n.offsetTop));
       assert.equal(new Set(positions).size,2);
       assert.equal(await page.locator(".cinema .story-drawer").evaluate(n=>n.open),true);
       const choices = featuredFilms(species, selected);
+      assert.deepEqual(await cards.locator("h3").allTextContents(), choices.map(f => filmTitle(locale, f)));
+      assert.ok(await cards.locator("img").evaluateAll(images => Promise.all(images.map(async img => {
+        await img.decode();
+        return img.naturalWidth === 540 && img.naturalHeight === 960;
+      })).then(results => results.every(Boolean))));
       assert.deepEqual(await cards.locator("img").evaluateAll(v=>v.map(item=>item.getAttribute("src"))),
         choices.map(f=>"/teasers/"+species+"/"+f.id+".webp"));
-      assert.deepEqual(await cards.locator(".cinema-runtime").allTextContents(),Array(3).fill("0:30"));
+      assert.deepEqual(await cards.locator(".cinema-runtime").allTextContents(),Array(4).fill("0:30"));
       assert.equal(await page.locator(".story-screen video[src]").count(),0);
       const viewer = page.locator(".story-screen[open]");
       const media = viewer.locator("video");
       const controls = viewer.locator(".story-transport button");
       const ready = () => page.waitForFunction(()=>{
         const video = document.querySelector(".story-screen[open] video");
-        return video?.dataset.voice==="ready" && video.currentTime>0 && !video.paused;
+        return video?.readyState >= 2 && video.currentTime > 0 && !video.paused;
       });
-      if (i===0) {
-        const delayed = "**/teasers/voice/en/" + choices[0].id + ".m4a";
-        await page.route(delayed, async route => {
-          await new Promise(resolve=>setTimeout(resolve,1250));
-          await route.fallback();
-        }, {times:1});
-      }
       await cards.first().locator(".cinema-preview").click();
-      if (i===0) {
-        await page.waitForFunction(()=>document.querySelector(".story-screen video")?.readyState>=3);
-        assert.ok(await media.evaluate(v=>v.currentTime < .5));
-      }
       await ready();
+      played.add(choices[0].id);
+      if (i === 0) {
+        for (const [w, h] of [[320,568],[740,360],[width,900]]) {
+          await page.setViewportSize({width:w,height:h});
+          assert.ok(await viewer.evaluate(n=>n.scrollWidth<=n.clientWidth+1 && n.scrollHeight<=n.clientHeight+1), w+"x"+h);
+        }
+      }
       assert.equal(await media.evaluate(v=>v.muted),false);
       assert.equal(await media.evaluate(v=>v.duration),30);
       assert.equal(await media.getAttribute("src"),"/teasers/"+species+"/"+choices[0].id+".mp4");
@@ -159,20 +163,16 @@ export async function checkGuided(browser, dispatch, origin) {
       }
       await page.keyboard.press("Escape");
       await page.waitForSelector(".story-screen video[src]",{state:"detached"});
-      await cards.nth(1).locator(".cinema-preview").click();
-      await ready();
-      assert.equal(await media.getAttribute("src"),"/teasers/"+species+"/"+choices[1].id+".mp4");
-      await viewer.locator(".story-player-header button").click();
-      await page.waitForSelector(".story-screen video[src]",{state:"detached"});
-      if (i===0) {
-        await page.route("**/teasers/voice/en/" + choices[2].id + ".m4a",r=>r.fulfill({status:404}),{times:1});
-        await cards.nth(2).locator(".cinema-preview").click();
-        await page.waitForFunction(()=>{
-          const v=document.querySelector(".story-screen video");
-          return v?.dataset.voice==="fallback" && v.currentTime>.2;
-        });
-        assert.equal(await viewer.locator(".story-caption").innerText(),captionAt(storyCaptions(locale,choices[2].id),0));
-        await page.keyboard.press("Escape");
+      for (const [index, choice] of choices.entries()) {
+        if (index === 0) continue;
+        await cards.nth(index).locator(".cinema-preview").click();
+        await ready();
+        played.add(choice.id);
+        assert.equal(await media.getAttribute("src"),"/teasers/"+species+"/"+choice.id+".mp4");
+        assert.equal(await media.evaluate(v=>v.duration),30);
+        assert.equal(await viewer.getAttribute("aria-label"),filmTitle(locale,choice));
+        assert.equal(await viewer.locator(".story-caption").innerText(),captionAt(storyCaptions(locale,choice.id),0));
+        await viewer.locator(".story-player-header button").click();
         await page.waitForSelector(".story-screen video[src]",{state:"detached"});
       }
       await page.locator(".story-drawer").scrollIntoViewIfNeeded();
@@ -387,6 +387,8 @@ export async function checkGuided(browser, dispatch, origin) {
       assert.equal(previews.length,covers);
       console.log("Movie checkout",locale,selected,admin?"admin":"customer");
     }
+    assert.equal(played.size,48);
+    console.log("Played all 48 illustrated previews.");
     for (const [i,story] of giftStories.entries()) {
       const locale = locales[i % locales.length];
       admin = [5,7].includes(i);

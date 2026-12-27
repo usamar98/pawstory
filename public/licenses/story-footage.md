@@ -1,12 +1,16 @@
 # MyPawStory preview footage
 
-Each 30-second example is an original edit of licensed live-action footage with a MyPawStory score. No customer photos or source audio are included. The examples illustrate story ideas. Customer films are generated separately.
+## Illustrated story previews
+
+The 48 Step 4 films and posters with filenames starting with 'pup-' or 'kit-' are original 2D animations made for MyPawStory. Each film uses an excerpt from the site's existing music library. The player displays localized captions. No customer photos, external video footage or voice recordings are used in these previews. Customer movies are generated separately.
+
+## Earlier footage and stills
 
 The numbers below link to the source clips, including the shots used for the card and pet selection images. Mixkit clips use the [Mixkit Stock Video Free License](https://mixkit.co/license/modal/videoFree/). Pexels clips use the [Pexels License](https://www.pexels.com/license/).
 
-The localized scripts are in `lib/story-captions.ts`. Speech was produced offline with Kokoro (English, French, Brazilian Portuguese and both Spanish editions) and the Thorsten CC0 German voice. The music is from `public/music`.
+Narration for the six earlier live-action films was produced offline with Kokoro (English, French, Brazilian Portuguese and both Spanish editions) and the Thorsten CC0 German voice. The music is from `public/music`.
 
-## Films on the story shelf
+### Earlier story films
 
 The camera files are listed in story order. To rebuild the picture and music, save each original as `ID.mp4` and run `python scripts/render-story-films.py SOURCE_DIR OUTPUT_DIR` from the project root. See the script for its Python dependencies. The Little Lantern includes an animated firefly and additional light effects. Original audio is omitted from every take.
 
